@@ -185,3 +185,210 @@ dialog .bubble{margin-right:.5em}
  .services button{font-size:.9em}
  .sample{max-width:94vw}
 }
+
+/* Drift 2 · expedition controls */
+.journal{display:flex;justify-content:center;align-items:center;gap:.65em;flex-wrap:wrap}
+.journal button,.session{color:#bce5e3;padding:.58em 1em}
+main:has(.title){gap:2.9vh;padding:7vh 2vw 3vh}
+dialog input,dialog select{font:inherit;background:#10293b;border:1px solid #54858f;color:white;border-radius:.6em;padding:.7em;max-width:90%}
+dialog label{display:inline-flex;align-items:center;gap:1em;margin:.4em}
+dialog summary{cursor:pointer;color:var(--gold);padding:1em;border-bottom:1px solid #264356}
+.catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:.8em;margin:1.2em 0 2em}
+.catalog article{padding:1em;background:#061625;border:1px solid #416d7755;border-radius:1em}
+.catalog .cell{animation:none;max-width:220px;margin:auto}
+.catalog small{margin:.6em auto;font-size:.75em}
+.catalog p{font-size:.95em;text-align:center;margin:0}
+.unknown{display:grid;place-content:center;color:#57979e}
+.unknown small{color:inherit}
+.discovery .cell{max-width:min(54vw,38vh);margin:auto}
+.combatlog p{border-bottom:1px solid #335360;padding:.6em 0;margin:.15em auto;font-variant-numeric:tabular-nums}
+.rare{--tone:#ffe2a0}
+.bossline{color:#ffc0b3;margin-top:.6em;font-family:Georgia,serif;font-size:1.13em}
+.map-scroll{width:100%;overflow-x:auto;scrollbar-color:#437787 transparent}
+.map-scroll .chart{width:100%;min-width:765px;height:clamp(304px,40vh,555px);margin:0 auto}
+.map-scroll .node{width:clamp(36px,3.7cqw,13cqh)}
+.map-scroll .boss{width:clamp(42px,4.5cqw,15cqh)}
+main:has(.chart){gap:1.9vh;padding-top:max(78px,10vh)}
+header{z-index:2;gap:.55em}
+header small{letter-spacing:.1em;line-height:1.55}
+header .apex-label{color:#ffd0bb}
+header div{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;justify-content:center}
+main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
+.arena .turn{gap:.6em}
+.arena .foe .cell{max-height:28vh;object-fit:contain}
+.arena .size4 .foe{min-width:0}
+.rail{gap:.6em}
+.card.combo:after{content:'✦';position:absolute;top:-.5em;right:-.35em;color:#ffe6a2;text-shadow:0 0 9px #ffbd3c;font-size:1.45em}
+.hand .card.raised{transform:translateY(-7vh) scale(1.14);border-color:#fff3c4;box-shadow:0 0 0 2px #ffdb91,0 0 35px #ffdc8655;background-color:#071c2e;z-index:4;transition:none}
+.aiming .hand .card:not(.raised){transform:none}
+.aiming .hand .card{cursor:pointer}
+.aiming .raised:before{content:'';position:absolute;inset:100% 0 auto;height:7vh}
+.targeting .foe{cursor:crosshair;border-color:#ffcf8e;box-shadow:0 0 20px #ffce8220}
+.targeting .foe:hover,.targeting .foe:focus-visible{background:#ffce8222;box-shadow:0 0 20px #ffce8244;outline:2px solid #ffe6a2}
+.prediction:not(:empty){position:absolute;bottom:.2em;left:50%;transform:translateX(-50%);background:#071621fa;color:#ffe1a0;border:1px solid #ffcf8e;border-radius:.55em;padding:.42em .6em;min-width:84%;font-weight:bold;z-index:2}
+#trace{position:fixed;inset:0;pointer-events:none;width:100%;height:100%;z-index:6;filter:drop-shadow(0 2px 3px #000)}
+#trace path{fill:none;stroke:#ffe8a9;stroke-width:3;stroke-linecap:round}
+#aim-note{position:fixed;inset:0 0 auto;background:#081e2ffa;color:#fff3ce;display:flex;align-items:center;justify-content:center;gap:1em;padding:.6em 2vw;border-bottom:1px solid #dcb66e;z-index:7;line-height:1.4;min-height:54px}
+#aim-note button{color:#aef1ee;padding:.5em .95em}
+@media(max-width:1100px){
+ header .apex-label{display:none}
+ header{padding:.5em 1vw}
+ .legend{font-size:12px}
+ .rail div button{padding:.51em}
+ .hand{gap:1vw}
+ .hand.loot .card{margin:.35em}
+ .arena .turn{gap:.28em}
+ .arena .hero .cell{max-height:23vh;object-fit:contain}
+ .arena.size4 .foe{width:14vw}
+ .card,.arena~.hand .card{font-size:clamp(10px,1.28vw,14px);height:auto;min-height:178px}
+ .card .art{flex:0 1 auto;max-height:60px}
+ .arena~.hand .card{width:min(calc(89vw / var(--count)),18vw)}
+ .hand.loot .card,.stock .card{width:26vw}
+ .stock{width:26vw}
+ .supplies .slot{width:80vw}
+ .grid .card{width:146px}
+ #tools{gap:3px}
+ #tools button{min-height:34px;padding:.4em .65em}
+}
+@media(max-width:760px),(max-height:520px){
+ .specimen{width:29vw;padding:.6em .25em 1.5em}
+ .specimen p{width:96%}
+ .specimen .cell{max-height:24vh;object-fit:contain}
+ header{font-size:12px;justify-content:center;flex-wrap:wrap;padding:.45em .35em}
+ header button,.rail button,.journal button{min-height:36px}
+ header div{gap:.25em}
+ header .session{padding:.35em .85em}
+ .journal button{font-size:12px}
+ main:has(.arena){padding:0 1.2vw 45px;gap:1.5vh;justify-content:flex-start}
+ main:has(header) header{position:relative;flex:none;width:100%}
+ main:has(header):not(:has(.arena)){justify-content:flex-start;padding:0 1.5vw 58px;gap:2.3vh}
+ .arena,.arena>div.lineup{gap:1vw}
+ .arena .turn{font-size:12px}
+ .rail{flex-wrap:wrap;justify-content:center;gap:5px}
+ .rail .gold{min-width:7em;font-size:12px}
+ #aim-note{font-size:12px;min-height:66px;padding:4px 8px}
+ .big{font-size:23px}
+ .arena~.hand{width:97vw;flex-wrap:wrap;gap:1em .6em}
+ .arena~.hand .card{width:clamp(102px,16vw,145px);min-height:162px;font-size:11px}
+ .hand .card.raised{transform:translateY(-32px) scale(1.07)}
+ .aiming .raised:before{height:32px}
+ .foe .status,.foe .sub,.foe h2,.arena .size4 .foe h2{font-size:12px}
+ .arena.size4 .foe h2{font-size:12px;min-height:0}
+ .arena .hero .status{font-size:12px}
+ .bar{font-size:12px;margin:.4em auto}
+ .arena .foe{padding:.3em 0}
+ .arena .foe .cell{max-height:108px}
+ .arena>div.hero{width:21vw}
+ .arena .turn{min-width:104px}
+ .arena.size4 .foe{width:14vw}
+ .card span{font-size:1em}
+ .hand.loot .card,.grid .card,.stock .card{font-size:12px;width:143px}
+ .stock{width:144px}
+ .map-scroll .chart{min-width:810px;height:330px}
+ #tools{right:5px;top:4px}
+ body:has(header) #tools{position:static;justify-content:center;padding-bottom:10px;margin-top:-42px}
+ .arena~.hand .card:hover:not(.raised){transform:none}
+}
+@media(max-width:600px){
+ main:has(.title){padding-top:56px;gap:2.5vh}
+ .title h1{font-size:8.3vw}
+ .species{gap:10px}
+ .specimen:not(.adaptation){display:grid;grid-template-columns:31% 1fr;align-items:center;width:91vw;padding:.8em 1em .8em 0}
+ .specimen .halo{grid-area:1/1/4/2}
+ .specimen:not(.adaptation) :is(h2,p,small){text-align:left;margin:0;width:auto}
+ .specimen:not(.adaptation) p{font-size:13px;line-height:1.32}
+ .specimen:not(.adaptation) small{margin:.4em 0}
+ .specimen.active:after{left:0;bottom:50%}
+ .arena{flex-wrap:wrap;gap:.5em}
+ .arena>div.hero{width:45vw}
+ .arena .turn{width:45vw;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .turn .hint{grid-column:1/-1}
+ .arena>div.lineup{width:97vw;flex-wrap:wrap;gap:1.1vw}
+ .arena .foe,.arena.size2 .foe{width:42vw}
+ .arena.size3 .foe{width:31vw}
+ .arena.size4 .foe{width:23vw}
+ .arena .foe h2,.arena .foe .status,.arena .foe .sub{font-size:11px}
+ .arena .foe .cell{max-height:83px}
+ .arena.size4 .foe .status{min-height:5em}
+ .arena~.hand .card{width:29.8vw;min-height:158px}
+ .hand.loot,.hand{flex-wrap:wrap;gap:12px}
+ .rail{width:98vw}
+ .rail div button{margin:1px;padding:.4em}
+ .rail strong{font-size:12px}
+ .legend{gap:6px 12px}
+ .destination{padding:.85em;width:95vw}
+ dialog{padding:2.5em .8em 1.5em}
+ .adaptation{width:88vw}
+ .journal{gap:5px}
+ .journal button{padding:.5em .6em}
+ .grid{gap:14px}
+ .catalog{grid-template-columns:1fr 1fr}
+ .catalog article{padding:.6em}
+}
+
+/* Keep targeting, forecasts and the whole hand together on phones. */
+.aiming .rail{opacity:.26;pointer-events:none}
+.aiming .foe .sub{visibility:hidden}
+.aiming .foe .prediction:not(:empty){font-size:clamp(11px,.94em,16px);padding:.24em}
+#aim-note span{max-width:82ch}
+.foe .sub{min-height:1.65em}
+#game .foe .prediction:not(:empty){pointer-events:none}
+#game .lineup .foe{scroll-margin-top:82px}
+#game .foe .cell{pointer-events:none}
+@media(max-width:600px){
+ #game .arena~.hand{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:41px 9px 10px;margin-top:-30px;gap:12px;scrollbar-color:#5c9899 transparent;scroll-snap-type:x proximity;}
+ #game .arena~.hand .card{pointer-events:auto;scroll-snap-align:center;font-size:12px;min-height:172px;width:clamp(115px,33vw,161px)}
+ #game .arena~.hand:has(.card){pointer-events:auto}
+ .rail{position:relative;z-index:1}
+ .hero .cell{max-height:70px}
+ .turn .hint{display:none}
+ .arena .turn button{min-height:40px}
+ .arena.size4 .foe .status{min-height:0}
+ .arena .hero h2{font-size:16px}
+ .arena .hero .sub{min-height:0}
+ .arena .hero .status{padding:.45em}
+ .arena.size4 .foe .cell{height:61px}
+ .arena~.hand .card.raised{transform:translateY(-23px)}
+ .hand .card.raised:before{height:22px}
+ .arena .lineup .foe{min-height:130px}
+ .hand .gold{pointer-events:auto}
+}
+@media(max-height:520px) and (min-width:601px){
+ #game .arena{margin-top:0;min-height:140px}
+ .arena .hero .cell,.arena .foe .cell{max-height:64px}
+ .arena .turn .hint,.arena .hero h2{display:none}
+ .arena .hero .status,.arena .bar{margin:.1em 0;padding:.1em}
+ .arena .foe h2,.arena.size4 .foe h2{font-size:12px;min-height:0}
+ .arena .turn button{padding:.44em}
+ .arena .hero .cell{margin:auto}
+ .arena .hero .bar{margin:auto}
+ .arena .rail{margin:0}
+ #game .arena~.hand{gap:10px;flex-wrap:nowrap;justify-content:safe center;width:96vw;overflow-x:auto;padding:36px 9px 7px;margin-top:-28px}
+ .rail{position:relative;z-index:1}
+ #game .arena~.hand .card{font-size:11px;min-height:117px;height:auto;width:135px;padding:.5em}
+ .arena~.hand .card .art{max-height:34px}
+ .arena~.hand .card small{display:none}
+ .arena~.hand .card span{min-height:2.3em}
+ .arena~.hand .card.raised{transform:translateY(-20px)}
+ .map-scroll .chart{height:264px}
+}
+
+@media(max-height:520px) and (min-width:601px){
+ #aim-note{min-height:44px;font-size:12px}
+ .arena .turn button{padding:.35em}
+ #game .arena~.hand .card{min-height:105px}
+ .arena~.hand .card .art{max-height:27px}
+ .arena .turn .incoming{font-size:14px}
+ .arena .foe .cell,.arena .hero .cell{max-height:58px}
+ .arena .lineup .foe{padding:1px}
+}
+@media(max-width:600px){
+ .arena~.hand{scroll-padding-inline:8px}
+ .arena~.hand .card.raised{z-index:2}
+ .arena .hero .bar,.arena .foe .bar{font-size:12px}
+ .hero .status{width:100%}
+ .rail .gold,.rail div button{min-height:40px}
+}
+@media(max-width:1100px){
+ #game[data-scene=fight] header .apex-label{display:block}
+}

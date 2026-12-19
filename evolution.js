@@ -7,7 +7,7 @@ function adaptationChoices(boss){
 }
 function offerAdaptation(){
  S.phase='evolve'
- S.bossOffer=S.id>=30
+ S.bossOffer=S.rank==='Boss'
  S.options=adaptationChoices(S.bossOffer)
  sound(392,.6,.15,1.3);sound(659,.6,.12,1.1,'sine',.16)
  render()
@@ -18,14 +18,15 @@ function adapt(i){
    if(!S.options.includes(i))return
    if(S.bossOffer){
      S.bossTraits.push(i)
-     if(i==='furnace'){S.max-=22;S.hp=Math.min(S.hp,S.max)}
+     if(i==='furnace'){S.max=Math.max(1,S.max-22);S.hp=Math.min(S.hp,S.max)}
    }else{
+     if(S.mutation)S.scars=(S.scars||0)+1
      S.traits.push(i)
      const hp=i===10?18:i===traits.length-1?10:0
      S.max+=hp;heal(hp)
    }
  }
- delete S.options;delete S.bossOffer
+ delete S.mutation;delete S.options;delete S.bossOffer
  advance()
 }
 function adaptationView(){
@@ -43,7 +44,7 @@ function adaptationView(){
 }
 function passives(){
  const descriptions=[...S.bossTraits.map(k=>bossAdaptations[k]),...S.traits.map(i=>traits[i])]
- return '<div class="passives">'+descriptions.map(([name,text,down],i)=>
+ return '<div class="passives">'+(S.scars?'<div class="drawback">Borrowed heart · −'+S.scars+' opening energy</div>':'')+descriptions.map(([name,text,down],i)=>
    '<div><strong>'+(i<S.bossTraits.length?'♛ ':'')+name+'</strong>　'+text+
    (down?' <span class="drawback">'+down+'</span>':'')+'</div>').join('')+'</div>'
 }
@@ -73,7 +74,7 @@ const vesicles=[
  ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5)],
  ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=28}]
 ]
-const randomVesicle=()=>Math.floor(Math.random()*vesicles.length)
+const randomVesicle=()=>Math.floor(rollRun()*vesicles.length)
 function bubble(id){
  return '<i class="bubble" style="--fluid:'+vesicles[id][2]+'" aria-hidden="true"></i>'
 }
@@ -99,7 +100,7 @@ function useVesicle(i){
  const id=S.bag[i],[name,,,model,apply]=vesicles[id]
  closeBox()
  S.bag.splice(i,1)
- apply();S.note=name+' vesicle'
+ apply();logEntry(name+' vesicle')
  effect(model,id===5?28:0,id===5,id===5?'−28':name)
  check()
 }
@@ -170,14 +171,40 @@ const discoveries=[
  ['Warm current','A drifting vesicle catches on your membrane.'],
  ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=21;advance()'],
  ['Lipid spring','Build a larger, tougher membrane.','+7 max HP · Heal 7','S.max+=7;heal(7);advance()'],
- ['Symbiotic bloom','A colony offers to copy a strand of your genome.','Duplicate a card','refine(&quot;copy&quot;,0)'],
+ ['Symbiotic bloom','Copy a strand of your genome for 18 DNA.','Duplicate · 18 DNA','refine(&quot;copy&quot;,18)'],
  ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
  ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=14;advance()'],
- ['Ancestral Pool','Recover one of the five genes from your original deck.','Explore pool','ancestralPool()']
+ ['Ancestral Pool','Recover one of the five genes from your original deck.','Explore pool','ancestralPool()'],
+ ['Pearl archive','Choose a rare gene for free.','Open archive','rareDiscovery()'],
+ ['Thin membrane','Give up 8 maximum HP to choose one of three rare genes.','Trade 8 max HP','rareDiscovery(8)'],
+ ['Hunter’s wager','Fight an elite for its normal rewards and a guaranteed vesicle.','Accept challenge','challenge()'],
+ ['Molting season','Remove a gene and enhance two random unenhanced genes. Keep at least six cards.','Sacrifice a gene','refine(&quot;sacrifice&quot;,0)'],
+ ['Borrowed heart','Gain a permanent elite adaptation. Start every battle with 1 less energy on turn one.','Accept mutation','mutation()'],
+ ['Echo of the Shallows','Face a Shallows boss at elite strength. Earn an elite gene offer and one elite adaptation.','Fight the echo','challenge()'],
+ ['Wandering merchant','A trader surfaces between two currents.','Enter shop','eventShop()']
 ]
+function challenge(){
+ if(S.phase==='find'&&[10,13].includes(S.event))fight([S.challenger],{rank:'Elite'})
+}
+function eventShop(){
+ if(S.phase!=='find'||S.event!==14)return
+ S.shop=newShop();S.phase='shop';render()
+}
+function mutation(){
+ if(S.phase!=='find'||S.event!==12)return
+ S.mutation=true;S.rank='Elite';offerAdaptation()
+}
+function rareDiscovery(price=0){
+ if(!['rare','find'].includes(S.phase)||S.max<=price)return
+ S.max-=price;S.hp=Math.min(S.max,S.hp)
+ S.choices=shuffle(tiers[2].genes).slice(0,3);S.phase='archive';render()
+}
 function eventView(){
  const [title,desc,action,fn]=discoveries[S.event]
- return `<section class="discovery"><small>Event　·　${zones[zone()]}</small>
- <h2 class="big">${title}</h2>${artwork([1,5,2,4,6,3,5,1][S.event],S.event)}<p>${desc}</p></section>
- ${S.sample!=null?sampleReward():btn(action,fn,'gold')}${btn('Leave event','advance()')}`
+ const cost=S.event===9&&S.max<=8||S.event===4&&S.dna<18||
+  S.event===11&&(S.deck.length<=6||S.deck.filter(id=>id<100).length<2)
+ const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2][S.event],S.event)
+ return `<section class="discovery"><small>Event · ${zones[zone()]}</small>
+ <h2 class="big">${title}</h2>${art}<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p></section>
+ ${S.sample!=null?sampleReward():cost?'<button disabled>Requirements not met</button>':btn(action,fn,'gold')}${btn('Leave event','advance()')}`
 }

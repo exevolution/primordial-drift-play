@@ -77,11 +77,23 @@ function background(){
 window.addEventListener('resize',background);background()
 
 function creature(c,id,h){
- let type=foes[id][1],R=rng(981+id),boss=id>=30
+ let type=foes[id][1],R=rng(981+id),boss=encounterRank(id)==='Boss'
  c.save();c.translate(300,225);c.lineCap='round';c.lineJoin='round'
  orb(c,0,0,245,h+'42')
  if(boss)for(let j=0;j<3;j++){c.beginPath();c.arc(0,0,193+9*j,0,tau);c.strokeStyle=h+'62';c.lineWidth=j?1:3;c.stroke()}
- c.rotate(-.13)
+ // Vary the outline, markings and posture even within one body family.
+ const symmetry=5+id%7
+ if(encounterRank(id)==='Elite'||boss){
+  c.save()
+  for(let j=0;j<symmetry;j++){
+   c.rotate(tau/symmetry)
+   path(c,[[-17,-152],[0,-210],[17,-152]],h+'a8',2,h+'3c')
+   orb(c,0,-197,8,'#fff7cd',h+'22')
+  }
+  c.restore()
+ }
+ c.rotate(-.24+(id%6)*.068)
+ c.scale(.92+.025*(id%5),.91+.03*(id%4))
  function pod(x,y,w,l,rot=0,shine=true){
   c.save();c.translate(x,y);c.rotate(rot);c.scale(1,l/w)
   orb(c,0,0,w,'#0c1023','#040f1f')

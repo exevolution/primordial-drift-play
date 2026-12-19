@@ -4,123 +4,94 @@ function sample(seed,items){
  for(let i=list.length-1;i>0;i--){let j=Math.floor(r()*(i+1));[list[i],list[j]]=[list[j],list[i]]}
  return list
 }
-function encounter(run,n,lane){
- const [t,a,b,c,d]=run.route[n-1],z=Math.floor((n-1)/10),stage=(n-1)%10+1
- const seed=(run.seed^Math.imul(n,374761393)^Math.imul(lane+1,668265263)^Math.imul(a*8+b,5219)^c*211^d*73)>>>0
- const random=rng(seed)
- if(stage===10)return {type:'boss',ids:[z===4?34:sample(run.seed+414,[30,31,32,33])[z]]}
- const event=sample(run.seed+n*393,[0,1,2,3,4,5,6,7])[lane]
- if(n===3)return {type:'find',event}
- // The first three fights are easy, with a discovery between the second and third.
- if(n<=4){
-   const choices=sample(run.seed+330,pools[0]),start=n===1?0:n===2?1:3
-   return {type:'hunt',ids:[choices[(start+(n===1?0:lane))%choices.length]]}
- }
- const eliteLane=sample(run.seed+z*438+stage,[0,1,2])[0]
- const elite=lane===eliteLane&&([5,7].includes(stage)||stage===2&&z>0||random()<.1)
- if(!elite&&random()<(t===2?.68:.085))return {type:'find',event}
- const swarm=!elite&&(random()<.135||(stage===8&&lane===1&&random()<.45))
- const count=swarm?5:random()<(elite?.65:.41)?3:2
- const available=sample(seed+787,[...new Set([...pools[1+Math.min(3,z)],...pools[1+Math.floor(random()*4)]])])
- const ids=available.slice(0,count)
- if(elite)ids[0]=25+Math.floor(random()*5)
- return {type:elite?'elite':'hunt',ids}
-}
-
-// Join nearby cells first. Keep forks planar, and give every cell an entrance
-// and an exit even where the waterway narrows. The recorded edge preserves
-// an older save's history when it first gets a generated map.
-function connectColumns(left,right,random,recorded){
- const links=[]
- for(const a of left)for(const b of right){
-   const distance=Math.hypot(b.x-a.x,(b.y-a.y)*.28)
-   const priority=recorded&&recorded[0]===a.lane&&recorded[1]===b.lane ? -1 : distance*(.76+random()*.48)
-   links.push({a,b,distance,priority})
- }
- const chosen=[]
- for(const edge of links.sort((a,b)=>a.priority-b.priority)){
-   const {a,b,distance}=edge
-   if(chosen.some(e=>(e.a.y-a.y)*(e.b.y-b.y)<0))continue
-   const required=!b.from.length||!chosen.some(e=>e.a===a)
-   if(required||random()<Math.min(.88,Math.max(.02,(22-distance)/14))){
-     b.from.push(a.lane)
-     chosen.push(edge)
-   }
- }
-}
-
-function mostCamps(columns){
- let depth=new Map()
- for(const column of columns){
-   const next=new Map()
-   for(const node of column){
-     const before=Math.max(0,...node.from.map(l=>depth.get(l)||0))
-     next.set(node.lane,before+Number(node.type==='camp'))
-   }
-   depth=next
- }
- return Math.max(...depth.values())
-}
-
+// Indices refer to residents within a region. Each column draws from a
+// distinct pair of recipes, so even switching lanes cannot repeat a hunt.
+const openingForms=[[0],[1],[2],[0,1],[0,2],[1,2]]
+const huntForms=[
+ [0,0,0,0],[1,1,1,1],[2,2,2,2],[0,0,1,2],[0,1,1,2],[0,1,2,2],
+ [6],[7],[6,7],[6,6],[7,7],[3,4],[3,5],[4,5],[3,4,5],
+ [0,0,5],[1,1,3],[2,2,4],[0,4,6],[1,5,7],[2,3,7],[3,6],[4,7],[5,6]
+]
+// Deliberate exceptions only. Guests never enter the random resident pool.
+const alliances=[
+ {name:'Nursery tide',ids:[36,35,37]}, // Foam Ray guards the kelp mite
+ {name:'Glass garden',ids:[38,0,7]},   // nurse behind a shell
+ {name:'Furnace choir',ids:[16,38,40]}, // shell and group healing
+ {name:'Last embers',ids:[24,40,23]}   // revivals feed Black Sun
+]
 function buildMap(run){
- const random=rng(run.seed^0x4731bd83),waters=[]
- const extraRegion=Math.floor(random()*5)
- for(let z=0;z<5;z++){
-   const region=[]
-   for(let j=0;j<10;j++){
-     const n=z*10+j+1,recorded=run.path[n-1]
-     const lanes=n===1||j===9?[1]:[0,1,2]
-     const column=lanes.map(lane=>({lane,from:[],...encounter(run,n,lane)}))
-     if(column.length===3&&random()<.42){
-       const optional=column.filter(p=>p.lane!==recorded&&p.type!=='elite')
-       column.splice(column.indexOf(optional[Math.floor(random()*optional.length)]),1)
-     }
-     const center=5+j*10+(j&&j<9?random()*2-1:0)
-     column.forEach((node,i)=>{
-       node.x=+(center+(random()-.5)*2.5).toFixed(2)
-       const y=column.length===1?50:column.length===2?[26,74][i]:[14,50,86][i]
-       node.y=+(y+(random()-.5)*(column.length===2?20:13)).toFixed(2)
-     })
-     if(n>1)connectColumns(waters.at(-1),column,random,[run.path[n-2],recorded])
-     if(recorded!=null&&n<=run.n&&run.route[n-1][0]===4){
-       // Former refuges on the travelled portion of old routes were events.
-       const past=column.find(node=>node.lane===recorded)
-       if(past)past.type='find'
-     }
-     waters.push(column);region.push(column)
-   }
-   // All routes merge at bosses. Four regions allow one camp per path,
-   // one random region allows two. Additional camps can occupy other forks.
-   const limit=z===extraRegion?2:1
-   const available=region.flatMap((col,j)=>col.filter(node=>
-     z*10+j+1>4&&j>0&&run.path[z*10+j]==null&&['hunt','find'].includes(node.type)))
-   const candidates=sample(run.seed+7331*z,available)
-   const used=new Set()
-   let fires=0
-   for(const node of candidates){
-     const j=region.findIndex(col=>col.includes(node))
-     if(used.has(j)||used.has(j-1)||used.has(j+1))continue
-     const type=node.type
+ // Mix neighboring seed values before drawing the first lane.
+ const random=rng(Math.imul(run.seed^0x4731bd83,2654435761)),waters=[]
+ const pick=list=>list[Math.floor(random()*list.length)]
+ const bonusCamps=sample(run.seed+65,[0,1,2,3]).slice(0,2)
+ for(const [z,region] of regions.entries()){
+  const start=firstNode(z),length=region.end-start+1
+  const lanes=[0,1,2,3,4],isolated=random()<.085?pick([0,4]):-1
+  const danger=pick(lanes),safe=(danger+2)%5
+  const forms=sample(run.seed+z*977,huntForms)
+  const elites=sample(run.seed+z*733,region.elites)
+  const boss=pick(region.bosses)
+  // At least one bridge across each non-isolated boundary. Other steps
+  // continue straight, with a few extra one-way crossings.
+  const bridges=sample(run.seed+z*613,[2,3,4,5,6,7,8,9])
+  const guestStep=pick([4,5,7,8]),guestLane=pick(lanes)
+  const echoLane=pick(lanes),rareLane=pick(lanes)
+  let wagerPlaced=false
+  for(let j=0;j<length;j++){
+   const n=start+j,last=n===region.end
+   const column=[]
+   for(const lane of (last||n===1?[2]:lanes)){
+    let from=n===1?[]:last?lanes.slice():waters.at(-1).length===1?[2]:[lane]
+    const node={lane,from,x:4+j*92/(length-1),y:last||n===1?50:10+20*lane+(random()-.5)*6}
+    column.push(node)
+    if(last){Object.assign(node,{type:'boss',ids:[boss]});continue}
+    if(j<2){
+     const form=openingForms[j*3+Math.floor(random()*3)]
+     Object.assign(node,{type:'hunt',easy:true,ids:form.map(i=>region.residents[i])})
+     continue
+    }
+    const eliteSlot=[3,6,9].indexOf(j)
+    if(z===3&&j===5&&lane===echoLane){
+     Object.assign(node,{type:'find',event:13,challenger:pick(regions[0].bosses)})
+    }else if(eliteSlot>=0&&(lane===danger||lane===(danger+1+eliteSlot)%5&&lane!==safe)){
+     const id=elites[eliteSlot]
+     const escort=({42:1,44:6,48:0,46:2,25:0,29:1})[id]
+     Object.assign(node,{type:'elite',ids:escort==null?[id]:[id,region.residents[escort]]})
+    }else if(j===length-2&&(lane===safe||lane===(safe+1)%5)||j===5&&lane===safe&&bonusCamps.includes(z)){
      node.type='camp'
-     if(mostCamps(region)>limit){node.type=type;continue}
-     delete node.ids;delete node.event
-     used.add(j)
-     if(++fires>=limit+1)break
+    }else if((j===4||j===8)&&lane===(safe+(j===4?1:0))%5){
+     node.type='shop'
+    }else if(j===7&&lane===rareLane&&random()<.48){
+     Object.assign(node,{type:'rare',event:8})
+    }else if(j===guestStep&&lane===guestLane&&random()<.6){
+     Object.assign(node,{type:'hunt',ids:alliances[z].ids,link:alliances[z].name})
+    }else if(j===2||random()<(lane===safe?.27:.14)){
+     const event=pick([0,1,2,3,4,5,6,7,9,11,12,14,...(j>2&&!wagerPlaced?[10]:[])])
+     if(event===10)wagerPlaced=true
+     Object.assign(node,{type:'find',event})
+    }else{
+     const recipe=forms[2*(j-3)+Number(lane===danger||random()<.48)]
+     Object.assign(node,{type:'hunt',ids:recipe.map(i=>region.residents[i])})
+    }
    }
-   let shops=0
-   for(const node of candidates){
-     const j=region.findIndex(col=>col.includes(node))
-     if(used.has(j))continue
-     node.type='shop';delete node.ids;delete node.event
-     used.add(j)
-     if(++shops===2)break
+   if(!last&&j>=2){
+    for(let a=0;a<4;a++){
+     if(a===isolated||a+1===isolated)continue
+     if(j!==bridges[a]&&random()>.13)continue
+     const b=a+1
+     if(random()<.5)column[a].from.push(b)
+     else column[b].from.push(a)
+    }
    }
+   waters.push(column)
+  }
  }
  return waters
 }
-
-const nodeNames={hunt:'Normal combat',elite:'Elite combat',find:'Event',camp:'Campfire',shop:'Shop',boss:'Boss'}
+const floorBoss=()=>S.waters[regions[zone()].end-1][0].ids[0]
+const nodeNames={rare:'Rare discovery',hunt:'Hunt',elite:'Elite combat',find:'Event',camp:'Campfire',shop:'Shop',boss:'Boss'}
 const nodeShapes={
+ rare:'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z',
  hunt:'M3 3l4 1 12 13-2 2L4 7z M4 21l4-4m-5-1 5 5M21 3l-4 1-3 4 2 2 4-3zM10 14l-3 3m14-1-5 5m2-3 3 3',
  elite:'M12 1l3 5 6-2-1 8-8 10-8-10-1-8 6 2z M8 10l4 6 4-6-4 2z',
  find:'M7 8a5 5 0 1 1 8 4q-3 1.5-3 4 M12 20v.5',
@@ -136,9 +107,9 @@ function openRoute(node){
  return S.n===1||node.from.includes(S.path[S.n-2])
 }
 function chart(overlay=false){
- const from=zone()*10+1
+ const from=firstNode(zone())
  let lines='',nodes=''
- for(let n=from;n<from+10;n++){
+ for(let n=from;n<=regions[zone()].end;n++){
    for(const node of S.waters[n-1]){
      const {lane,x,y,type}=node
      const onMap=S.phase==='map'
@@ -159,7 +130,7 @@ function chart(overlay=false){
        title="${label}" aria-label="${label}">${nodeIcon(type)}</button>`
    }
  }
- return `<div class="chart"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div>
+ return `<div class="map-scroll"><div class="chart"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>
  <div class="legend">${Object.entries(nodeNames).map(([k,name])=>'<span class="'+k+'">'+nodeIcon(k)+name+'</span>').join('')}</div>`
 }
 function selectRoute(lane){
@@ -171,11 +142,14 @@ function enterRoute(){
  const node=S.waters[S.n-1].find(p=>p.lane===preview&&openRoute(p))
  if(!node)return
  S.path[S.n-1]=node.lane
- if(node.ids)return fight(node.ids)
+ if(node.ids)return fight(node.ids,node)
+ S.challenger=node.challenger
  S.phase=node.type
+ if(node.type==='rare')return rareDiscovery()
  if(node.type==='find'){
    let j=node.event
    if(j===5&&S.deck.length<=6)j=3
+   if(j===10)S.challenger=regions[zone()].elites[Math.floor(rollRun()*3)]
    S.event=j
    if([0,1].includes(j))S.sample=randomVesicle()
  }
@@ -187,12 +161,19 @@ function mapView(){
  const node=options.find(p=>p.lane===preview)||options.find(p=>p.lane===1)||options[0]
  preview=node.lane
  const {type}=node
- const label=({find:'Explore',camp:'Make camp',shop:'Visit shop'})[type]||'Enter battle'
- return `<section><small>Choose a glowing node　·　Region ${zone()+1} of 5</small><h2 class="big">${zones[zone()]}</h2></section>
+ const label=({rare:'Discover',find:'Explore',camp:'Make camp',shop:'Visit shop'})[type]||'Enter battle'
+ return `<section><small>Floor ${zone()+1} of 4 · ${regions[zone()].theme}</small><h2 class="big">${zones[zone()]}</h2><p class="bossline">Boss · ${foes[floorBoss()][0]}</p></section>
  ${chart()}<div class="destination ${type}"><div class="seal">${nodeIcon(type)}</div>
- <section><small>Node ${S.n} · Selected</small><h2>${nodeNames[type]}</h2></section>
+ <section><small>Node ${S.n} · Selected</small><h2>${node.link||nodeNames[type]}</h2><div>${node.easy?'Opening fight':type==='elite'?'Upgraded gene + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
  ${btn(label+'　›','enterRoute()','gold')}</div>`
 }
 function viewMap(){
- popup(zones[zone()],chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at campfires. Prune at shops and select events.</p>')
+ popup(zones[zone()]+' · '+foes[floorBoss()][0],chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at campfires. Prune at shops and select events.</p>')
+}
+
+function centerMap(el){
+ const pane=el.querySelector('.map-scroll')
+ if(!pane)return
+ const node=pane.querySelector('.marked')||[...pane.querySelectorAll('.visited')].at(-1)
+ if(node)pane.scrollLeft=node.offsetLeft-pane.clientWidth*.4
 }

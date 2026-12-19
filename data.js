@@ -3,11 +3,8 @@ const cells=[
  ['Euglena','#ffd273','Photosynthesis','Light','Store sunlight. Every 3 Light grants an extra energy each turn.'],
  ['Stentor','#ed92fc','Venom','Toxin','Stack Toxin to damage prey through armor at the end of each turn.']
 ]
-const zones=['Sunlit Shallows','Kelp Labyrinth','Brine Pools','Thermal Vents','The Hadal Rift']
+const zones=regions.map(r=>r.name)
 const colors=['#fd927c','#f5bb56','#f67fa9','#b896ff','#72c5ff','#e9f99e','#ff7462','#f49660']
-// Each creature has a silhouette, a vitality multiplier and a repeating sequence.
-// A strike and a secondary behavior can share one move.
-const pools=[[0,1,2,3,4,5],[6,7,8,9,10,11],[12,13,14,15,16,9],[15,16,17,18,19,20],[19,20,21,22,23,24]]
 const traits=[
  ['Ribosome','Start each fight with 2 extra stacks.'],
  ['Silica plates','Begin every turn with 3 Guard.'],
@@ -46,13 +43,13 @@ const starterDeck=[0,0,0,0,1,1,1,4,23,24]
 const starterTypes=[...new Set(starterDeck)]
 // IDs belong to one tier across all organisms. A + upgrade keeps that tier.
 const tiers=[
- {name:'Common',symbol:'◇',genes:[...starterTypes,2,5,6,8,9,13,20,25,26]},
- {name:'Uncommon',symbol:'◆',genes:[3,7,10,11,12,15,16,17,18,19,21,22]},
- {name:'Rare',symbol:'✦',genes:[14,27,28,29]}
+ {name:'Common',symbol:'◇',genes:[...starterTypes,2,5,6,8,9,13,20,25,26,30,31]},
+ {name:'Uncommon',symbol:'◆',genes:[3,7,10,11,12,15,16,17,18,19,21,22,32,33,34,35]},
+ {name:'Rare',symbol:'✦',genes:[14,27,28,29,36,37,38]}
 ]
 const tierByGene=new Map(tiers.flatMap(t=>t.genes.map(id=>[id,t])))
 const rareStart=-5,rareStep=3,eliteRareBonus=15
-const encounterRank=id=>id>=30?'Boss':id>=25?'Elite':'Hunt'
+
 function rewardOdds(rank,meter){
  if(rank==='Boss')return [0,0,100]
  const elite=rank==='Elite'
@@ -63,30 +60,30 @@ function rewardOdds(rank,meter){
 }
 function rewardGene(weights,excluded=[]){
  // Roll a tier first so adding more cards to one pool never changes its odds.
- const roll=Math.random()*100
+ const roll=rollRun()*100
  const tier=tiers[roll<weights[0]?0:roll<weights[0]+weights[1]?1:2]
  const pool=tier.genes.filter(id=>!starterTypes.includes(id)&&!excluded.some(other=>base(other)===id))
- return pool[Math.floor(Math.random()*pool.length)]
+ return pool[Math.floor(rollRun()*pool.length)]
 }
-function geneChoices(enemyId,meter){
- const weights=rewardOdds(encounterRank(enemyId),meter)
+function geneChoices(rank,meter){
+ const weights=rewardOdds(rank,meter)
  const choices=[]
  while(choices.length<3)choices.push(rewardGene(weights,choices))
- return choices.map(id=>enemyId>=25?id+100:id)
+ return choices.map(id=>rank!=='Hunt'?id+100:id)
 }
 const hasRare=choices=>choices.some(id=>tierByGene.get(base(id)).name==='Rare')
 const families=[['Engulf','Membrane','Fission'],['Ray','Chlorophyll','Cycle'],['Lash','Secretion','Bloom']]
 const stack=()=>unit()[3],has=i=>Number(S.traits.includes(i)),base=id=>id%100
-function card(id,live=false){
- const k=S.kind,p=live?S.power:0,u=+(id>=100),m=live?(k===0?p:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger'):0,
+function card(id,live=false,k=S.kind){
+ const p=live?S.power:0,u=+(id>=100),m=live?(k===0?p:0)+(S.borrowedMass||0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger'):0,
     val=(a,b=3)=>a+u*b,guard=x=>Math.floor(x*(live&&S.fray?.5:1)*(live?1+bossTrait('tide'):1)),x=base(id)
  let c={id:x,tier:tierByGene.get(x),cost:1,fam:0,model:0,hit:0,hits:1,block:0,add:0,draw:0,energy:0,heal:0,once:false}
  const make=(name,cost,fam,model,props)=>Object.assign(c,{name,cost,fam,model},props)
- const stat=stack(),boost=k===0?5:k===1?6:4
+ const stat=cells[k][3],boost=k===0?5:k===1?6:4
  switch(x){
- case 23:make(['Absorb','Radiate','Secrete'][k],1,1,boost,{block:val([3,4,2][k],2),add:val([2,2,3][k],1)});break
+ case 23:make(['Absorb','Radiate','Secrete'][k],1,1,boost,{block:val([5,4,4][k],2),add:val([3,2,4][k],1),energy:k===1?0:1});break
  case 24:make(['Split Fang','Solar Flare','Bloom'][k],1,2,[3,6,4][k],[
-    {hit:val(3,1),hits:2},{hit:val(6)+2*p,note:'Includes 2 per Light.'},{hit:val(5),pulse:1,note:'Trigger Toxin once.'}
+    {hit:val(4,1),hits:2,add:1},{hit:val(6)+2*p,note:'Includes 2 per Light.'},{hit:val(5),pulse:1,note:'Trigger Toxin once.'}
  ][k]);break
  case 0:make('Strike',1,0,0,{hit:val(8)});break
  case 1:make('Membrane',1,1,1,{block:val(7)});break
@@ -117,6 +114,15 @@ function card(id,live=false){
  case 19:make('Carapace',1,1,1,{block:val(12,5),once:true,armor:val(2,1)});break
  case 25:make('Bite',1,0,0,{hit:val(10,4)});break
  case 26:make('Brace',1,1,1,{block:val(9,4)});break
+ case 30:make('Reclaim',1,1,1,{block:val(4)+(live?Math.min(10,S.spent.length):0),note:'Includes 1 per discard, up to 10.'});break
+ case 31:make('Streamline',1,0,2,{hit:val(6)+((S?.deck?.length??13)<=12?6:0),note:'Includes +6 at 12 genes or fewer.'});break
+ case 32:make('Afterglow',1,0,6,{hit:val(6)+(live?Math.max(0,S.energy-1)*4:0),note:'Includes 4 per energy left.'});break
+ case 33:make('Spore Graft',1,0,4,{hit:val(5),poison:val(4,2),note:'Inflict '+val(4,2)+' Toxin.'});break
+ case 34:make('Solar Graft',1,1,6,{block:val(5),light:val(2,1),note:'Store '+val(2,1)+' Light.'});break
+ case 35:make('Mass Graft',u?0:1,2,5,{mass:3,draw:1,note:'+3 Mass this turn.'});break
+ case 36:make('Overdrive',0,2,3,{energy:val(2,1),draw:2,once:true,life:4,note:'Pay 4 HP.'});break
+ case 37:make('Recycling',1,1,2,{once:true,rule:'cycle',amount:val(5,3),note:'Gain '+val(5,3)+' Guard per reshuffle this fight.'});break
+ case 38:make('Hibernation',u?0:1,1,1,{once:true,rule:'reserve',amount:2,note:'Carry over up to 2 energy each turn.'});break
  case 27:
    if(k===0)make('Reactive Gel',1,1,5,{once:true,rule:'gel',amount:val(2,1),note:'This fight, gain '+val(2,1)+' Guard per Mass gained.'})
    if(k===1)make('Prism Eye',1,1,6,{once:true,rule:'prism',amount:val(1,1),note:'Each turn, draw '+val(1,1)+' extra per 4 Light.'})
@@ -135,6 +141,7 @@ function card(id,live=false){
    break
  }
  }
+ c.target=c.area?'all':c.hit||c.pulse||c.poison||(k===2&&(c.add||c.double))?'enemy':'self'
  if(live&&c.hits>1)c.hits+=S.rules.mouths||0
  if(c.hit)c.hit+=m
  if(c.block)c.block=guard(c.block)
@@ -142,14 +149,25 @@ function card(id,live=false){
  c.text=[c.hit?(c.area?'Hit all for ':'Deal ')+c.hit+(c.hits>1?' × '+c.hits:'')+'.':'',c.block?'Gain '+c.block+' Guard.':'',c.add?'Gain '+c.add+' '+stat+'.':'',c.double?'Double '+stat+'.':'',c.draw?'Draw '+c.draw+'.':'',c.energy?'+'+c.energy+' energy.':'',c.heal?'Heal '+c.heal+'.':'',c.regen?'Gain '+c.regen+' '+stat+' each turn.':'',c.armor?'+'+c.armor+' Guard each turn.':'',c.note].filter(Boolean).join(' ')
  return c
 }
-function localEncounter(id,n){
- let z=Math.floor((n-1)/10),boss=id>=30,elite=id>=25&&!boss
- let hp=boss?105+72*z+(z==4?115:0):Math.round((31+n*2.3+z*8+(elite?14+6*z:0))*foes[id][2])
- let strength=5.8+.285*n+(elite?2:0)+(boss?2.5:0)
- let moves=foes[id][4].split(' ').map(str=>{
-   let [name,ratio,extra='']=str.split('/'),hits=+extra||1,code=+extra?'':extra.charAt(0)
-   return [name,Math.round(strength*ratio/hits),hits,code,Math.round((+extra.slice(1)||0)*(['s','h'].includes(code)?strength:1))]
+// Map generation has its own stream. Only game decisions advance the saved RNG.
+function rollRun(){
+ S.randomState=(Math.imul(S.randomState,1664525)+1013904223)>>>0
+ return S.randomState/4294967296
+}
+function localEncounter(id,n,rank,easy=false){
+ const z=regionOf(n),boss=rank==='Boss',elite=rank==='Elite'
+ const index=regions[z].residents.indexOf(id)
+ const weight=index<0?1:index<3?.8:index<6?1:1.19
+ let hp=boss?[103,190,297,460][z]:(30+n*2.16+z*7)*(elite?1.22:weight)*(easy?.83:1)
+ hp=Math.round(hp*foes[id][2]*(1+S.depth*.105))
+ const strength=(5.4+.286*n+(elite?2:0)+(boss?2.5:0))*(easy?.81:1)*(1+S.depth*.085)
+ const moves=foes[id][4].split(' ').map(str=>{
+   const [name,ratio,extra='']=str.split('/'),hits=+extra||1,code=+extra?'':extra.charAt(0)
+   return [name,Math.round(strength*ratio/hits),hits,code,Math.round((+extra.slice(1)||0)*(['s','h','g','a'].includes(code)?strength:1))]
  })
  return {hp,moves}
 }
-async function native(){return null}
+async function native(path){
+ if(!['localhost','127.0.0.1'].includes(location.hostname))return null
+ try{return await (await fetch('/'+path,{signal:AbortSignal.timeout(2200)})).json()}catch{return null}
+}
