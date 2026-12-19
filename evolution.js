@@ -1,0 +1,183 @@
+// Adaptations are run-long rewards. Generate the offer once and save it,
+// including the option to decline, before the player makes a selection.
+function adaptationChoices(boss){
+ if(boss)return shuffle(Object.keys(bossAdaptations).filter(k=>!bossTrait(k))).slice(0,3)
+ const unique=traits.slice(0,-1).map((_,i)=>i).filter(i=>!has(i))
+ return [shuffle(unique)[0]??traits.length-1]
+}
+function offerAdaptation(){
+ S.phase='evolve'
+ S.bossOffer=S.id>=30
+ S.options=adaptationChoices(S.bossOffer)
+ sound(392,.6,.15,1.3);sound(659,.6,.12,1.1,'sine',.16)
+ render()
+}
+function adapt(i){
+ if(S.phase!=='evolve'||busy)return
+ if(i!==-1){
+   if(!S.options.includes(i))return
+   if(S.bossOffer){
+     S.bossTraits.push(i)
+     if(i==='furnace'){S.max-=22;S.hp=Math.min(S.hp,S.max)}
+   }else{
+     S.traits.push(i)
+     const hp=i===10?18:i===traits.length-1?10:0
+     S.max+=hp;heal(hp)
+   }
+ }
+ delete S.options;delete S.bossOffer
+ advance()
+}
+function adaptationView(){
+ const boss=S.bossOffer
+ const cards=S.options.map(i=>{
+   const [name,desc,cost]=boss?bossAdaptations[i]:traits[i]
+   const k=boss?Object.keys(bossAdaptations).indexOf(i):i
+   return btn(artwork(k%7,k+41)+'<h2>'+name+'</h2><p>'+desc+'</p>'+
+     (cost?'<div class="drawback">'+cost+'</div>':'')+'<small>Take adaptation</small>',
+     boss?"adapt('"+i+"')":'adapt('+i+')','specimen adaptation'+(boss?' apex':''))
+ }).join('')
+ return `<small>${boss?'Boss':'Elite'} reward　·　Permanent until the end of this drift</small>
+ <h2 class="big">${boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
+ <div class="species">${cards}</div>${btn('Skip adaptation','adapt(-1)')}`
+}
+function passives(){
+ const descriptions=[...S.bossTraits.map(k=>bossAdaptations[k]),...S.traits.map(i=>traits[i])]
+ return '<div class="passives">'+descriptions.map(([name,text,down],i)=>
+   '<div><strong>'+(i<S.bossTraits.length?'♛ ':'')+name+'</strong>　'+text+
+   (down?' <span class="drawback">'+down+'</span>':'')+'</div>').join('')+'</div>'
+}
+function adaptationBar(){
+ const owned=[...S.bossTraits,...S.traits]
+ if(!owned.length)return ''
+ const icons=owned.slice(0,5).map(key=>{
+   const boss=typeof key==='string'
+   const text=(boss?bossAdaptations[key]:traits[key]).join(' · ')
+   const i=boss?Object.keys(bossAdaptations).indexOf(key):key
+   const lobes=3+i%5
+   const shape=Array.from({length:lobes},(_,j)=>
+     `<ellipse cx="14" cy="7.8" rx="${2+i%3}" ry="5" transform="rotate(${360*j/lobes} 14 14)"/>`).join('')
+   return `<span title="${text}" class="${boss?'apex':''}"><svg viewBox="0 0 28 28" aria-hidden="true">${shape}<circle cx="14" cy="14" r="3.2"/></svg></span>`
+ }).join('')
+ return `<button class="adaptations" aria-label="Inspect ${owned.length} adaptations" onclick="popup('Adaptations',passives())">${icons}${owned.length>5?'+'+(owned.length-5):''}</button>`
+}
+
+// Single-use vesicles are carried between encounters. The player decides
+// which one to replace if a new specimen arrives when all slots are full.
+const capacity=3
+const vesicles=[
+ ['Saline','Heal 16 HP.','#71ffd3',5,()=>heal(16)],
+ ['Silicate','Gain 22 Guard.','#86ceff',1,()=>{S.guard+=22}],
+ ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2}],
+ ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3)],
+ ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5)],
+ ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=28}]
+]
+const randomVesicle=()=>Math.floor(Math.random()*vesicles.length)
+function bubble(id){
+ return '<i class="bubble" style="--fluid:'+vesicles[id][2]+'" aria-hidden="true"></i>'
+}
+function inventory(){
+ const canUse=S.phase==='fight'&&!busy
+ const slots=S.bag.map((id,i)=>{
+   const [name,text]=vesicles[id]
+   const locked=id===0&&S.hp===S.max||id===3&&(S.hand.length>=9||!S.pile.length&&!S.spent.length)
+   return '<div class="slot">'+bubble(id)+'<section><h3>'+name+'</h3><p>'+text+'</p></section>'+
+    (canUse?'<button class="gold" onclick="useVesicle('+i+')" '+(locked?'disabled':'')+'>Use</button>':'')+
+    btn('Discard','discardVesicle('+i+')')+'</div>'
+ }).join('')
+ popup('Vesicles · '+S.bag.length+' / '+capacity,
+   '<p>Use once during combat without spending energy. Find vesicles after battles, in events or at shops.</p>'+
+   (slots||'<p>Your vesicle slots are empty.</p>'))
+}
+function discardVesicle(i){
+ if(S.bag[i]==null||busy)return
+ closeBox();S.bag.splice(i,1);render();inventory()
+}
+function useVesicle(i){
+ if(S.phase!=='fight'||busy||S.bag[i]==null)return
+ const id=S.bag[i],[name,,,model,apply]=vesicles[id]
+ closeBox()
+ S.bag.splice(i,1)
+ apply();S.note=name+' vesicle'
+ effect(model,id===5?28:0,id===5,id===5?'−28':name)
+ check()
+}
+function collectVesicle(replace=-1){
+ if(S.sample==null||!['find','reward'].includes(S.phase))return
+ if(S.bag.length<capacity)S.bag.push(S.sample)
+ else if(replace<0){
+   return popup('Replace a vesicle?', '<p>All slots are full. Choose a vesicle to give up for '+vesicles[S.sample][0]+'.</p>'+
+     S.bag.map((id,i)=>btn(bubble(id)+vesicles[id][0],'collectVesicle('+i+')')).join(' '))
+ }else{
+   closeBox();S.bag[replace]=S.sample
+ }
+ S.sample=null;sound(870,.3,.1,1.5)
+ if(S.phase==='find')advance();else render()
+}
+function sampleReward(){
+ if(S.sample==null)return ''
+ const [name,text]=vesicles[S.sample]
+ return btn(bubble(S.sample)+name+' vesicle　·　'+text+'　<strong>'+(S.bag.length>=capacity?'Swap':'Take')+'</strong>','collectVesicle()','sample')
+}
+
+function newShop(){
+ return {genes:[rewardGene([100,0,0]),rewardGene([0,100,0])],fluids:shuffle(vesicles.map((_,i)=>i)).slice(0,2),pruned:false}
+}
+const shopPrices={genes:[12,20],fluids:[8,8]}
+function purchase(kind,index){
+ if(S.phase!=='shop'||busy)return
+ const id=S.shop[kind][index],price=shopPrices[kind][index]
+ if(id==null||S.dna<price)return
+ if(kind==='fluids'&&S.bag.length>=capacity)return inventory()
+ S.dna-=price
+ S.shop[kind][index]=null
+ if(kind==='genes')S.deck.push(id);else S.bag.push(id)
+ sound(610,.23,.13,1.5);render()
+}
+function shopView(){
+ const {genes,fluids,pruned}=S.shop
+ const buy=(kind,i)=>{
+   const price=shopPrices[kind][i]
+   return '<button onclick="purchase(\''+kind+'\','+i+')" '+(S.dna<price?'disabled':'')+'>Buy · '+price+' DNA</button>'
+ }
+ const sold='<div class="sold">Sold</div>'
+ return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2></section>
+ <div class="market">${genes.map((id,i)=>'<div class="stock">'+(id==null?sold:face(id)+buy('genes',i))+'</div>').join('')}
+ <div class="supplies">${fluids.map((id,i)=>id==null?sold:
+   '<div class="slot">'+bubble(id)+'<section><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
+ <div class="slot"><section><h3>Prune a gene</h3><p>Once per shop. Keep at least six cards.</p></section>
+ <button onclick="refine('cut',10)" ${pruned||S.dna<10||S.deck.length<=6?'disabled':''}>${pruned?'Used':'Prune · 10 DNA'}</button></div></div></div>
+ ${btn('Leave shop　›','advance()','gold')}`
+}
+
+function campView(){
+ const amount=Math.ceil(S.max*.25)
+ const rest=S.hp<S.max,upgrade=S.deck.some(id=>id<100)
+ return `<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
+ <small>Campfire　·　Choose one</small><h2 class="big">Thermal shelter</h2></section>
+ <div class="services">
+ <button onclick="restAtCamp()" ${rest?'':'disabled'}><h2>Rest</h2><p>${rest?'Heal '+amount+' HP · 25% of max HP':'Already at full health'}</p></button>
+ <button onclick="refine('up',0)" ${upgrade?'':'disabled'}><h2>Enhance</h2><p>${upgrade?'Upgrade one card for free':'All genes upgraded'}</p></button>
+ </div>${btn('Leave camp','advance()')}`
+}
+function restAtCamp(){
+ if(S.phase!=='camp'||S.hp===S.max)return
+ heal(Math.ceil(S.max*.25));advance()
+}
+const discoveries=[
+ ['Silica reef','A vesicle glints in a thicket of glass.'],
+ ['Warm current','A drifting vesicle catches on your membrane.'],
+ ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=21;advance()'],
+ ['Lipid spring','Build a larger, tougher membrane.','+7 max HP · Heal 7','S.max+=7;heal(7);advance()'],
+ ['Symbiotic bloom','A colony offers to copy a strand of your genome.','Duplicate a card','refine(&quot;copy&quot;,0)'],
+ ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
+ ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=14;advance()'],
+ ['Ancestral Pool','Recover one of the five genes from your original deck.','Explore pool','ancestralPool()']
+]
+function eventView(){
+ const [title,desc,action,fn]=discoveries[S.event]
+ return `<section class="discovery"><small>Event　·　${zones[zone()]}</small>
+ <h2 class="big">${title}</h2>${artwork([1,5,2,4,6,3,5,1][S.event],S.event)}<p>${desc}</p></section>
+ ${S.sample!=null?sampleReward():btn(action,fn,'gold')}${btn('Leave event','advance()')}`
+}
