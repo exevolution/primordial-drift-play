@@ -309,6 +309,20 @@ function purchase(kind,index){
  if(kind==='genes')S.deck.push(adaptedGene(id));else S.bag.push(id)
  sound('buy');render()
 }
+function emptyShelf(type,index){
+ const sold=type+' · Sold'
+ if(S.dna>=vesiclePrice||index!==S.shop.genes.indexOf(null))return '<div class="sold">'+sold+'</div>'
+ const quip={Attack:'I only pinch the prices.',Skill:'No refunds after mitosis.',Power:'Mind the current.'}
+ return `<div class="sold ledger"><span>${sold}</span>
+ <svg viewBox="0 0 112 74" aria-hidden="true" stroke="#fcb28b" stroke-width="3" stroke-linecap="round">
+ <path d="M49 42L26 30M63 42L86 30M38 49L21 45L10 53M74 49L91 45L102 53M37 55L23 56L16 66M75 55L89 56L96 66M44 57L33 63L30 70M68 57L79 63L82 70" fill="none"/>
+ <path d="M27 36Q37 29 26 14L21 23L9 12Q4 36 27 36M85 36Q75 29 86 14L91 23L103 12Q108 36 85 36" fill="#be5744"/>
+ <ellipse cx="56" cy="46" rx="26" ry="16" fill="#e4764c"/>
+ <path d="M45 37V24M67 37V24M51 48Q56 53 61 48" fill="none"/>
+ <g fill="#0a1824"><circle cx="45" cy="23" r="6"/><circle cx="67" cy="23" r="6"/></g>
+ <path d="M38 15L43 4H69L74 15Z" fill="#299c86" stroke="#b1efcc"/>
+ </svg><em>“${quip[type]}”</em></div>`
+}
 function shopView(){
  const {genes,fluids,pruned}=S.shop
  const buy=(kind,i)=>{
@@ -317,7 +331,7 @@ function shopView(){
  }
  const sold='<div class="sold">Sold</div>'
  return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><p class="stock-caption">3 Attacks · 2 Skills · 1 Power</p></section>
- <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?'<div class="sold">'+shopSlots[i]+' · Sold</div>':face(adaptedGene(id))+buy('genes',i))+'</div>').join('')}</div>
+ <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?emptyShelf(shopSlots[i],i):face(adaptedGene(id))+buy('genes',i))+'</div>').join('')}</div>
  <div class="supplies">${fluids.map((id,i)=>id==null?sold:
    '<div class="slot">'+bubble(id)+'<section><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
  <div class="slot"><section><h3>Prune a gene</h3><p>Once per shop. Keep at least six cards.</p></section>
@@ -325,10 +339,28 @@ function shopView(){
  ${btn('Leave shop　›','advance()','gold')}`
 }
 
+function procession(){
+ if(zone()!==1&&zone()!==2)return ''
+ const fish=`<path d="M0 0Q14 -13 31 -2L39 -8L37 0L39 8L31 2Q14 13 0 0Z" fill="#8ef4e1"/><circle cx="8" cy="-1" r="2" fill="#122b44"/>`
+ return `<div class="procession" aria-hidden="true"><svg viewBox="0 0 420 130">
+ <g fill="#153754" stroke="#59b7c5" stroke-width="1.5">
+ <path d="M132 50Q155 11 197 18L182 46M181 67Q216 58 245 26L240 59L260 85Q222 88 181 67Z"/>
+ <path d="M67 70C67 19 144 7 203 63Q143 132 80 96L109 77Z"/>
+ <path d="M128 77Q143 104 174 115Q150 112 120 93Z"/>
+ <path d="M117 30C97 -6 48 6 44 40" fill="none" stroke="#8de4d8" stroke-width="3"/>
+ </g>
+ <path d="M72 72L80 85L85 74L89 82L95 76" fill="#b5f7db"/>
+ <circle cx="98" cy="52" r="9" fill="#99ffea"/><circle cx="95" cy="52" r="6" fill="#041124"/>
+ <g fill="#8ffadd"><circle cx="130" cy="55" r="2"/><circle cx="148" cy="58" r="3"/><circle cx="164" cy="62" r="4"/><circle cx="180" cy="63" r="2"/></g>
+ <circle cx="44" cy="43" r="9" fill="#fcffba" style="filter:drop-shadow(0 0 9px #90ffd6)"/>
+ <g transform="translate(283 40)">${fish}</g><g transform="translate(319 86) scale(.82)">${fish}</g>
+ <g transform="translate(371 56) scale(.6)">${fish}</g>
+ </svg></div>`
+}
 function campView(){
  const amount=Math.ceil(S.max*.25)+(traitRules().camp||0)
  const rest=S.hp<S.max,upgrade=S.deck.some(canUpgrade)
- return `<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
+ return `${procession()}<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
  <small>Campfire　·　Choose one</small><h2 class="big">Thermal shelter</h2></section>
  <div class="services">
  <button onclick="restAtCamp()" ${rest?'':'disabled'}><h2>Rest</h2><p>${rest?'Heal '+amount+' HP':'Already at full health'}</p></button>

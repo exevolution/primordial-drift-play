@@ -606,3 +606,18 @@ dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
  .undertow>.tide-odds{width:min(41vw,62vh);grid-area:1/1/5/2;margin:0 auto}
  .tide-label{font-size:4cqw}
 }
+
+.plate,.plate:hover{display:block;width:100%;padding:0;border:none;background:none;box-shadow:none}
+.plate[aria-pressed=true]~p{color:var(--gold);font:italic 1.02em/1.45 Georgia,serif}
+.plate[aria-pressed=true] .cell{transform:rotate(-9deg)}
+.halo,.dressed{position:relative}
+.regalia{position:absolute;pointer-events:none;width:66%;top:4%;left:17%;filter:drop-shadow(0 2px 4px #041321);transform:rotate(-9deg)}
+.dressed .regalia{width:min(62%,15vh);left:50%;transform:translateX(-50%) rotate(-9deg)}
+@media(max-width:620px){.dressed .regalia{width:min(44%,7vh)}}
+.shelves .ledger{align-content:center;gap:.65em}
+.ledger svg{width:min(100%,108px)}
+.ledger em{color:#ffd89a;font:italic .97em/1.35 Georgia,serif}
+.procession{position:fixed;inset:12vh 0 auto;height:14vh;overflow:hidden;pointer-events:none;z-index:-1}
+.procession svg{position:absolute;width:min(78vw,44vh);left:100%;animation:passage 12s 5s linear both}
+@keyframes passage{0%{transform:translate(0,0)}25%{transform:translate(calc(-25vw - 25%),5%)}50%{transform:translate(calc(-50vw - 50%),-4%)}75%{transform:translate(calc(-75vw - 75%),5%)}100%{transform:translate(calc(-100vw - 100%),0)}}
+@media(prefers-reduced-motion:reduce){.procession svg{animation:none}}

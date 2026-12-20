@@ -108,10 +108,75 @@ function showGenes(page){
  $('#catalog-cards').innerHTML=batch.map(g=>face(g.id+offset,'',g.level>classLevel(g.kind)?g.level:0)).join('')
  $('#modal').scrollTop=0;paintCards()
 }
+// Presentation only. Keep these out of the run, profile and RNG.
+const marginalia=[
+ 'Please stop tapping. I am made of glass.',
+ 'The hook is for holding hands in strong currents.',
+ 'I was straight before the whirlpool.',
+ 'You should see my spring collection.',
+ 'I knit the little nets you keep finding.',
+ 'I measured the ocean once. It was one me long.',
+ 'Front row every night. Huge fan.',
+ 'We take turns wearing it.',
+ 'I used to be part of a pair.',
+ 'We voted on what to say. It was a tie.',
+ 'I am going to be a sword when I grow up.',
+ 'I invented the sundial. Nobody down here cares.',
+ 'I season myself. Saves time.',
+ 'I do my best thinking in the dark.',
+ 'Sorry. Could you wind me up again?',
+ 'I used to work at the campfire.',
+ 'The magnet was a mistake.',
+ 'One sneeze and the whole reef evacuates.',
+ 'I still check my reflection every morning.',
+ 'You have a very generous heart.',
+ 'I leave the light on for the little ones.',
+ 'Somewhere up there, a goddess is hopping.',
+ 'Depth perception is a sore subject.',
+ 'Everyone makes a wish when I go out.',
+ 'I grew this entire reef out of spite.',
+ 'My dentist has a summer home.',
+ 'There is one room I have never opened.',
+ 'I keep the last coal from the first fire.',
+ 'I practice your moves when you leave.',
+ 'We remember every name. Even yours.',
+ 'That last toll was the dinner bell.',
+ 'We ordered one of everything. Twice.',
+ 'Every window was once a grain of sand.',
+ 'I have been keeping this spot warm for you.',
+ 'I slept through an ice age. Was it nice?',
+ 'I jumped once and landed two floors down.',
+ 'I have never seen the surface. Is it really all bubbles?',
+ 'The forest looks very different from this height.',
+ 'I have a little sticker for you after this.',
+ 'I thought we were all having lunch together.',
+ 'I am going to be a volcano.',
+ 'The dark is full of us. Blink back.',
+ 'Behind me, a very small garden.',
+ 'My flowers learned to swim before I did.',
+ 'I promised I would wake them up.',
+ 'I miss the shine. I like the color.',
+ 'The trick is to grow between eruptions.',
+ 'The wind down here is mostly rumors.',
+ 'I know your footsteps. You have none.',
+ 'One more turn. I can feel it.',
+ 'Count them again. There was one more.',
+ 'You have been humming our part.',
+ 'I planted a tooth. Look what grew.',
+ 'I made a cup once. It had too many handles.',
+ 'I saw you on the first floor.',
+ 'The crown washed down here. I just picked it up.'
+]
+function annotation(el,id){
+ const note=el.parentNode.querySelector('p')
+ const open=el.getAttribute('aria-pressed')!=='true'
+ el.setAttribute('aria-pressed',String(open))
+ note.textContent=open?'“'+marginalia[id]+'”':foes[id][3]+specialNote(id)
+}
 function bestiary(){
  const sections=regions.map(r=>'<h3>'+r.name+'</h3><div class="catalog">'+
   [...r.residents,...r.elites,...r.bosses].map(id=>profile.seen.includes(id)?
-   '<article>'+enemy(id)+'<strong>'+foes[id][0]+'</strong><small>'+encounterRank(id)+'</small><p>'+foes[id][3]+specialNote(id)+'</p></article>':
+   '<article><button class="plate" aria-label="'+foes[id][0]+'" aria-pressed="false" onclick="annotation(this,'+id+')">'+enemy(id)+'</button><strong>'+foes[id][0]+'</strong><small>'+encounterRank(id)+'</small><p>'+foes[id][3]+specialNote(id)+'</p></article>':
    '<article class="unknown">◇<small>'+encounterRank(id)+'</small></article>').join('')+'</div>')
  popup('Bestiary · '+profile.seen.length+' / '+foes.length,sections.join(''))
 }
@@ -173,13 +238,35 @@ function progression(kind){
   '<p>Earn 1 XP for a hunt, 2 for an elite and 3 for a boss. Unlocks enter future offers immediately. Each organism progresses separately on this device.</p>'+
   (profile.imprints?.[kind]?'<p>Victory halo · '+bossAdaptations[profile.imprints[kind]][0]+'</p>':'')+rows+'</div>')
 }
+let lastSpecimen=-1,specimenTaps=0
+const dress=new Set()
+function inspectSpecimen(kind){
+ if(lastSpecimen!==kind)specimenTaps=0
+ lastSpecimen=kind
+ if(++specimenTaps===3){
+  specimenTaps=0
+  if(dress.has(kind))dress.delete(kind)
+  else dress.add(kind)
+  sound('select')
+ }
+ choose(kind)
+}
+function regalia(kind){
+ if(!dress.has(kind))return ''
+ const shapes=[
+  '<path fill="#142937" d="M32 25L28 3Q50 -1 72 3L68 25Z"/><path fill="#e86068" d="M31 16Q50 13 69 16L68 23H32Z"/><path fill="#152332" d="M17 23Q50 18 83 23Q86 32 50 30Q14 32 17 23Z"/>',
+  '<path fill="#ffb445" d="M27 28L20 7L38 17L50 3L62 17L80 7L73 28Q50 23 27 28Z"/><path fill="#e65372" d="M50 11L55 17L50 23L45 17Z"/><circle fill="#89ffff" cx="20" cy="7" r="3"/><circle fill="#89ffff" cx="80" cy="7" r="3"/>',
+  '<path fill="#733fa3" d="M27 25Q47 -6 73 25Z"/><path fill="#d771bc" d="M27 25Q50 19 73 25L82 30Q59 34 27 25Z"/><path d="M50 14V7M29 3Q47 -2 50 6Q24 11 29 3M71 3Q53 -2 50 6Q76 11 71 3" fill="#82f9e1"/>'
+ ]
+ return '<svg class="regalia" aria-hidden="true" viewBox="0 -2 100 36" stroke="#fff2c5" stroke-width="1.4" stroke-linejoin="round">'+shapes[kind]+'</svg>'
+}
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.4 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.5 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
- <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
+ <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
  <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/50','resume()','gold'):''}</footer>
  <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn(progressLabel(i),'progression(selected)','growth-link')}${btn('Gene library','library(selected)')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}</nav>`)
 }
@@ -213,6 +300,7 @@ function begin(confirmed=false){
  if(cache()&&!confirmed)return popup('Start a new drift?',`<p>Your saved run will be replaced.</p>${btn('Keep run','closeBox()')}${btn('Start new run','closeBox();begin(true)','gold')}`)
  if(cache())recordRun(cache(),'Retired')
  lockedDepth=null
+ specimenTaps=0
  sound('enter')
  const seed=seedChoice??Math.floor(Math.random()*4294967296)
  S={version:8,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
@@ -861,7 +949,7 @@ function battleView(){
  const loss=trial(()=>{const hp=S.hp;volley();return Math.max(0,hp-S.hp)})
  const forecast=loss>=S.hp?'Lethal · −'+loss+' HP':loss?'−'+loss+' HP':total?'Fully guarded':'No HP loss'
  return `<div class="arena size${alive().length}"><div class="hero" style="--h:${h}"><button class="status" onclick="guide()">${stat} ${S.power}${S.kind===0?' · this turn':''}　·　Guard ${S.guard}</button>
- ${cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max)}<div class="sub">${buffs.join(' · ')||' '}</div>
+ ${dress.has(S.kind)?'<div class="dressed">'+cell(S.kind,h)+regalia(S.kind)+'</div>':cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max)}<div class="sub">${buffs.join(' · ')||' '}</div>
  ${rareBuffs?btn(rareBuffs,"deck('banished')",'rule-list'):''}</div>
  <div class="turn"><small>Turn ${S.turn}${pressure?'<span class="pressure">'+pressure+'</span>':''}</small><div aria-live="polite"><strong class="incoming">${total} incoming${penalty.loss?' · Lose '+penalty.loss+' HP':''}</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
  <div class="lineup">${lineup}</div></div>
