@@ -176,7 +176,7 @@ function progression(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.2 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.3 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -737,22 +737,17 @@ function drawBranches(path,x,y){
  // the fork follows both the scrolling hand and the responsive lineup.
  const targets=Array.from(root.querySelectorAll('.lineup .foe .cell'),el=>{
   const r=el.getBoundingClientRect()
-  return [r.left+r.width/2,r.top+r.height*.58]
+  return [r.left+r.width/2,r.top+r.height*.7]
  })
- // Rise through a gap between enemies, keeping HP and forecast text clear.
- const split=Math.floor(targets.length/2)
- const center=(targets[split-1][0]+targets[split][0])/2
+ const center=targets.reduce((sum,[a])=>sum+a,0)/targets.length
  const row=Math.max(...targets.map(([,b])=>b))
- const fork=row+Math.min(34,(y-row)*.14)
- const bottom=$('.lineup').getBoundingClientRect().bottom
- const mid=Math.min(y-5,(bottom+y)/2)
- const turn=Math.sign(x-center)*Math.min(28,Math.abs(x-center)/2)
- path.setAttribute('d',`M${x} ${y} C${x} ${mid} ${center+turn*2} ${mid} ${center+turn} ${mid} Q${center} ${mid} ${center} ${mid-16} L${center} ${fork}`)
+ const fork=row+Math.min(102,(y-row)*.4)
+ const mid=(y+fork)/2
+ path.setAttribute('d',`M${x} ${y} C${x} ${mid} ${center} ${mid} ${center} ${fork}`)
  const branches=path.parentNode.querySelectorAll('.branch')
  targets.forEach(([a,b],i)=>{
-  const outer=i!==split-1&&i!==split
-  const height=outer?fork:b+(fork-b)*.25
-  branches[i].setAttribute('d',`M${center} ${fork} C${center} ${height} ${a} ${height} ${a} ${b}`)
+  const reach=(fork-b)*.6
+  branches[i].setAttribute('d',`M${center} ${fork} C${center} ${fork-reach*.55} ${a} ${b+reach} ${a} ${b}`)
  })
 }
 function drawArrow(){

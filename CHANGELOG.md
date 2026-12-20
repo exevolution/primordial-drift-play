@@ -4,7 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.2 Alpha · 2026-12-20
+## v0.4.3 Alpha · 2026-12-20
+
+- Area arrows now follow a single smooth curve into a wider, centered fan.
+
+## [v0.4.2 Alpha](https://github.com/exevolution/primordial-drift-play/commit/353547c42367f56764e4b1d7ea0e2526ec5910cb) · 2026-12-20
 
 - When an area gene targets two or more living enemies, one arrow now branches from the raised card toward each enemy. Tap anywhere in the arena to cast.
 
