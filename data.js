@@ -50,6 +50,11 @@ const tiers=[{name:'Common',symbol:'◇'},{name:'Uncommon',symbol:'⬡'},{name:'
 const upgradeOffset=1000
 const base=id=>id%upgradeOffset
 const upgraded=id=>id>=upgradeOffset
+// Curses have a reserved ID outside all three reward libraries.
+const curse={id:999,name:'Dead weight',type:'Curse',cost:'–',model:4,
+ tier:{name:'Curse',symbol:'✕'},text:'Unplayable. Takes up a draw until pruned.',effects:{}}
+const canUpgrade=id=>id!==curse.id&&!upgraded(id)
+const geneOf=id=>id===curse.id?curse:genes[base(id)]
 const genes=[],libraries=cells.map(()=>[]),starters=cells.map(()=>({}))
 function pool(kind,rarity,type,rows){
  for(const [name,cost,effects] of rows){
@@ -484,10 +489,10 @@ const rareStart=-5,rareStep=2,eliteRareBonus=15
 const rewardUpgradePercent=10
 const shopSlots=['Attack','Attack','Attack','Skill','Skill','Power']
 function adaptedGene(id){
- if(upgraded(id))return id
+ if(!canUpgrade(id))return id
  return has(upgradeTraits[genes[id].type])?id+upgradeOffset:id
 }
-const hasRare=ids=>ids.some(id=>genes[base(id)].tier===tiers[2])
+const hasRare=ids=>ids.some(id=>geneOf(id).tier===tiers[2])
 function rewardOdds(rank,meter,type=null){
  if(rank==='Boss'||rank==='Archive')return [0,0,100]
  const rare=Math.min(100,Math.max(0,meter+(rank==='Elite'?eliteRareBonus:0)))
@@ -600,6 +605,7 @@ const bonuses={
 }
 
 function card(id,live=false){
+ if(id===curse.id)return curse
  const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
  const pick=v=>Array.isArray(v)?v[u]:v
  const c={id:gene.id,name:gene.name+(u?'+':''),type:gene.type,tier:gene.tier,kind:k,

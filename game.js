@@ -128,7 +128,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.5 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.6 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
@@ -139,7 +139,10 @@ function resume(){
  S=cache()
  if(!S)return choose()
  // Older saves may already be inside an event they cannot afford.
- if(S.phase==='find')S.event=eventForRun(S.event)
+ if(S.phase==='find'){
+  S.event=eventForRun(S.event)
+  if(S.event===undertow.id&&!S.tideResult)return resolveUndertow()
+ }
  preview=null;render()
 }
 function shuffle(cards){let a=cards.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(rollRun()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -284,6 +287,7 @@ function logEntry(text){
  if(S.log.length>60)S.log.shift()
 }
 function blocked(c){
+ if(c.type==='Curse')return 'Unplayable curse'
  if(c.cost>S.energy)return 'Need more energy'
  if(c.life>=S.hp)return 'Need more health'
  if((c.spend||c.spendAfter)&&!S.power)return 'Build '+stack()+' first'
@@ -466,7 +470,7 @@ function end(){
  if(!alive().length||S.hp<=0)return check()
  if(!bossTrait('amber'))S.guard=has(7)?Math.floor(S.guard/2):0
  const retained=[]
- for(const id of S.hand)(genes[base(id)].effects.retain?retained:S.spent).push(id)
+ for(const id of S.hand)(geneOf(id).effects.retain?retained:S.spent).push(id)
  S.hand=retained
  draw(drain,slow)
 }
@@ -498,12 +502,13 @@ function next(i){
 }
 function advance(){
  preview=null;S.n++;S.phase='map'
- delete S.challenger;delete S.sample;delete S.event;delete S.shop;delete S.tideResult
+ delete S.challenger;delete S.sample;delete S.event;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideTrait
  sound('route');render()
 }
 function serviceAllowed(mode,price){
  if(busy||S.dna<price)return false
- if(mode==='up')return S.phase==='camp'&&price===0&&S.deck.some(id=>!upgraded(id))
+ if(mode==='shed')return S.phase==='find'&&S.event===undertow.id&&S.tideResult==='remove'&&S.deck.length>1&&price===0
+ if(mode==='up')return S.phase==='camp'&&price===0&&S.deck.some(canUpgrade)
  if(mode==='copy')return S.phase==='find'&&S.event===4&&price===bloomPrice
  if(mode==='sacrifice')return S.phase==='find'&&S.event===11&&S.deck.length>6&&price===0
  return mode==='cut'&&S.deck.length>6&&(
@@ -513,24 +518,25 @@ function serviceAllowed(mode,price){
 function refine(mode,price){
  if(!serviceAllowed(mode,price))return
  const [title,desc]={
+   shed:['Undertow','Choose one gene to remove permanently.'],
    sacrifice:['Sacrifice one gene','Two other random genes will be enhanced.'],
    up:['Choose a mutation','Cards show their upgraded values.'],
    cut:['Prune one gene','This gene leaves your deck for the rest of the run.'],
    copy:['Copy one gene','Add another copy to your deck.']
  }[mode]
  popup(title,'<p>'+desc+(price?'　◇ '+price+' DNA':'')+'</p><div class="grid">'+
-   S.deck.map((id,i)=>(mode==='up'&&upgraded(id)||mode==='sacrifice'&&!upgraded(id)&&S.deck.filter(v=>!upgraded(v)).length<3)?'':face(mode==='copy'?adaptedGene(id):id+(mode==='up'?upgradeOffset:0),
+   S.deck.map((id,i)=>(mode==='up'&&!canUpgrade(id)||mode==='sacrifice'&&canUpgrade(id)&&S.deck.filter(canUpgrade).length<3)?'':face(mode==='copy'?adaptedGene(id):id+(mode==='up'?upgradeOffset:0),
      "modify("+i+",'"+mode+"',"+price+")")).join('')+'</div>')
 }
 function modify(i,mode,price){
- if(!serviceAllowed(mode,price)||S.deck[i]==null||mode==='up'&&upgraded(S.deck[i]))return
+ if(!serviceAllowed(mode,price)||S.deck[i]==null||mode==='up'&&!canUpgrade(S.deck[i]))return
  closeBox();S.dna-=price
  if(mode==='up')S.deck[i]+=upgradeOffset
  else if(mode==='copy')S.deck.push(adaptedGene(S.deck[i]))
  else {
   S.deck.splice(i,1)
   if(mode==='sacrifice'){
-   const eligible=S.deck.map((id,k)=>k).filter(k=>!upgraded(S.deck[k]))
+   const eligible=S.deck.map((id,k)=>k).filter(k=>canUpgrade(S.deck[k]))
    for(const k of shuffle(eligible).slice(0,2))S.deck[k]+=upgradeOffset
   }
  }
@@ -550,7 +556,7 @@ const foeColor=i=>colors[(i+Math.floor(i/6))%colors.length]
 const enemy=i=>cell(i+3,foeColor(i))
 const artwork=(model,id)=>`<canvas class="art" data-model="${model}" data-id="${id}"></canvas>`
 function face(id,fn=''){
- let live=fn.startsWith('selectGene('),c=card(id,live),h=({Attack:'#ffab8a',Skill:cells[c.kind][1],Power:'#c7afff'})[c.type]
+ let live=fn.startsWith('selectGene('),c=card(id,live),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c'})[c.type]
  const dim=live&&blocked(c)
  const combo=live&&!dim&&(c.boosted||c.hits>1&&(S.rules.mouths||has(11)&&!S.struck)||c.hit&&(S.kind===0&&S.power||S.rules.chain&&target().toxin)||c.block&&bossTrait('tide')||c.pulse&&S.power||c.scale&&S.power)
  return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
@@ -559,8 +565,9 @@ function face(id,fn=''){
  <small>${c.type}${c.once&&!c.rule?' · Once':''}</small><span>${c.text}</span></button>`
 }
 function tierCounts(ids){
- return '<div class="tier-counts">'+tiers.map(t=>{
-   const count=ids.filter(id=>genes[base(id)].tier===t).length
+ const visible=ids.includes(curse.id)?[...tiers,curse.tier]:tiers
+ return '<div class="tier-counts">'+visible.map(t=>{
+   const count=ids.filter(id=>geneOf(id).tier===t).length
    return `<span data-tier="${t.name}">${t.symbol} ${count} ${t.name}</span>`
  }).join('')+'</div>'
 }
@@ -733,7 +740,7 @@ function render(){
    try{localStorage.removeItem(key)}catch{}
    let win=S.phase==='won'
    recordRun(S,win?'Victory':'Defeat')
-   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+undertow.damage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${S.traits.length} traits</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
+   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${S.traits.length} traits</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
  }
  save()
  let ui=header()
@@ -764,7 +771,7 @@ function guide(){
  <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
  <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
- <p><strong>Events</strong> can be left for free. Symbiotic bloom appears only if you have at least ${bloomPrice} DNA. Undertow shows your odds before you dive. If you have ${undertow.damage} HP or less, a bad roll ends your drift.</p>
+ <p>Symbiotic bloom requires ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${undertow.reward} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP rounded up, heal fully or receive a curse. The damage can kill you. Prune curses at shops or a Salt filter.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. A battle has a 25% chance of offering one. Take it before you leave the gene reward.</p>
  <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. A regional boss offers three powerful boss adaptations, some with a cost. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>
  <p><strong>Common</strong> genes cover your basic needs. <strong>Uncommon</strong> genes reward combinations. <strong>Rare</strong> genes can change how your organism fights. A + improves a card and keeps its rarity.</p>

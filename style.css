@@ -129,12 +129,13 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .drawback{color:#ffa497;line-height:1.5}
 .discovery p,.services p,.slot p{line-height:1.5;color:#c1d9e1;margin:.5em 0 0}
 .discovery .art{width:min(34vw,47vh);margin:2vh auto}
-.tide-odds{display:grid;grid-template-columns:1fr 1fr;gap:1em;margin:1em auto 0;max-width:26em}
-.tide-odds div{background:#031522b8;border:1px solid #69efda66;padding:.65em;border-radius:.65em}
-.tide-odds strong{display:block;font:1.65em Georgia,serif;color:var(--h);margin-bottom:.12em}
-.tide-odds div+div{border-color:#ff998866}
-.tide-odds div+div strong,.discovery .fatal{color:#ffac99}
-.discovery .fatal{font-weight:600}
+.tide-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:.45em;width:min(92vw,33em);margin:1em auto}
+.tide-odds div{background:#031522b8;border:1px solid #69efda44;padding:.6em .2em;border-radius:.55em;color:#b3cbd2}
+.tide-odds div[aria-current]{background:#54442d;border-color:var(--gold);color:var(--gold);font-weight:700}
+.tide-odds div:is(:nth-child(4),:last-child)[aria-current]{background:#49242f;border-color:#ff879c;color:#ffc2cc}
+.tide-odds+p{max-width:32em;margin-inline:auto;text-wrap:balance}
+.card[data-tier=Curse]{border-color:#ff879c;background:linear-gradient(#36182a,#110e1e)}
+.card[data-tier=Curse] .rarity{color:#ffafbc}
 @media(max-width:600px) and (min-height:650px){
  .discovery .art{width:min(65vw,32vh)}
 }
@@ -145,7 +146,7 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
  .discovery>:is(.art,.cell){grid-area:1/1/6/2;width:100%;margin:0}
  .discovery>:not(.art,.cell){grid-column:2}
  .discovery .big,.discovery p,.tide-odds{margin-top:.2em}
- .tide-odds{width:94%}
+ .tide-odds{width:94%;margin-bottom:0}
  .tide-odds div{padding:.25em}
  .discovery+button{justify-self:end;min-width:0;padding:.7em 1em}
  .discovery+button+button{justify-self:start}

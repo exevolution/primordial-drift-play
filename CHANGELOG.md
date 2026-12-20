@@ -4,7 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.5 Alpha · 2026-12-20
+## v0.3.6 Alpha · 2026-12-20
+
+- Undertow now rolls automatically on entry. Each outcome has a 1 in 6 chance. Gain 28 DNA, gain a random elite adaptation, remove a gene of your choice, lose 10% of maximum HP rounded up, heal fully or gain a curse.
+- Damage can end your run. Removal is mandatory even at six genes, but your last gene is protected. Resuming keeps the outcome, including a pending removal choice.
+- Added **Dead weight**, an unplayable curse that takes up a draw. It discards normally and can be pruned. It cannot be enhanced.
+
+## [v0.3.5 Alpha](https://github.com/exevolution/primordial-drift-play/commit/2c9da81aca66c6772457f0a09adec7f1351591cf) · 2026-12-20
 
 - Symbiotic bloom now requires 18 DNA on entry. The wandering merchant needs 8 DNA, enough for a vesicle. With less, you find a free Plasmid cache instead. This also works when you resume an older save at either event.
 - Thin membrane shows your HP after the trade before you decide. You can still leave any event for free.

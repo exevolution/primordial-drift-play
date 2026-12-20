@@ -150,6 +150,7 @@ function enterRoute(){
    const j=eventForRun(node.event)
    if(j===10)S.challenger=regions[zone()].elites[Math.floor(rollRun()*3)]
    S.event=j
+   if(j===undertow.id)return resolveUndertow()
    if([0,1].includes(j))S.sample=randomVesicle()
  }
  if(node.type==='shop')S.shop=newShop()

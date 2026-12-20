@@ -12,6 +12,11 @@ function offerAdaptation(){
  sound('power')
  render()
 }
+function gainTrait(i){
+ S.traits.push(i)
+ const hp=i===10?18:i===polyploidy?10:0
+ S.max+=hp;heal(hp)
+}
 function adapt(i){
  if(S.phase!=='evolve'||busy)return
  if(i!==-1){
@@ -21,9 +26,7 @@ function adapt(i){
      if(i==='furnace'){S.max=Math.max(1,S.max-22);S.hp=Math.min(S.hp,S.max)}
    }else{
      if(S.mutation)S.scars=(S.scars||0)+1
-     S.traits.push(i)
-     const hp=i===10?18:i===polyploidy?10:0
-     S.max+=hp;heal(hp)
+     gainTrait(i)
    }
  }
  delete S.mutation;delete S.options;delete S.bossOffer
@@ -159,7 +162,7 @@ function shopView(){
 
 function campView(){
  const amount=Math.ceil(S.max*.25)
- const rest=S.hp<S.max,upgrade=S.deck.some(id=>!upgraded(id))
+ const rest=S.hp<S.max,upgrade=S.deck.some(canUpgrade)
  return `<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
  <small>Campfire　·　Choose one</small><h2 class="big">Thermal shelter</h2></section>
  <div class="services">
@@ -173,14 +176,14 @@ function restAtCamp(){
 }
 const bloomPrice=18,membraneCost=8
 const minimumDNA={4:bloomPrice,14:vesiclePrice}
-const undertow={id:15,reward:28,damage:8,risk:25}
+const undertow={id:15,reward:28,outcomes:['reward','trait','remove','hurt','heal','curse']}
 // The map is seeded before the player earns any DNA. Resolve the hidden
 // event on entry, using free alternatives that need no extra random rolls.
 function eventForRun(id){
  if(S.dna<(minimumDNA[id]??0))return 2 // Plasmid cache
  if(id===9&&S.max<=membraneCost)return 3 // Lipid spring
  if((id===5||id===11)&&S.deck.length<=6)return 3
- if(id===11&&S.deck.filter(g=>!upgraded(g)).length<2)return 3
+ if(id===11&&S.deck.filter(canUpgrade).length<2)return 3
  return id
 }
 const discoveries=[
@@ -199,7 +202,7 @@ const discoveries=[
  ['Borrowed heart','Gain a permanent elite adaptation. Start every battle with 1 less energy on turn one.','Accept mutation','mutation()'],
  ['Echo of the Shallows','Face a Shallows boss at elite strength. Earn an elite gene offer and one elite adaptation.','Fight the echo','challenge()'],
  ['Wandering merchant','A trader surfaces between two currents.','Enter shop','eventShop()'],
- ['Undertow','A coil of loose DNA glitters inside a whirlpool.','Dive in','dive()']
+ ['Undertow']
 ]
 function challenge(){
  if(S.phase==='find'&&[10,13].includes(S.event))fight([S.challenger],{rank:'Elite'})
@@ -217,40 +220,55 @@ function rareDiscovery(price=0){
  S.max-=price;S.hp=Math.min(S.max,S.hp)
  S.choices=geneChoices('Archive');S.phase='archive';render()
 }
-function dive(){
- if(busy||S.phase!=='find'||S.event!==undertow.id||S.tideResult)return
- const {risk,damage,reward}=undertow
- if(rollRun()*100<risk){
-  S.tideResult='hurt'
-  S.hp=Math.max(0,S.hp-damage)
-  if(!S.hp)S.phase='lost'
-  sound(S.hp?'impact':'loss',damage)
- }else{
-  S.tideResult='reward'
-  S.dna+=reward
-  sound('reward')
+// Resolve before the first render. The saved result also locks the removal
+// choice until the player actually picks a gene.
+function resolveUndertow(){
+ if(S.phase!=='find'||S.event!==undertow.id||S.tideResult)return
+ const outcomes=undertow.outcomes
+ S.tideResult=outcomes[Math.floor(rollRun()*outcomes.length)]
+ switch(S.tideResult){
+  case 'reward':S.dna+=undertow.reward;break
+  case 'trait':
+   S.tideTrait=adaptationChoices(false)[0]
+   gainTrait(S.tideTrait)
+   break
+  case 'remove':break
+  case 'hurt':
+   S.tideDamage=Math.ceil(S.max/10)
+   S.hp=Math.max(0,S.hp-S.tideDamage)
+   if(!S.hp)S.phase='lost'
+   break
+  case 'heal':S.hp=S.max;break
+  case 'curse':S.deck.push(curse.id);break
  }
+ sound(!S.hp?'loss':({hurt:'impact',curse:'error',trait:'power',remove:'enter'})[S.tideResult]||'reward',S.tideDamage)
  render()
 }
-function tideOdds(){
- const {risk,damage,reward}=undertow
- return `<div class="tide-odds">
-  <div><strong>${100-risk}%</strong>Gain ${reward} DNA</div>
-  <div><strong>${risk}%</strong>Lose ${damage} HP</div>
- </div>${S.hp<=damage?'<p class="fatal">At '+S.hp+' HP, losing '+damage+' HP will end your drift.</p>':''}`
+function tideView(head){
+ const labels=['DNA','Adaptation','Remove gene','Damage','Full heal','Curse']
+ const roll=undertow.outcomes.map((key,i)=>`<div ${S.tideResult===key?'aria-current="true"':''}>${labels[i]}</div>`).join('')
+ const trait=traits[S.tideTrait]
+ const messages={
+  reward:`You surfaced with ${undertow.reward} DNA.`,
+  trait:trait&&`<strong>${trait[0]}</strong> · ${trait[1]}`,
+  remove:'The current pulls a gene loose. Choose one to remove.',
+  hurt:`The current tore your membrane. You lost ${S.tideDamage??8} HP.`,
+  heal:`The warm water restored you to full health. ${S.hp} / ${S.max} HP.`,
+  curse:`<strong>${curse.name}</strong> entered your deck. ${curse.text}`
+ }
+ const pending=S.tideResult==='remove'&&S.deck.length>1
+ const message=S.tideResult==='remove'&&!pending?'Your last gene holds fast.':messages[S.tideResult]
+ return head+`<small>Each outcome · 1 in 6</small><div class="tide-odds">${roll}</div>
+ <p role="status">${message}</p></section>`+
+ (pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
 }
 function eventView(){
  const [title,desc,action,fn]=discoveries[S.event]
  const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2,7][S.event],S.event)
  const head=`<section class="discovery"><small>Event · ${zones[zone()]}</small>
  <h2 class="big">${title}</h2>${art}`
- if(S.tideResult){
-  const result=S.tideResult==='hurt'?`The current tears your membrane. You lost ${undertow.damage} HP.`:
-   `You surface with the coil. You gained ${undertow.reward} DNA.`
-  return head+'<p role="status">'+result+'</p></section>'+btn('Continue','advance()','gold')
- }
+ if(S.event===undertow.id)return tideView(head)
  let details=''
- if(S.event===undertow.id)details=tideOdds()
  if(S.event===9)details=`<p>HP after trade · ${Math.min(S.hp,S.max-membraneCost)} / ${S.max-membraneCost}</p>`
  return head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}</section>
  ${S.sample!=null?sampleReward():btn(action,fn,'gold')}${btn('Leave event','advance()')}`
