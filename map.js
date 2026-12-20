@@ -66,7 +66,7 @@ function buildMap(run){
     }else if(j===guestStep&&lane===guestLane&&random()<.6){
      Object.assign(node,{type:'hunt',ids:alliances[z].ids,link:alliances[z].name})
     }else if(j===2||random()<(lane===safe?.27:.14)){
-     const event=pick([0,1,2,3,4,5,6,7,9,11,12,14,...(step>=4&&!wagerPlaced?[10]:[])])
+     const event=pick([0,1,2,3,4,5,6,7,9,11,12,14,undertow.id,...(step>=4&&!wagerPlaced?[10]:[])])
      if(event===10)wagerPlaced=true
      Object.assign(node,{type:'find',event})
     }else{
@@ -147,8 +147,7 @@ function enterRoute(){
  S.phase=node.type
  if(node.type==='rare')return rareDiscovery()
  if(node.type==='find'){
-   let j=node.event
-   if(j===5&&S.deck.length<=6)j=3
+   const j=eventForRun(node.event)
    if(j===10)S.challenger=regions[zone()].elites[Math.floor(rollRun()*3)]
    S.event=j
    if([0,1].includes(j))S.sample=randomVesicle()

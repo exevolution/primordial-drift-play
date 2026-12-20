@@ -128,7 +128,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.4 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.5 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
@@ -138,6 +138,8 @@ function choose(i=0){
 function resume(){
  S=cache()
  if(!S)return choose()
+ // Older saves may already be inside an event they cannot afford.
+ if(S.phase==='find')S.event=eventForRun(S.event)
  preview=null;render()
 }
 function shuffle(cards){let a=cards.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(rollRun()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -496,13 +498,13 @@ function next(i){
 }
 function advance(){
  preview=null;S.n++;S.phase='map'
- delete S.challenger;delete S.sample;delete S.event;delete S.shop
+ delete S.challenger;delete S.sample;delete S.event;delete S.shop;delete S.tideResult
  sound('route');render()
 }
 function serviceAllowed(mode,price){
  if(busy||S.dna<price)return false
  if(mode==='up')return S.phase==='camp'&&price===0&&S.deck.some(id=>!upgraded(id))
- if(mode==='copy')return S.phase==='find'&&S.event===4&&price===18
+ if(mode==='copy')return S.phase==='find'&&S.event===4&&price===bloomPrice
  if(mode==='sacrifice')return S.phase==='find'&&S.event===11&&S.deck.length>6&&price===0
  return mode==='cut'&&S.deck.length>6&&(
    S.phase==='shop'&&!S.shop.pruned&&price===10||
@@ -731,7 +733,7 @@ function render(){
    try{localStorage.removeItem(key)}catch{}
    let win=S.phase==='won'
    recordRun(S,win?'Victory':'Defeat')
-   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1><p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${S.traits.length} traits</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
+   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+undertow.damage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${S.traits.length} traits</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
  }
  save()
  let ui=header()
@@ -762,6 +764,7 @@ function guide(){
  <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
  <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
+ <p><strong>Events</strong> can be left for free. Symbiotic bloom appears only if you have at least ${bloomPrice} DNA. Undertow shows your odds before you dive. If you have ${undertow.damage} HP or less, a bad roll ends your drift.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. A battle has a 25% chance of offering one. Take it before you leave the gene reward.</p>
  <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. A regional boss offers three powerful boss adaptations, some with a cost. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>
  <p><strong>Common</strong> genes cover your basic needs. <strong>Uncommon</strong> genes reward combinations. <strong>Rare</strong> genes can change how your organism fights. A + improves a card and keeps its rarity.</p>

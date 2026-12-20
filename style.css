@@ -129,6 +129,28 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .drawback{color:#ffa497;line-height:1.5}
 .discovery p,.services p,.slot p{line-height:1.5;color:#c1d9e1;margin:.5em 0 0}
 .discovery .art{width:min(34vw,47vh);margin:2vh auto}
+.tide-odds{display:grid;grid-template-columns:1fr 1fr;gap:1em;margin:1em auto 0;max-width:26em}
+.tide-odds div{background:#031522b8;border:1px solid #69efda66;padding:.65em;border-radius:.65em}
+.tide-odds strong{display:block;font:1.65em Georgia,serif;color:var(--h);margin-bottom:.12em}
+.tide-odds div+div{border-color:#ff998866}
+.tide-odds div+div strong,.discovery .fatal{color:#ffac99}
+.discovery .fatal{font-weight:600}
+@media(max-width:600px) and (min-height:650px){
+ .discovery .art{width:min(65vw,32vh)}
+}
+@media(max-height:520px) and (min-width:550px){
+ #game:has(.discovery){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr auto;justify-items:center}
+ .discovery,main:has(.discovery) header{grid-column:1/-1}
+ .discovery{display:grid;grid-template-columns:1fr 2fr;align-items:center;width:min(94vw,46em)}
+ .discovery>:is(.art,.cell){grid-area:1/1/6/2;width:100%;margin:0}
+ .discovery>:not(.art,.cell){grid-column:2}
+ .discovery .big,.discovery p,.tide-odds{margin-top:.2em}
+ .tide-odds{width:94%}
+ .tide-odds div{padding:.25em}
+ .discovery+button{justify-self:end;min-width:0;padding:.7em 1em}
+ .discovery+button+button{justify-self:start}
+ .discovery+button:last-child{grid-column:1/-1;justify-self:center}
+}
 .campfire{color:var(--tone);font-size:11vh;background:radial-gradient(closest-side,#ffac5544,transparent);padding:.1em 0 .3em;filter:drop-shadow(0 0 .16em #ff914a88);animation:breathe 3s ease-in-out infinite}
 .camp small{color:var(--tone)}
 .services,.market,.slot,.sample{display:flex;align-items:center;justify-content:center;gap:1.2em}

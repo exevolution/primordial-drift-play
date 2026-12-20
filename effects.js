@@ -52,7 +52,33 @@ function paintCards(){
   paintCached(el,cardImages,32,[m,id,h,tier].join(':'),360,200,c=>drawCardArt(c,m,id,h,tier))
  })
 }
+function drawUndertow(c,h){
+ const R=rng(1759)
+ c.save();c.translate(180,100);c.rotate(-.14);c.lineCap='round'
+ orb(c,0,0,115,h+'55')
+ // Threads of water spiral down into a dark central funnel.
+ for(let i=0;i<52;i++){
+  const angle=R()*tau,radius=66+R()*97
+  const stream=Array.from({length:68},(_,j)=>{
+   const r=radius*(1-j/78),a=angle+j*.079
+   return [r*cos(a),.57*r*sin(a)]
+  })
+  path(c,stream,i%5?h+'3b':'#ddfffacc',.55+R()*1.5)
+  orb(c,...stream[i],2+R()*4,'#fffbe1',h+'00')
+ }
+ orb(c,0,0,68,'#010818','#03273700')
+ c.rotate(-.54)
+ const helix=side=>Array.from({length:97},(_,i)=>[i*1.5-72,side*17*sin(i*.13)])
+ const a=helix(1),b=helix(-1)
+ for(let i=3;i<96;i+=6)path(c,[a[i],b[i]],'#ffde9bbd',2)
+ for(const strand of [a,b]){
+  path(c,strand,'#ffe39939',10);path(c,strand,'#ffdd94',3)
+  for(let i=0;i<=96;i+=6)orb(c,...strand[i],4,'#fffdf2','#ffb54a44')
+ }
+ c.restore()
+}
 function drawCardArt(c,m,id,h,tier){
+  if(!tier&&m===7)return drawUndertow(c,h)
   const gene=tier?genes[base(id)]:null
   const R=rng(base(id)+75)
   orb(c,180,100,150,h+'49')

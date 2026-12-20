@@ -125,8 +125,9 @@ function sampleReward(){
 function newShop(){
  return {genes:geneChoices('Shop'),fluids:shuffle(vesicles.map((_,i)=>i)).slice(0,2),pruned:false}
 }
+const vesiclePrice=8
 function priceOf(kind,index){
- if(kind==='fluids')return 8
+ if(kind==='fluids')return vesiclePrice
  const id=S.shop.genes[index]
  return id==null?0:[12,20,32][tiers.indexOf(genes[base(id)].tier)]
 }
@@ -170,28 +171,41 @@ function restAtCamp(){
  if(S.phase!=='camp'||S.hp===S.max)return
  heal(Math.ceil(S.max*.25));advance()
 }
+const bloomPrice=18,membraneCost=8
+const minimumDNA={4:bloomPrice,14:vesiclePrice}
+const undertow={id:15,reward:28,damage:8,risk:25}
+// The map is seeded before the player earns any DNA. Resolve the hidden
+// event on entry, using free alternatives that need no extra random rolls.
+function eventForRun(id){
+ if(S.dna<(minimumDNA[id]??0))return 2 // Plasmid cache
+ if(id===9&&S.max<=membraneCost)return 3 // Lipid spring
+ if((id===5||id===11)&&S.deck.length<=6)return 3
+ if(id===11&&S.deck.filter(g=>!upgraded(g)).length<2)return 3
+ return id
+}
 const discoveries=[
  ['Silica reef','A vesicle glints in a thicket of glass.'],
  ['Warm current','A drifting vesicle catches on your membrane.'],
  ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=21;advance()'],
  ['Lipid spring','Build a larger, tougher membrane.','+7 max HP · Heal 7','S.max+=7;heal(7);advance()'],
- ['Symbiotic bloom','Copy a strand of your genome for 18 DNA.','Duplicate · 18 DNA','refine(&quot;copy&quot;,18)'],
+ ['Symbiotic bloom','Copy a strand of your genome.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
  ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
  ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=14;advance()'],
  ['Ancestral Pool','Recover one of the five genes from your original deck.','Explore pool','ancestralPool()'],
  ['Pearl archive','Choose a rare gene for free.','Open archive','rareDiscovery()'],
- ['Thin membrane','Give up 8 maximum HP to choose one of three rare genes.','Trade 8 max HP','rareDiscovery(8)'],
+ ['Thin membrane','Choose one of three rare genes.',`Trade ${membraneCost} max HP`,'rareDiscovery(membraneCost)'],
  ['Hunter’s wager','Fight an elite for its normal rewards and a guaranteed vesicle.','Accept challenge','challenge()'],
  ['Molting season','Remove a gene and enhance two random unenhanced genes. Keep at least six cards.','Sacrifice a gene','refine(&quot;sacrifice&quot;,0)'],
  ['Borrowed heart','Gain a permanent elite adaptation. Start every battle with 1 less energy on turn one.','Accept mutation','mutation()'],
  ['Echo of the Shallows','Face a Shallows boss at elite strength. Earn an elite gene offer and one elite adaptation.','Fight the echo','challenge()'],
- ['Wandering merchant','A trader surfaces between two currents.','Enter shop','eventShop()']
+ ['Wandering merchant','A trader surfaces between two currents.','Enter shop','eventShop()'],
+ ['Undertow','A coil of loose DNA glitters inside a whirlpool.','Dive in','dive()']
 ]
 function challenge(){
  if(S.phase==='find'&&[10,13].includes(S.event))fight([S.challenger],{rank:'Elite'})
 }
 function eventShop(){
- if(S.phase!=='find'||S.event!==14)return
+ if(S.phase!=='find'||S.event!==14||S.dna<minimumDNA[14])return
  S.shop=newShop();S.phase='shop';render()
 }
 function mutation(){
@@ -203,12 +217,41 @@ function rareDiscovery(price=0){
  S.max-=price;S.hp=Math.min(S.max,S.hp)
  S.choices=geneChoices('Archive');S.phase='archive';render()
 }
+function dive(){
+ if(busy||S.phase!=='find'||S.event!==undertow.id||S.tideResult)return
+ const {risk,damage,reward}=undertow
+ if(rollRun()*100<risk){
+  S.tideResult='hurt'
+  S.hp=Math.max(0,S.hp-damage)
+  if(!S.hp)S.phase='lost'
+  sound(S.hp?'impact':'loss',damage)
+ }else{
+  S.tideResult='reward'
+  S.dna+=reward
+  sound('reward')
+ }
+ render()
+}
+function tideOdds(){
+ const {risk,damage,reward}=undertow
+ return `<div class="tide-odds">
+  <div><strong>${100-risk}%</strong>Gain ${reward} DNA</div>
+  <div><strong>${risk}%</strong>Lose ${damage} HP</div>
+ </div>${S.hp<=damage?'<p class="fatal">At '+S.hp+' HP, losing '+damage+' HP will end your drift.</p>':''}`
+}
 function eventView(){
  const [title,desc,action,fn]=discoveries[S.event]
- const cost=S.event===9&&S.max<=8||S.event===4&&S.dna<18||
-  S.event===11&&(S.deck.length<=6||S.deck.filter(id=>!upgraded(id)).length<2)
- const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2][S.event],S.event)
- return `<section class="discovery"><small>Event · ${zones[zone()]}</small>
- <h2 class="big">${title}</h2>${art}<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p></section>
- ${S.sample!=null?sampleReward():cost?'<button disabled>Requirements not met</button>':btn(action,fn,'gold')}${btn('Leave event','advance()')}`
+ const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2,7][S.event],S.event)
+ const head=`<section class="discovery"><small>Event · ${zones[zone()]}</small>
+ <h2 class="big">${title}</h2>${art}`
+ if(S.tideResult){
+  const result=S.tideResult==='hurt'?`The current tears your membrane. You lost ${undertow.damage} HP.`:
+   `You surface with the coil. You gained ${undertow.reward} DNA.`
+  return head+'<p role="status">'+result+'</p></section>'+btn('Continue','advance()','gold')
+ }
+ let details=''
+ if(S.event===undertow.id)details=tideOdds()
+ if(S.event===9)details=`<p>HP after trade · ${Math.min(S.hp,S.max-membraneCost)} / ${S.max-membraneCost}</p>`
+ return head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}</section>
+ ${S.sample!=null?sampleReward():btn(action,fn,'gold')}${btn('Leave event','advance()')}`
 }

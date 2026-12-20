@@ -4,7 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.4 Alpha · 2026-12-20
+## v0.3.5 Alpha · 2026-12-20
+
+- Symbiotic bloom now requires 18 DNA on entry. The wandering merchant needs 8 DNA, enough for a vesicle. With less, you find a free Plasmid cache instead. This also works when you resume an older save at either event.
+- Thin membrane shows your HP after the trade before you decide. You can still leave any event for free.
+- Added **Undertow**. Dive for a 75% chance to gain 28 DNA and a 25% chance to lose 8 HP, or leave safely. At 8 HP or less, a warning tells you that a bad roll will end your drift.
+- Events that require more maximum HP or eligible genes than you have now lead to a Lipid spring. Event choices fit side by side on short landscape screens.
+
+## [v0.3.4 Alpha](https://github.com/exevolution/primordial-drift-play/commit/fb0f670e845935f2173b0c660e9c838467f6d491) · 2026-12-20
 
 - Added four underwater themes that follow your floor between battles. Normal hunts, elites and bosses each have their own battle score.
 - Open **♫** to preview all seven tracks and adjust music and effects separately. Your levels are saved on this device. The existing sound button still mutes everything.
