@@ -176,7 +176,7 @@ function progression(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.3 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.4 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -979,6 +979,10 @@ function tools(){
  $('#tools').innerHTML=btn('?', 'guide()', 'info')+btn(muted?'Sound off':'Sound on','toggleSound()')+'<button class="audio-settings" data-audio aria-label="Sound &amp; music settings" title="Sound &amp; music" onclick="soundSettings()">♫</button>'+btn(fast?'Speed 2×':'Speed 1×','fast=!fast;tools()')+btn(motion?'Motion on':'Motion off','motion=!motion;tools()')
  Object.assign(profile,{muted,fast,motion});saveProfile()
  document.body.classList.toggle('still',!motion)
+ for(const animation of $('.tide-disc')?.getAnimations({subtree:true})||[]){
+  if(!motion)animation.finish()
+  else animation.updatePlaybackRate((fast?2:1)*animation.effect.getTiming().duration/2900)
+ }
 }
 document.addEventListener('keydown',e=>{
  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#modal').open||busy||!$('.arena'))return

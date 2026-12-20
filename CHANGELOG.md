@@ -4,7 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.3 Alpha · 2026-12-20
+## v0.4.4 Alpha · 2026-12-20
+
+- Undertow now spins a six-section wheel, slows to a stop and flashes the outcome. Each outcome still has a 1 in 6 chance. The result saves before the spin starts. Motion off and reduced motion show it immediately.
+
+## [v0.4.3 Alpha](https://github.com/exevolution/primordial-drift-play/commit/0368e27af4def2d1262c84008c6b586f32d3098a) · 2026-12-20
 
 - Area arrows now follow a single smooth curve into a wider, centered fan.
 

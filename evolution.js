@@ -456,6 +456,8 @@ function bargainView(offer){
 // choice until the player actually picks a gene.
 function resolveUndertow(){
  if(S.phase!=='find'||S.event!==undertow.id||S.tideResult)return
+ const spin=motion&&root.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ const before=spin?header().replace('<header>','<header inert>'):''
  const outcomes=undertow.outcomes
  S.tideResult=outcomes[Math.floor(rollRun()*outcomes.length)]
  switch(S.tideResult){
@@ -476,12 +478,70 @@ function resolveUndertow(){
    S.deck.push(S.tideCurse)
    break
  }
- sound(!S.hp?'loss':({hurt:'impact',curse:'error',trait:'power',remove:'enter'})[S.tideResult]||'reward',S.tideDamage)
- render()
+ if(!spin){tideSound();return render()}
+ // Commit even a lethal roll before showing the wheel. Resume always
+ // goes directly to the result, with no second roll or reward.
+ save()
+ panel(before+tideView(true))
+ spinTide(before)
 }
-function tideView(head){
- const labels=['DNA','Adaptation','Remove gene','Damage','Full heal','Curse']
- const roll=undertow.outcomes.map((key,i)=>`<div ${S.tideResult===key?'aria-current="true"':''}>${labels[i]}</div>`).join('')
+function tideSound(){
+ sound(!S.hp?'loss':({hurt:'impact',curse:'error',trait:'power',remove:'enter'})[S.tideResult]||'reward',S.tideDamage)
+}
+const tideLabels=['DNA','Adaptation','Remove gene','Damage','Full heal','Curse']
+const tideColors=['#ffce75','#72f6d6','#95c5ff','#ff897e','#b2ef92','#e4a0ff']
+const tideIcons=[
+ 'M6 2C6 12 18 12 18 22M18 2C18 12 6 12 6 22M7 5H17M7 19H17M10 9H14M10 15H14',
+ 'M12 22C12 10 3 16 3 6C10 6 12 10 12 14M12 16C12 6 17 4 21 3C21 13 18 15 12 16',
+ 'M5 3H19V21H5ZM9 12H15',
+ 'M14 2L4 14H11L10 22L20 9H13Z',
+ 'M9 3H15V9H21V15H15V21H9V15H3V9H9Z',
+ 'M12 2L21 8L18 19L12 22L6 19L3 8ZM8 10L10 13M16 10L14 13M12 16V17'
+]
+function tideAngle(){return -60*undertow.outcomes.indexOf(S.tideResult)}
+function spinTide(before){
+ const wheel=$('.tide-disc')
+ const turn=1440+tideAngle()
+ const timing={duration:fast?1450:2900,easing:'cubic-bezier(.16,.66,.22,1)',fill:'forwards'}
+ const rotate=(el,angle)=>el.animate([{transform:'rotate(0deg)'},{transform:'rotate('+angle+'deg)'}],timing)
+ // Counter-rotate the labels so they stay upright as the wheel slows.
+ for(const label of wheel.querySelectorAll('.tide-label'))rotate(label,-turn)
+ const spin=rotate(wheel,turn)
+ spin.onfinish=()=>{
+  if(!wheel.isConnected)return
+  tideSound()
+  if(S.hp)render()
+  else panel(before+tideView())
+  const result=$('.tide-odds')
+  if(motion)result.classList.add('landed')
+  if(!S.hp)setTimeout(()=>{if(result.isConnected)render()},1450)
+ }
+}
+function tideWheel(spinning){
+ const angle=spinning?0:tideAngle()
+ let slices='',labels=''
+ undertow.outcomes.forEach((key,i)=>{
+  const a=i*Math.PI/3,chosen=!spinning&&S.tideResult===key
+  const color=tideColors[i]
+  slices+=`<path transform="rotate(${60*i} 180 180)" d="M180 180L100 41.436A160 160 0 0 1 260 41.436Z" fill="${color}" class="${chosen?'winner':''}"/>`
+  labels+=`<div class="tide-slot" style="left:${50+29*Math.sin(a)}%;top:${50-29*Math.cos(a)}%;color:${color}" ${chosen?'aria-current="true"':''}>
+   <div class="tide-label" style="transform:rotate(${-angle}deg)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${tideIcons[i]}"/></svg>${tideLabels[i]}</div></div>`
+ })
+ return `<div class="tide-odds">
+  <div class="tide-disc" style="transform:rotate(${angle}deg)">
+   <svg class="tide-ring" aria-hidden="true" viewBox="0 0 360 360">
+    <circle cx="180" cy="180" r="173" fill="#072332" stroke="#639d9f"/>
+    <circle cx="180" cy="180" r="167" fill="none" stroke="#a9dfdb" stroke-width="4" pathLength="60" stroke-dasharray=".13 .87"/>
+    <g stroke="#98dedd" stroke-opacity=".5" stroke-width="1.5">${slices}</g>
+   </svg>${labels}
+  </div>
+  <svg class="tide-hub" viewBox="0 0 64 64" aria-hidden="true">
+   <circle cx="32" cy="32" r="30" fill="#082434" stroke="#e7c37e" stroke-width="2"/>
+   <path d="M32 32c-5-10 12-13 14-1C50 51 16 56 12 33C7 5 49 2 54 30" fill="none" stroke="#83f7df" stroke-width="4" stroke-linecap="round"/>
+  </svg><div class="tide-pointer"></div>
+ </div>`
+}
+function tideView(spinning=false){
  const trait=traits[S.tideTrait],affliction=curseOf(S.tideCurse??curse.dead)
  const messages={
   reward:`You surfaced with ${undertow.reward} DNA.`,
@@ -493,9 +553,11 @@ function tideView(head){
  }
  const pending=S.tideResult==='remove'&&S.deck.length>1
  const message=S.tideResult==='remove'&&!pending?'Your last gene holds fast.':messages[S.tideResult]
- return head+`<small>Each outcome · 1 in 6</small><div class="tide-odds">${roll}</div>
- <p role="status">${message}</p></section>`+
- (pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
+ const heading=spinning?'The current is turning…':tideLabels[undertow.outcomes.indexOf(S.tideResult)]
+ return `<section class="discovery undertow"><small>${zones[zone()]} · Each outcome 1 in 6</small>
+ <h2 class="big">Undertow</h2>${tideWheel(spinning)}
+ <div class="tide-outcome" role="status"><strong>${heading}</strong><p>${spinning?'':message}</p></div></section>`+
+ (spinning||!S.hp?'<button disabled class="tide-wait" aria-hidden="true">Continue</button>':pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
 }
 // Pearl archive (8) is a rare map node. Echo (13) owns a fixed slot on
 // the last map. All other discoveries are drawn without replacement.
@@ -647,13 +709,13 @@ function encounterView({title,story,choices}){
 }
 
 function eventView(){
+ if(S.event===undertow.id)return tideView()
  if(encounters[S.event])return encounterView(encounters[S.event])
  if(bargains[S.event])return bargainView(bargains[S.event])
  const [title,desc,action,fn]=discoveries[S.event]
  const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2,7][S.event],S.event)
  const head=`<section class="discovery"><small>Event · ${zones[zone()]}</small>
  <h2 class="big">${title}</h2>${art}`
- if(S.event===undertow.id)return tideView(head)
  let details=''
  if(S.event===9)details=`<p>HP after trade · ${Math.min(S.hp,S.max-membraneCost)} / ${S.max-membraneCost}</p>`
  return head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}</section>

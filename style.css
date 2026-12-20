@@ -153,11 +153,6 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
  .bargain .exchange{margin-top:.5em}
  .bargain+button{padding:.7em 1em}
 }
-.tide-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:.45em;width:min(92vw,33em);margin:1em auto}
-.tide-odds div{background:#031522b8;border:1px solid #69efda44;padding:.6em .2em;border-radius:.55em;color:#b3cbd2}
-.tide-odds div[aria-current]{background:#54442d;border-color:var(--gold);color:var(--gold);font-weight:700}
-.tide-odds div:is(:nth-child(4),:last-child)[aria-current]{background:#49242f;border-color:#ff879c;color:#ffc2cc}
-.tide-odds+p{max-width:32em;margin-inline:auto;text-wrap:balance}
 .card[data-tier=Curse]{border-color:#ff879c;background:linear-gradient(#36182a,#110e1e)}
 .card[data-tier=Curse] .rarity{color:#ffafbc}
 .card[data-tier=Curse].dim{opacity:1;filter:none}
@@ -173,9 +168,7 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
  .discovery{display:grid;grid-template-columns:1fr 2fr;align-items:center;width:min(94vw,46em)}
  .discovery>:is(.art,.cell){grid-area:1/1/6/2;width:100%;margin:0}
  .discovery>:not(.art,.cell){grid-column:2}
- .discovery .big,.discovery p,.tide-odds{margin-top:.2em}
- .tide-odds{width:94%;margin-bottom:0}
- .tide-odds div{padding:.25em}
+ .discovery .big,.discovery p{margin-top:.2em}
  .discovery+button{justify-self:end;min-width:0;padding:.7em 1em}
  .discovery+button+button{justify-self:start}
  .discovery+button:last-child{grid-column:1/-1;justify-self:center}
@@ -583,4 +576,33 @@ dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
  .adaptation.apex .art{grid-area:1/1/5/2;width:100%;height:10vh}
  .adaptation.apex :is(h2,p,small,.drawback){grid-column:2;margin:0;text-align:left;width:100%}
  .adaptation.apex small:last-child{display:none}
+}
+
+/* Undertow • the pointer and hub remain fixed above the spinning disc. */
+#game:has(.undertow){gap:1.6vh}
+.undertow{width:min(96vw,40em);text-align:center}
+.undertow h2.big{margin:.18em auto 0}
+.tide-odds{position:relative;margin:1.3vh auto;width:min(90vw,46vh,445px);aspect-ratio:1;overflow:clip;overflow-clip-margin:6px;container-type:inline-size;filter:drop-shadow(0 0 17px #30efce26)}
+.tide-disc,.tide-ring{position:absolute;inset:0;width:100%;height:100%}
+.tide-ring path{fill-opacity:.17}
+.tide-ring .winner{fill-opacity:.55;stroke:#fff3be;stroke-width:3}
+.tide-slot{position:absolute;transform:translate(-50%,-50%);width:31%;pointer-events:none}
+.tide-label{font-size:3.75cqw;line-height:1.12;font-weight:650;text-shadow:0 1px 4px #000}
+.tide-label svg{display:block;width:8.5cqw;height:8.5cqw;margin:0 auto 1.2cqw;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.65}
+.tide-slot[aria-current] .tide-label{color:#fff8df}
+.tide-hub{position:absolute;width:18%;top:41%;left:41%;filter:drop-shadow(0 2px 6px #00121c)}
+.tide-pointer{position:absolute;left:45%;top:-1%;width:10%;height:11%;background:linear-gradient(90deg,#ffbe69 50%,#fff2bc 50%);clip-path:polygon(0 0,50% 22%,100% 0,50% 100%)}
+.tide-outcome{min-height:5.4em;text-wrap:balance}
+.tide-outcome>strong{font:1.45em Georgia,serif;color:var(--gold)}
+.tide-outcome p{margin:.24em auto 0;max-width:35em}
+.tide-wait{visibility:hidden}
+.landed .winner{animation:tide-flash .78s ease-out}
+.landed+.tide-outcome>strong{display:inline-block;animation:tide-glow .78s ease-out}
+@keyframes tide-flash{0%,100%{fill-opacity:.55}22%{fill:#fff8cb;fill-opacity:.95}60%{fill-opacity:.7}}
+@keyframes tide-glow{25%{color:white;text-shadow:0 0 14px #ffcf78;transform:scale(1.09)}}
+@media(max-height:520px) and (min-width:550px){
+ #game:has(.undertow){gap:.4em}
+ .undertow{width:min(94vw,54em);grid-template-columns:1fr 1.2fr}
+ .undertow>.tide-odds{width:min(41vw,62vh);grid-area:1/1/5/2;margin:0 auto}
+ .tide-label{font-size:4cqw}
 }
