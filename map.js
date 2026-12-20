@@ -164,7 +164,7 @@ function mapView(){
  const label=({rare:'Discover',find:'Explore',camp:'Make camp',shop:'Visit shop'})[type]||'Enter battle'
  return `<section><small>Floor ${zone()+1} of 4 · ${regions[zone()].theme}</small><h2 class="big">${zones[zone()]}</h2><p class="bossline">Boss · ${foes[floorBoss()][0]}</p></section>
  ${chart()}<div class="destination ${type}"><div class="seal">${nodeIcon(type)}</div>
- <section><small>Node ${S.n} · Selected</small><h2>${node.link||nodeNames[type]}</h2><div>${node.easy?'Opening fight':type==='elite'?'Upgraded gene + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
+ <section><small>Node ${S.n} · Selected</small><h2>${node.link||nodeNames[type]}</h2><div>${node.easy?'Opening fight':type==='elite'?'Gene choice + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
  ${btn(label+'　›','enterRoute()','gold')}</div>`
 }
 function viewMap(){

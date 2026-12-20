@@ -2,8 +2,8 @@
 // including the option to decline, before the player makes a selection.
 function adaptationChoices(boss){
  if(boss)return shuffle(Object.keys(bossAdaptations).filter(k=>!bossTrait(k))).slice(0,3)
- const unique=traits.slice(0,-1).map((_,i)=>i).filter(i=>!has(i))
- return [shuffle(unique)[0]??traits.length-1]
+ const unique=traits.map((_,i)=>i).filter(i=>i!==polyploidy&&!has(i))
+ return [shuffle(unique)[0]??polyploidy]
 }
 function offerAdaptation(){
  S.phase='evolve'
@@ -22,7 +22,7 @@ function adapt(i){
    }else{
      if(S.mutation)S.scars=(S.scars||0)+1
      S.traits.push(i)
-     const hp=i===10?18:i===traits.length-1?10:0
+     const hp=i===10?18:i===polyploidy?10:0
      S.max+=hp;heal(hp)
    }
  }
@@ -137,7 +137,7 @@ function purchase(kind,index){
  if(kind==='fluids'&&S.bag.length>=capacity)return inventory()
  S.dna-=price
  S.shop[kind][index]=null
- if(kind==='genes')S.deck.push(id);else S.bag.push(id)
+ if(kind==='genes')S.deck.push(adaptedGene(id));else S.bag.push(id)
  sound(610,.23,.13,1.5);render()
 }
 function shopView(){
@@ -148,7 +148,7 @@ function shopView(){
  }
  const sold='<div class="sold">Sold</div>'
  return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><p class="stock-caption">3 Attacks · 2 Skills · 1 Power</p></section>
- <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?'<div class="sold">'+shopSlots[i]+' · Sold</div>':face(id)+buy('genes',i))+'</div>').join('')}</div>
+ <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?'<div class="sold">'+shopSlots[i]+' · Sold</div>':face(adaptedGene(id))+buy('genes',i))+'</div>').join('')}</div>
  <div class="supplies">${fluids.map((id,i)=>id==null?sold:
    '<div class="slot">'+bubble(id)+'<section><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
  <div class="slot"><section><h3>Prune a gene</h3><p>Once per shop. Keep at least six cards.</p></section>

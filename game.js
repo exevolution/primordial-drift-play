@@ -107,7 +107,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.0 Alpha 　✧</div><h1>Primordial Drift</h1><div class="label">Choose your organism</div></section>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.1 Alpha 　✧</div><h1>Primordial Drift</h1><div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
  <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/50','resume()','gold'):''}</footer>
  <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn('Gene library','library(selected)')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}</nav>`)
@@ -489,14 +489,14 @@ function refine(mode,price){
    copy:['Copy one gene','Add another copy to your deck.']
  }[mode]
  popup(title,'<p>'+desc+(price?'　◇ '+price+' DNA':'')+'</p><div class="grid">'+
-   S.deck.map((id,i)=>(mode==='up'&&upgraded(id)||mode==='sacrifice'&&!upgraded(id)&&S.deck.filter(v=>!upgraded(v)).length<3)?'':face(id+(mode==='up'?upgradeOffset:0),
+   S.deck.map((id,i)=>(mode==='up'&&upgraded(id)||mode==='sacrifice'&&!upgraded(id)&&S.deck.filter(v=>!upgraded(v)).length<3)?'':face(mode==='copy'?adaptedGene(id):id+(mode==='up'?upgradeOffset:0),
      "modify("+i+",'"+mode+"',"+price+")")).join('')+'</div>')
 }
 function modify(i,mode,price){
  if(!serviceAllowed(mode,price)||S.deck[i]==null||mode==='up'&&upgraded(S.deck[i]))return
  closeBox();S.dna-=price
  if(mode==='up')S.deck[i]+=upgradeOffset
- else if(mode==='copy')S.deck.push(S.deck[i])
+ else if(mode==='copy')S.deck.push(adaptedGene(S.deck[i]))
  else {
   S.deck.splice(i,1)
   if(mode==='sacrifice'){
@@ -508,7 +508,7 @@ function modify(i,mode,price){
 }
 function ancestralPool(){
  S.phase='ancestral'
- S.choices=shuffle(Object.values(starters[S.kind]))
+ S.choices=shuffle(Object.values(starters[S.kind])).map(adaptedGene)
  render()
 }
 function reclaim(i){
@@ -738,7 +738,8 @@ function guide(){
  <p>The Rare meter starts at ${rareStart}% and gains ${rareStep} points per gene in a reward or shop. If you see any Rare, it resets after the whole set, even when you skip it. Uncommon stays at 20% until Rare exceeds 80%. Then only the remainder is Uncommon.</p>
  <p>A hunt or elite can offer at most one Power. Boss offers have no Power limit. Shops roll three Attacks, two Skills and one Power in that order. The Power slot turns Common odds into Uncommon. Only the first generation of a shop affects the meter. Discoveries and starter recoveries are separate.</p>
  <p>Powers last until combat ends. Retain keeps an unplayed gene in your hand. Weak reduces each incoming hit this turn. Expose adds damage per hit this turn. Sap removes Strength. Pierce bypasses shell. Created and copied cards stay in this fight only.</p>
- <p>Elites add ${eliteRareBonus} points before the chance is limited to 0–100%. Boss rewards always offer three distinct Rares. Elite and boss rewards come upgraded.</p>
+ <p>Elites add ${eliteRareBonus} points before the chance is limited to 0–100%. Boss rewards always offer three distinct Rares. Each gene offered after combat has its own ${rewardUpgradePercent}% chance to be upgraded. Shops never roll for upgrades.</p>
+ <p>Three elite adaptations guarantee upgrades for new genes. Barbed flagella upgrades Attacks, Neural mesh upgrades Skills and Signal cascade upgrades Powers. This includes purchases and event rewards. Genes already in your deck stay as they are.</p>
  <p>Use keys 1–9 to select a card, arrows to aim, Enter to play, E to end your turn and G to open your genome. Use Menu to copy the seed link, review the bestiary or exit the drift. Your progress saves automatically on this device.</p>`)
 }
 function tools(){

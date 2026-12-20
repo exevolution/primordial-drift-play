@@ -26,7 +26,13 @@ const traits=[
  ['Molting shell','Playing a Once card grants 5 Guard.'],
  ['Polyploidy','Gain 10 maximum health and heal 10.']
 ]
-// Polyploidy can repeat once all the unique adaptations have been collected.
+// Keep the existing trait IDs stable for saved runs. Only Polyploidy can repeat.
+const polyploidy=traits.length-1
+const upgradeTraits={}
+for(const [type,name] of Object.entries({Attack:'Barbed flagella',Skill:'Neural mesh',Power:'Signal cascade'})){
+ upgradeTraits[type]=traits.length
+ traits.push([name,`Every new ${type} you add to your deck comes upgraded.`])
+}
 const bossAdaptations={
  furnace:['Thermal core','Gain 2 extra energy each turn.','Lose 22 maximum HP immediately.'],
  glass:['Glass cilia','Each direct hit deals 5 more damage.','Every enemy hit deals 3 more damage.'],
@@ -475,7 +481,12 @@ function starterDeck(kind){
 }
 const stack=()=>unit()[3],has=i=>Number(S.traits.includes(i))
 const rareStart=-5,rareStep=2,eliteRareBonus=15
+const rewardUpgradePercent=10
 const shopSlots=['Attack','Attack','Attack','Skill','Skill','Power']
+function adaptedGene(id){
+ if(upgraded(id))return id
+ return has(upgradeTraits[genes[id].type])?id+upgradeOffset:id
+}
 const hasRare=ids=>ids.some(id=>genes[base(id)].tier===tiers[2])
 function rewardOdds(rank,meter,type=null){
  if(rank==='Boss'||rank==='Archive')return [0,0,100]
@@ -501,7 +512,12 @@ function geneChoices(rank){
   chosen.push(pool[Math.floor(rollRun()*pool.length)])
   meter+=rareStep
  }
- const ids=chosen.map(g=>g.id+(['Elite','Boss'].includes(rank)?upgradeOffset:0))
+ const combat=limited||rank==='Boss'
+ const ids=chosen.map(g=>{
+  if(inventory)return g.id
+  if(combat&&rollRun()*100<rewardUpgradePercent)return g.id+upgradeOffset
+  return adaptedGene(g.id)
+ })
  if(rank!=='Archive')S.rareMeter=hasRare(ids)?rareStart:Math.min(100,meter)
  return ids
 }
