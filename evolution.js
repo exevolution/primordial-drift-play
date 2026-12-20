@@ -1,16 +1,170 @@
-// Adaptations are run-long rewards. Generate the offer once and save it,
-// including the option to decline, before the player makes a selection.
-function availableTraits(){
- return traits.map((_,i)=>i).filter(i=>i!==polyploidy&&!has(i))
+// Stable numeric IDs for v0.3 saves. Rules are added to the same combat
+// counters as Powers, so previews, live play and reshuffles agree.
+const traitInfo=traits.map((_,i)=>{
+ const tier=[3,11,19,20].includes(i)?2:[1,2,4,6,7,8,21].includes(i)?1:0
+ return {tier,kind:null,level:1,rules:{}}
+})
+function addTraits(kind,tier,rows){
+ for(const [name,text,rules,level=1] of rows){
+  traits.push([name,text])
+  traitInfo.push({tier,kind,rules,level})
+ }
 }
-function adaptationChoices(boss){
- if(boss)return shuffle(Object.keys(bossAdaptations).filter(k=>!bossTrait(k))).slice(0,3)
- return [shuffle(availableTraits())[0]??polyploidy]
+addTraits(null,0,[
+ ['Iron granules','Gain 3 Guard on each reshuffle.',{cycle:3}],
+ ['Filter hairs','Draw a gene for each prey killed.',{killDraw:1}],
+ ['Chalk scales','Gain 4 Guard per kill.',{killGuard:4}],
+ ['Spare membrane','Gain 2 Guard per unused energy before prey attack.',{bankGuard:2}],
+ ['Tail vane','Your third card each turn draws a gene.',{lateDraw:1}],
+ ['Needle tips','Hits bypass 2 shell.',{corrosion:2}],
+ ['Float bladder','Gain 7 Guard on turn two.',{secondGuard:7}],
+ ['Lipid droplet','Gain 1 energy on turn two.',{secondEnergy:1}],
+ ['Brood sensor','Draw an extra gene each turn while facing several prey.',{crowdDraw:1}],
+ ['Clear lens','Your first direct attack each turn deals +2 per hit.',{firstHit:2}],
+ ['Mineral pores','Gain 2 Guard per zero-cost gene played.',{zeroGuard:2}],
+ ['Feeding groove','Gain 4 Guard when you play a Power.',{powerGuard:4}],
+ ['Shell ridges','Genes that grant Guard directly grant 1 more.',{blockBonus:1}],
+ ['Thermal blanket','Resting at a camp heals 9 extra HP.',{camp:9}],
+ ['Sugar capsule','Skipping a combat gene heals 3 extra HP.',{skip:3}]
+])
+addTraits(null,1,[
+ ['Hunting eyes','Hits on weakened prey deal +3 damage.',{huntWeak:3}],
+ ['Contractile ring','Carry up to 1 unused energy into the next turn.',{reserve:1}],
+ ['Blood sieve','Heal 2 HP per kill.',{killHeal:2}],
+ ['Symmetric fins','Flurries hit one more time.',{mouths:1}],
+ ['Vacuole lens','Genes in shops cost 4 less DNA.',{discount:4}],
+ ['Hardened bud','Begin elite and boss fights with 20 extra Guard.',{apexGuard:20}],
+ ['Calcium knots','Gain 5 extra Guard on every reshuffle and 5 on turn two.',{cycle:5,secondGuard:5}],
+ ['Pore channels','The first Skill you play each turn draws a gene.',{skillDraw:1}],
+ ['Hooked teeth','Direct attacks costing 2 or more deal +4 per hit.',{heavyHit:4}],
+ ['Acid mantle','Applying Weak, Sap or Expose grants 4 Guard per card.',{debuffGuard:4}],
+ ['Dawn spore','On turn three, gain 2 extra stacks and draw a gene.',{thirdStacks:2,thirdDraw:1}]
+])
+addTraits(null,2,[
+ ['Dormant core','Gain 2 energy on turn two and on turn three.',{secondEnergy:2,thirdEnergy:2}],
+ ['Phosphor veil','Draw a gene and gain 8 Guard per Power played.',{powerDraw:1,powerGuard:8}],
+ ['Split nucleus','Copy the first reusable direct attack each turn into your hand.',{firstClone:1}],
+ ['Ancient shell','Genes that grant Guard directly grant 4 more.',{blockBonus:4}]
+])
+addTraits(0,0,[
+ ['Sticky foot','Gain 1 Mass on reshuffle.',{reshuffleMass:1}],
+ ['Stiff gel','Gain 1 Guard per Mass gained after setup.',{gel:1}],
+ ['Scab','Genes that cost HP grant 4 Guard.',{painGuard:4},2]
+])
+addTraits(0,1,[
+ ['Barbed skin','Create a Spine at the start of each turn.',{spawnTurn:1},3],
+ ['Clinging film','Preserve up to 2 Mass between turns.',{keepMass:2},4]
+])
+addTraits(0,2,[['Colony mind','Gain 2 Mass after your first attack each turn.',{firstMass:2},5]])
+addTraits(1,0,[
+ ['Sun cup','At 3+ Light gain 4 Guard each turn.',{litGuard:4}],
+ ['Sunfleck','Gain 1 Light on reshuffle.',{cycleLight:1}],
+ ['Slow lens','Delayed attacks deal 5 more damage.',{delayBoost:5},2]
+])
+addTraits(1,1,[
+ ['Green mirror','Draw 1 extra gene per 4 Light each turn.',{prism:1},3],
+ ['Dusk prism','At 6+ Light, hits deal 3 more damage.',{rayBoost:3},4]
+])
+addTraits(1,2,[['Heliostat','Deal 1 damage per Light to all prey each turn.',{lightPulse:1},5]])
+addTraits(2,0,[
+ ['Bitter coat','Gain 3 Guard when applying Toxin with a gene.',{toxinGuard:3}],
+ ['Foul wake','Each reshuffle gives all prey 1 Toxin.',{cycleMist:1},2],
+ ['Numbing fringe','Weak effects apply 1 more Weak.',{weakBonus:1}]
+])
+addTraits(2,1,[
+ ['Spore sac','Give each survivor 4 Toxin when prey dies.',{deathMist:4},2],
+ ['Paralytic sac','Prey with 8+ Toxin deal 3 less damage per hit.',{venomWeak:3},3]
+])
+addTraits(2,2,[['Venom gland','Apply 1 extra Toxin with each application.',{toxinAmp:1},5]])
+
+// Boss keys remain strings, including the original seven. A reward belongs
+// to the defeated boss, even when another species joined its formation.
+const bossPools={},bossRules={},imprints={}
+function bossPool(id,...rows){
+ bossPools[id]=rows.map(row=>{
+  if(typeof row==='string')return row
+  const [key,name,up,rules,cost]=row
+  bossAdaptations[key]=[name,up,cost].filter(Boolean)
+  bossRules[key]=rules
+  return key
+ })
 }
-function offerAdaptation(){
+bossPool(30,'echo',
+ ['gong','Bell pulse','Each third card in a turn grants 1 stack. The third also draws 2 genes.',{lateDraw:2,thirdMass:1,openDraw:-1},'Draw one fewer gene on turn one.'],
+ ['chime','Silent chime','Start turn two with 3 extra energy and 2 extra draws.',{secondEnergy:3,secondDraw:2}])
+bossPool(49,'hunger',
+ ['gullet','Deep gullet','Heal 6 HP per kill.',{killHeal:6,openDraw:-1},'Draw one fewer gene on turn one.'],
+ ['breach','Breach','Your first attack each turn deals +6 per hit.',{firstHit:6,blockBonus:-1},'Direct Guard grants drop by 1.'])
+bossPool(50,'amber',
+ ['rim','Opal rim','Gain 5 Guard for each unused energy and bank up to 2 energy.',{bankGuard:5,reserve:2}],
+ ['spindle','Opal spindle','Draw 3 genes and gain 2 stacks on turn three. Gain 10 Guard on reshuffle.',{thirdDraw:3,thirdStacks:2,cycle:10}])
+bossPool(31,
+ ['fangs','Many maws','Flurries hit twice more.',{mouths:2,energyTax:1},'Lose 1 energy per turn.'],
+ ['gulp','Endless throat','Gain 9 Guard, 3 HP and a draw per kill.',{killGuard:9,killHeal:3,killDraw:1}],
+ ['tongue','Forked tongue','Copy the first reusable direct attack each turn. It and other direct attacks bypass 4 shell.',{firstClone:1,corrosion:4}])
+bossPool(51,'tide',
+ ['nursery','Nursery tide','Gain 9 Guard per Power played and 5 Guard per zero-cost gene.',{powerGuard:9,zeroGuard:5}],
+ ['brood','Brood pouch','Draw 2 extra genes per turn against groups. Start group fights with 15 Guard. Gain 1 stack every turn.',{crowdDraw:2,crowdGuard:15,regen:1}])
+bossPool(52,
+ ['harmony','Choral harmony','The first Skill each turn draws 2 genes. Gain 1 stack every turn.',{skillDraw:2,regen:1}],
+ ['chorus','Rising chorus','Each third card in a turn grants 2 stacks. The third also draws 2 genes.',{thirdMass:2,lateDraw:2}],
+ ['hush','Dissonance','Apply 3 more Weak. Each hit on weakened prey deals +5 damage.',{weakBonus:3,huntWeak:5}])
+bossPool(32,'glass',
+ ['spire','Crystal spire','Gain 5 extra Guard per direct Guard grant and 12 Guard on reshuffle.',{blockBonus:5,cycle:12,openDraw:-2},'Draw 2 fewer genes on turn one.'],
+ ['vault','Salt vault','Start elite and boss fights with 40 Guard. Heal 4 HP per kill.',{apexGuard:40,killHeal:4}])
+bossPool(33,'furnace','fusion',
+ ['vent','Steam vent','Gain 4 extra energy on turn two and 4 extra stacks on turn three.',{secondEnergy:4,thirdStacks:4}])
+bossPool(53,
+ ['needle','Obsidian needles','Direct hits bypass 20 shell. Flurries hit once more.',{corrosion:20,mouths:1}],
+ ['cinder','Cinder barb','Attacks costing 2 or more deal +12 per hit. Bank up to 2 energy.',{heavyHit:12,reserve:2}],
+ ['ash','Ash blanket','Gain 10 Guard per turn and draw a gene for each Power played.',{armor:10,powerDraw:1,openDraw:-1},'Draw one fewer gene on turn one.'])
+
+// No fight follows node 50. The final trios are lasting cosmetic adaptations.
+// A choice is kept per organism and recorded in the winning drift.
+function imprintPool(id,rows){
+ bossPool(id,...rows.map(([key,name,hue,color])=>{
+  imprints[key]=hue
+  return [key,name,'Grow a '+color+' halo around this organism on the selection screen.',{}]
+ }))
+}
+imprintPool(34,[['moss','Moss mantle','#91ed88','moss green'],['dew','Dew shell','#70ffea','sea glass'],['lichen','Lichen bloom','#e7f58f','chartreuse']])
+imprintPool(54,[['iris','Sunken iris','#bc8fff','violet'],['pupil','Midnight pupil','#679eff','sapphire'],['ray','Last glimmer','#ff8ced','rose']])
+imprintPool(55,[['crown','Pale crown','#fff3c5','pearl'],['ruby','Regent’s seal','#ff655c','crimson'],['gilt','Golden train','#ffa852','golden']])
+
+function traitRules(){
+ const rules={}
+ for(const bonus of [...S.traits.map(i=>traitInfo[i].rules),...S.bossTraits.map(k=>bossRules[k])]){
+  if(bonus)for(const [key,value] of Object.entries(bonus))rules[key]=(rules[key]||0)+value
+ }
+ return rules
+}
+function traitLabel(i){
+ const {tier,kind}=traitInfo[i]
+ return tiers[tier].name+(kind===null?'':' · '+cells[kind][0])
+}
+const adaptationWeights=[50,35,15]
+function availableTraits(rarity){
+ const maxLevel=runLevel()
+ return traitInfo.flatMap(({tier,kind,level},i)=>
+  (kind===null||kind===S.kind)&&(rarity==null||tier===rarity)&&
+  level<=maxLevel&&!has(i)?[i]:[])
+}
+// Roll rarity separately from catalog size. Redistribute only when a tier
+// is completely exhausted. A forced tier can never fall through to another.
+function adaptationChoices(boss,rarity,random=rollRun){
+ if(boss)return (bossPools[S.id]||[]).filter(k=>!bossTrait(k))
+ const eligible=availableTraits(rarity)
+ if(!eligible.length)return rarity==null||rarity===0?[polyploidy]:[]
+ const pools=tiers.map((_,t)=>eligible.filter(i=>traitInfo[i].tier===t))
+ const weights=pools.map((pool,t)=>pool.length?adaptationWeights[t]:0)
+ let ticket=random()*weights.reduce((a,b)=>a+b,0)
+ const pool=pools[weights.findIndex(w=>(ticket-=w)<0)]
+ return [pool[Math.floor(random()*pool.length)]]
+}
+function offerAdaptation(rarity){
  S.phase='evolve'
  S.bossOffer=S.rank==='Boss'
- S.options=adaptationChoices(S.bossOffer)
+ S.options=adaptationChoices(S.bossOffer,rarity)
  sound('power')
  render()
 }
@@ -25,6 +179,11 @@ function adapt(i){
    if(!S.options.includes(i))return
    if(S.bossOffer){
      S.bossTraits.push(i)
+     if(imprints[i]){
+      profile.imprints??={}
+      profile.imprints[S.kind]=i
+      saveProfile()
+     }
      if(i==='furnace'){S.max=Math.max(1,S.max-22);S.hp=Math.min(S.hp,S.max)}
    }else{
      if(S.mutation)S.scars=(S.scars||0)+1
@@ -32,25 +191,28 @@ function adapt(i){
    }
  }
  delete S.mutation;delete S.options;delete S.bossOffer
+ if(S.n===50){S.phase='won';sound('win');return render()}
  advance()
 }
 function adaptationView(){
- const boss=S.bossOffer
+ const boss=S.bossOffer,final=boss&&S.n===50
  const cards=S.options.map(i=>{
    const [name,desc,cost]=boss?bossAdaptations[i]:traits[i]
    const k=boss?Object.keys(bossAdaptations).indexOf(i):i
-   return btn(artwork(k%7,k+41)+'<h2>'+name+'</h2><p>'+desc+'</p>'+
+   const label=boss?(final?'Permanent halo':foes[S.id][0]):traitLabel(i)
+   const badge='<small class="trait-tier" style="color:'+(imprints[i]||(!boss&&['#91e6dd','#a3bfff','#ffd97c'][traitInfo[i].tier])||'#ffd97c')+'">'+label+'</small>'
+   return btn(badge+artwork(k%7,k+41)+'<h2>'+name+'</h2><p>'+desc+'</p>'+
      (cost?'<div class="drawback">'+cost+'</div>':'')+'<small>Take adaptation</small>',
      boss?"adapt('"+i+"')":'adapt('+i+')','specimen adaptation'+(boss?' apex':''))
  }).join('')
- return `<small>${boss?'Boss':'Elite'} reward　·　Permanent until the end of this drift</small>
- <h2 class="big">${boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
+ return `<small>${final?'Victory · Choose a cosmetic halo or keep your current one':(boss?'Boss':'Elite')+' reward · Lasts for this drift'}</small>
+ <h2 class="big">${final?'A mark of the Rift':boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
  <div class="species">${cards}</div>${btn('Skip adaptation','adapt(-1)')}`
 }
 function passives(){
  const descriptions=[...S.bossTraits.map(k=>bossAdaptations[k]),...S.traits.map(i=>traits[i])]
  return '<div class="passives">'+(S.scars?'<div class="drawback">Borrowed heart · −'+S.scars+' opening energy</div>':'')+descriptions.map(([name,text,down],i)=>
-   '<div><strong>'+(i<S.bossTraits.length?'♛ ':'')+name+'</strong>　'+text+
+   '<div><strong>'+(i<S.bossTraits.length?'♛ ':traitLabel(S.traits[i-S.bossTraits.length])+' · ')+name+'</strong>　'+text+
    (down?' <span class="drawback">'+down+'</span>':'')+'</div>').join('')+'</div>'
 }
 function adaptationBar(){
@@ -58,7 +220,7 @@ function adaptationBar(){
  if(!owned.length)return ''
  const icons=owned.slice(0,5).map(key=>{
    const boss=typeof key==='string'
-   const text=(boss?bossAdaptations[key]:traits[key]).join(' · ')
+   const text=(boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:traits[key]).join(' · ')
    const i=boss?Object.keys(bossAdaptations).indexOf(key):key
    const lobes=3+i%5
    const shape=Array.from({length:lobes},(_,j)=>
@@ -135,7 +297,7 @@ const vesiclePrice=8
 function priceOf(kind,index){
  if(kind==='fluids')return vesiclePrice
  const id=S.shop.genes[index]
- return id==null?0:[12,20,32][tiers.indexOf(genes[base(id)].tier)]
+ return id==null?0:[12,20,32][tiers.indexOf(genes[base(id)].tier)]-(traitRules().discount||0)
 }
 function purchase(kind,index){
  if(S.phase!=='shop'||busy)return
@@ -164,18 +326,18 @@ function shopView(){
 }
 
 function campView(){
- const amount=Math.ceil(S.max*.25)
+ const amount=Math.ceil(S.max*.25)+(traitRules().camp||0)
  const rest=S.hp<S.max,upgrade=S.deck.some(canUpgrade)
  return `<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
  <small>Campfire　·　Choose one</small><h2 class="big">Thermal shelter</h2></section>
  <div class="services">
- <button onclick="restAtCamp()" ${rest?'':'disabled'}><h2>Rest</h2><p>${rest?'Heal '+amount+' HP · 25% of max HP':'Already at full health'}</p></button>
+ <button onclick="restAtCamp()" ${rest?'':'disabled'}><h2>Rest</h2><p>${rest?'Heal '+amount+' HP':'Already at full health'}</p></button>
  <button onclick="refine('up',0)" ${upgrade?'':'disabled'}><h2>Enhance</h2><p>${upgrade?'Upgrade one card for free':'All genes upgraded'}</p></button>
  </div>${btn('Leave camp','advance()')}`
 }
 function restAtCamp(){
  if(S.phase!=='camp'||S.hp===S.max)return
- heal(Math.ceil(S.max*.25));advance()
+ heal(Math.ceil(S.max*.25)+(traitRules().camp||0));advance()
 }
 const bloomPrice=18,membraneCost=8
 const minimumDNA={4:bloomPrice,14:vesiclePrice}
@@ -183,6 +345,7 @@ const undertow={id:15,reward:28,outcomes:['reward','trait','remove','hurt','heal
 // The map is seeded before the player earns any DNA. Resolve the hidden
 // event on entry, using free alternatives that need no extra random rolls.
 function eventForRun(id){
+ if(encounters[id]&&encounters[id].choices.every((_,i)=>eventOption(i,id).blocked))return 3
  if(bargains[id]?.upgrade&&!S.bargain&&!S.deck.some(canUpgrade))return 3
  if(S.dna<(minimumDNA[id]??0))return 2 // Plasmid cache
  if(id===9&&S.max<=membraneCost)return 3 // Lipid spring
@@ -238,7 +401,7 @@ const bargains={
 const bargainIds=Object.keys(bargains).map(Number)
 // A preview should not change the next draw if the player walks away.
 function offeredTrait(){
- return sample(Math.imul(S.seed^S.n,2654435761),availableTraits())[0]??polyploidy
+ return adaptationChoices(false,null,rng(Math.imul(S.seed^S.n,2654435761)))[0]
 }
 function chooseBargainGene(){
  if(busy||S.phase!=='find'||!bargains[S.event]?.upgrade||S.bargain)return
@@ -269,7 +432,7 @@ function bargainView(offer){
  const result=S.bargain,price=curseOf(result?.curse??offer.cost)
  let reward,detail
  if(offer.trait){
-  const [name,text]=traits[result?.trait??offeredTrait()]
+  const id=result?.trait??offeredTrait(),[name,desc]=traits[id],text=traitLabel(id)+' · '+desc
   reward=name;detail=text
  }else if(offer.upgrade){
   reward=result?card(result.gene).name:'Upgrade one gene'
@@ -322,7 +485,7 @@ function tideView(head){
  const trait=traits[S.tideTrait],affliction=curseOf(S.tideCurse??curse.dead)
  const messages={
   reward:`You surfaced with ${undertow.reward} DNA.`,
-  trait:trait&&`<strong>${trait[0]}</strong> · ${trait[1]}`,
+  trait:trait&&`<strong>${trait[0]}</strong> · ${traitLabel(S.tideTrait)} · ${trait[1]}`,
   remove:'The current pulls a gene loose. Choose one to remove.',
   hurt:`The current tore your membrane. You lost ${S.tideDamage??8} HP.`,
   heal:`The warm water restored you to full health. ${S.hp} / ${S.max} HP.`,
@@ -334,7 +497,157 @@ function tideView(head){
  <p role="status">${message}</p></section>`+
  (pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
 }
+// Pearl archive (8) is a rare map node. Echo (13) owns a fixed slot on
+// the last map. All other discoveries are drawn without replacement.
+const sharedEvents=[2,3,15]
+const localEvents=[[0,4,6,7,17],[5,10,11,16],[1,9,14,18],[12,13,19]]
+const encounters={}
+function encounter(floor,title,story,...choices){
+ const id=20+Object.keys(encounters).length
+ localEvents[floor].push(id)
+ encounters[id]={title,story,choices}
+}
+// Sunlit Shallows
+encounter(0,'Tide glass','A wave leaves a strip of living glass. Its edge is still sharp.',
+ {gene:'Attack',tier:0},{guard:16})
+encounter(0,'The first raft','A raft of algae needs ballast. Ride it out or trade your place.',
+ {heal:13},{dna:26,curse:curse.ballast})
+encounter(0,'Pearly seam','Pale grains cling to a cracked shell. You can embed them in your skin.',
+ {trait:0,dna:-9},{max:4})
+encounter(0,'Low water','A rock pool is shrinking. Its last drop holds a dormant cell.',
+ {heal:15,draw:1},{gene:'Skill',tier:1,hp:4})
+encounter(0,'Mirror shoal','Two reflections move before you do. Which one do you follow?',
+ {draw:3,energy:1},{gene:'Skill',tier:0,enhanced:true})
+encounter(0,'Sand dollar','A sand dollar has left five delicate grooves in the silt.',
+ {dna:15,heal:4},{trait:1,curse:curse.husk})
+encounter(0,'Coral nursery','Young polyps offer shelter in exchange for a piece of your membrane.',
+ {guard:24,draw:1},{max:-4,trait:1})
+// Kelp Labyrinth
+encounter(1,'Holdfast','Kelp roots have trapped a cache of lost spores.',
+ {gene:'Power',tier:1,dna:-12},{draw:2,guard:10})
+encounter(1,'The grazer','A blind grazer feeds on damaged strands. It sniffs at your genome.',
+ {cleanse:true},{heal:14,dna:4})
+encounter(1,'Air bells','A silver bubble pulls you up through the canopy.',
+ {energy:2},{max:6,heal:5})
+encounter(1,'Braided fronds','Two fronds wind around you. Only one can stay.',
+ {gene:'Skill',tier:1},{gene:'Attack',tier:1,hp:5,enhanced:true})
+encounter(1,'Frond market','A cleaner shrimp is bartering its collection of shells.',
+ {trait:1,dna:-22},{guard:22})
+encounter(1,'Green lantern','A colony offers to light your way if you carry its eggs.',
+ {trait:2,curse:curse.crowding},{draw:2,guard:12})
+encounter(1,'Drifting nest','The nest is abandoned. A few eggs are still warm.',
+ {dna:19},{max:12,dna:-12})
+encounter(1,'Rot garden','A bright fungus blooms on the sunless side of a blade.',
+ {fluid:5},{trait:0})
+// Thermal Vents
+encounter(2,'Chimney forge','Black mineral smoke coats your feeding spines.',
+ {gene:'Attack',tier:1,enhanced:true},{trait:1,hp:9})
+encounter(2,'Brine lake','Cold brine runs beneath the boiling water.',
+ {heal:23},{cleanse:true,dna:8})
+encounter(2,'Sulfur well','A plume of sulfur burns through the weakest part of your shell.',
+ {trait:2,max:-10},{guard:22,energy:1})
+encounter(2,'Iron rain','Hot flakes drift down from a collapsing chimney.',
+ {dna:36,hp:7},{fluid:1,heal:8})
+encounter(2,'Pressure valve','A hollow stalk vibrates with trapped heat.',
+ {energy:3},{gene:'Power',tier:1,enhanced:true,dna:-18})
+encounter(2,'Ember reef','The reef still pulses with the heat of its last eruption.',
+ {gene:'Attack',tier:2,curse:curse.brittle},{fluid:2})
+encounter(2,'Spiral spring','A coil of scarlet microbes unwinds around you.',
+ {max:8},{trait:0,dna:8})
+encounter(2,'Pyrite mirror','The reflection in a slab of pyrite has a much thicker shell.',
+ {gene:'Skill',tier:2,dna:-24},{heal:12,guard:18})
+// Hadal Rift
+encounter(3,'Whale fall','A vast skeleton shelters the last reef in the Rift.',
+ {max:12},{trait:2,dna:-35})
+encounter(3,'The last signal','Two distant lights blink a warning in different rhythms.',
+ {draw:3,guard:24},{energy:3,draw:1})
+encounter(3,'Hollow star','A star of pale tissue unfolds. Something inside is still feeding.',
+ {trait:2,curse:curse.bleed},{heal:14,draw:2})
+encounter(3,'Ink veil','A ribbon of ink hides your outline from the hunters below.',
+ {cleanse:true,heal:8},{trait:1})
+encounter(3,'Forgotten clutch','A clutch of eggs has survived under crushing pressure.',
+ {gene:'Power',tier:2,hp:10},{gene:'Skill',tier:1,enhanced:true})
+encounter(3,'Bone flute','A current through a hollow bone imitates a predator’s call.',
+ {gene:'Attack',tier:2,enhanced:true,max:-6},{guard:15,draw:2})
+encounter(3,'Midnight snow','A slow fall of dead plankton settles on your membrane.',
+ {heal:32},{max:16,curse:curse.ballast})
+encounter(3,'The toll keeper','A pale ribbon of muscle blocks the trench. It tastes your DNA.',
+ {trait:1,dna:-15,heal:15},{guard:16,energy:1})
+encounter(3,'Cradle of salt','Soft crystals grow between the segments of an ancient shell.',
+ {gene:'Skill',tier:2},{trait:0,max:6})
+const eventPools=localEvents.map(ids=>[...ids,...sharedEvents])
+
+// An offer has its own deterministic stream. Viewing, leaving or resuming
+// the event cannot reroll it or spend any combat randomness.
+function eventOption(index,event=S.event){
+ const choice=encounters[event]?.choices[index]
+ if(!choice)return
+ const {dna=0,max=0,hp=0,heal:restore,fluid,cleanse,trait,gene,tier,enhanced,guard,energy,draw,curse}=choice
+ const random=rng(Math.imul(S.seed^S.n,2654435761)^Math.imul(event,9173)^index)
+ const parts=[]
+ let blocked='',detail='',id
+ if(dna<0&&S.dna<-dna)blocked='Need '+(-dna)+' DNA'
+ if(S.max+max<=0||S.hp<=hp)blocked='Not enough HP'
+ if(fluid!=null&&S.bag.length>=capacity)blocked='Vesicles full'
+ if(cleanse&&!S.deck.some(curseOf))blocked='No curse'
+ if(trait!=null){
+  id=adaptationChoices(false,trait,random)[0]
+  if(id==null)blocked='No '+tiers[trait].name+' adaptations left'
+  else{parts.push(traitLabel(id)+' · '+traits[id][0]);detail=traits[id][1]}
+ }
+ if(gene){
+  const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&g.tier===tiers[tier]&&g.type===gene&&!g.effects.starter)
+  const baseID=pool[Math.floor(random()*pool.length)].id
+  id=enhanced?baseID+upgradeOffset:adaptedGene(baseID)
+  const c=card(id)
+  parts.push(c.tier.name+' '+c.type+' · '+c.name)
+  detail=c.cost+' energy · '+c.text
+ }
+ if(guard||energy||draw)parts.push('Next fight · '+[guard&&'+'+guard+' Guard',energy&&'+'+energy+' energy',draw&&'Draw '+draw+' extra'].filter(Boolean).join(', '))
+ if(restore)parts.push('Heal '+restore)
+ if(fluid!=null){parts.push(vesicles[fluid][0]+' vesicle');detail=vesicles[fluid][1]}
+ if(cleanse)parts.push('Remove first curse'+(blocked?'':' · '+curseOf(S.deck.find(curseOf)).name))
+ if(max)parts.push((max>0?'+':'')+max+' max HP'+(max>0?' and HP':''))
+ if(dna)parts.push((dna>0?'+':'')+dna+' DNA')
+ if(hp)parts.push('Lose '+hp+' HP')
+ if(curse){
+  const affliction=curseOf(curse)
+  parts.push('Take '+affliction.name)
+  detail+=(detail?'<br>':'')+'Curse · '+affliction.description
+ }
+ return {choice,blocked,id,title:parts.join(' · '),detail}
+}
+function chooseEvent(index){
+ if(S.phase!=='find'||busy)return
+ const option=eventOption(index)
+ if(!option||option.blocked)return
+ const {choice:c,id}=option
+ if(c.trait!=null)gainTrait(id)
+ if(c.gene)S.deck.push(id)
+ if(c.cleanse)S.deck.splice(S.deck.findIndex(curseOf),1)
+ if(c.fluid!=null)S.bag.push(c.fluid)
+ if(c.curse)S.deck.push(c.curse)
+ S.dna+=c.dna||0
+ if(c.hp)loseHP(c.hp)
+ S.max+=c.max||0
+ heal(Math.max(0,c.max||0)+(c.heal||0))
+ if(c.guard||c.energy||c.draw){
+  S.prepared??={guard:0,energy:0,draw:0}
+  for(const key of Object.keys(S.prepared))S.prepared[key]+=c[key]||0
+ }
+ advance()
+}
+function encounterView({title,story,choices}){
+ const actions=choices.map((_,i)=>{
+  const {title,detail,blocked}=eventOption(i)
+  return '<button onclick="chooseEvent('+i+')" '+(blocked?'disabled':'')+'><strong>'+title+'</strong><span>'+(blocked||detail)+'</span></button>'
+ }).join('')
+ return '<section class="discovery"><small>Event · '+zones[zone()]+'</small><h2 class="big">'+title+'</h2>'+
+  artwork(S.event%7,S.event)+'<p>'+story+'</p></section><div class="event-actions">'+actions+'</div>'+btn('Leave event','advance()')
+}
+
 function eventView(){
+ if(encounters[S.event])return encounterView(encounters[S.event])
  if(bargains[S.event])return bargainView(bargains[S.event])
  const [title,desc,action,fn]=discoveries[S.event]
  const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2,7][S.event],S.event)

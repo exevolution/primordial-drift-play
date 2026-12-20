@@ -504,6 +504,56 @@ function starterDeck(kind){
  const [strikes,defends]=startingCounts[kind]
  return [...Array(strikes).fill(main),...Array(defends).fill(shield),core,special]
 }
+// Unlock whole mechanics together. Each starting pool can fill even a
+// six-Rare shop without changing the rarity roll or duplicating a gene.
+const milestones=[0,3,10,22,40]
+const lessons=[
+ [
+  ['Mass','Build Mass to strengthen every hit. Spend it before the turn ends.'],
+  ['Finish','Make the killing blow with a Finish gene to heal.'],
+  ['Spines','Create zero-cost attacks. Each Spine benefits from your Mass.'],
+  ['Retention','Retain genes and preserve or double Mass for a bigger turn.'],
+  ['Fission','Retrieve or copy a discarded gene to repeat a combo.']
+ ],[
+  ['Light','Every 3 stored Light adds an energy each turn.'],
+  ['Delay','Store damage that hits all prey at the start of your next turn.'],
+  ['Reserves','Turn unspent energy into Guard or keep it for later. Draw with Prism Eye.'],
+  ['Refraction','Scale multi-hit rays with Light or spend your whole supply at once.'],
+  ['Solar echoes','Repeat delayed damage, double Light or radiate it at turn start.']
+ ],[
+  ['Toxin','Poison prey and trigger Toxin early with Bloom.'],
+  ['Mist','Poison the entire formation with one gene.'],
+  ['Paralysis','Build Toxin to weaken prey or supply energy each turn.'],
+  ['Lysis','Consume Toxin for a burst of damage or Guard.'],
+  ['Contagion','Spread, amplify and double Toxin before it ticks.']
+ ]
+]
+function geneLevel({kind,name,effects:e}){
+ const r=e.rule
+ if(e.starter)return 1
+ if(kind===0){
+  if(e.clone||e.recover||r==='firstClone')return 5
+  if(e.retain||e.double||r==='keepMass')return 4
+  if(name==='Spine'||e.spawn||r==='spawnTurn')return 3
+  if(e.finish||['killHeal','killGuard'].includes(r))return 2
+ }else if(kind===1){
+  if(e.double||['echoDelay','lightPulse'].includes(r))return 5
+  if(e.rays||e.spend||r==='rayBoost')return 4
+  if(['reserve','bankGuard','prism'].includes(r)||['surplus','energy'].includes(e.by))return 3
+  if(e.delay||r==='delayBoost')return 2
+ }else{
+  if(e.double||e.doubleAll||e.spreadHost||['spread','toxinAmp'].includes(r))return 5
+  if(e.spend||e.spendAfter)return 4
+  if(['poisonEnergy','venomWeak'].includes(r))return 3
+  if(e.mist||['cycleMist','deathMist','mistTurn'].includes(r))return 2
+ }
+ return 1
+}
+for(const g of genes)g.level=geneLevel(g)
+const classXP=kind=>profile.xp?.[kind]||0
+const classLevel=kind=>milestones.filter(n=>classXP(kind)>=n).length
+// Existing v0.3 saves keep access to their full catalogs through this run.
+const runLevel=()=>S.version<8?milestones.length:classLevel(S.kind)
 const stack=()=>unit()[3],has=i=>Number(S.traits.includes(i))
 const rareStart=-5,rareStep=2,eliteRareBonus=15
 const rewardUpgradePercent=10
@@ -522,7 +572,7 @@ function rewardOdds(rank,meter,type=null){
 // Only completed combat and shop offers change the meter. Archive events
 // are separate guaranteed discoveries. Save the offer, never reroll on render.
 function geneChoices(rank){
- const inventory=rank==='Shop'
+ const inventory=rank==='Shop',level=runLevel()
  const slots=inventory?shopSlots:[null,null,null]
  const limited=rank==='Hunt'||rank==='Elite'
  const chosen=[]
@@ -531,7 +581,7 @@ function geneChoices(rank){
   const [common,uncommon]=rewardOdds(rank,meter,type)
   const roll=rollRun()*100
   const tier=tiers[roll<common?0:roll<common+uncommon?1:2]
-  const pool=libraries[S.kind].filter(g=>g.tier===tier&&!g.effects.starter&&
+  const pool=libraries[S.kind].filter(g=>g.level<=level&&g.tier===tier&&!g.effects.starter&&
    (!type||type===g.type)&&!chosen.includes(g)&&
    !(limited&&g.type==='Power'&&chosen.some(c=>c.type==='Power')))
   chosen.push(pool[Math.floor(rollRun()*pool.length)])
@@ -639,7 +689,8 @@ function card(id,live=false){
  if(live){
   if(c.hits>1)c.hits+=S.rules.mouths||0
   if(c.hit)c.hit+=(k===0?S.power:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger')+
-   (k===1&&S.power>=6?S.rules.rayBoost||0:0)
+   (k===1&&S.power>=6?S.rules.rayBoost||0:0)+(!S.struck?S.rules.firstHit||0:0)+
+   (c.cost>=2?S.rules.heavyHit||0:0)
   if(c.weak)c.weak+=S.rules.weakBonus||0
   if(c.delay)c.delay=(c.delay+(S.rules.delayBoost||0))*(1+(S.rules.echoDelay||0))
   // Show the formula in hand before applying the focused prey's bonuses.
@@ -653,7 +704,7 @@ function card(id,live=false){
   if(c.scale)c.hit+=c.scale*S.power
   if(c.rays)c.hits+=Math.floor(S.power/3)
   if(c.hit){c.rawHit=c.hit;c.hit=outgoing(c.hit)}
-  if(c.block)c.block=guardGain(Math.floor(c.block*(S.fray?.5:1)*(1+bossTrait('tide'))))
+  if(c.block)c.block=guardGain(Math.floor(Math.max(0,c.block+(S.rules.blockBonus||0))*(S.fray?.5:1)*(1+bossTrait('tide'))))
  }
  c.text??=geneText(c)
  return c

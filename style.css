@@ -556,3 +556,31 @@ dialog:has(.mixer){width:min(94vw,750px);background:radial-gradient(ellipse at t
  .tracks button{font-size:12px;padding:.55em .6em;column-gap:.42em}
  .levels label{font-size:12px;gap:.22em}
 }
+
+/* Class progress and final-boss imprints */
+.halo .cell{filter:drop-shadow(0 0 12px var(--imprint)) drop-shadow(0 0 4px var(--imprint))}
+.growth{max-width:44em;text-align:left;margin:auto}
+.growth progress{width:100%;accent-color:#72f4da}
+.growth .lesson{padding:.7em .8em;border-bottom:1px solid #72d3df36}
+.lesson summary{cursor:pointer;color:#b0c9d8}
+.lesson.earned summary,.growth-link{color:#7bffda}
+.lesson p{line-height:1.5;overflow-wrap:anywhere}
+.adaptation .trait-tier{letter-spacing:.07em;margin:0}
+
+.event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em;width:min(46em,92vw)}
+.event-actions button{display:grid;place-content:center;gap:.4em;line-height:1.4;white-space:normal;padding:1em}
+.event-actions strong{color:#82f0d7}
+.event-actions span{color:#c9deea;font-size:.91em}
+.event-actions span:empty{display:none}
+@media(max-width:620px){.event-actions{grid-template-columns:1fr;gap:.5em}.event-actions button{padding:.65em}}
+
+dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
+@media(max-width:620px){
+ dialog:has(.growth)>h2{font-size:1.32em}
+ dialog:has(.growth) .close{top:.65em;right:.5em}
+ main:has(.adaptation.apex){gap:1.35vh}
+ .adaptation.apex{display:grid;grid-template-columns:24% 1fr;padding:.95em;column-gap:.6em;row-gap:.35em}
+ .adaptation.apex .art{grid-area:1/1/5/2;width:100%;height:10vh}
+ .adaptation.apex :is(h2,p,small,.drawback){grid-column:2;margin:0;text-align:left;width:100%}
+ .adaptation.apex small:last-child{display:none}
+}

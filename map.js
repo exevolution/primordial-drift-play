@@ -22,8 +22,6 @@ const alliances=[
 function buildMap(run){
  // Mix neighboring seed values before drawing the first lane.
  const random=rng(Math.imul(run.seed^0x4731bd83,2654435761)),waters=[]
- // Use a separate stream to preserve existing routes, battles and Undertow.
- const tradeRoll=rng(Math.imul(run.seed^0x298ac621,2654435761))
  const pick=list=>list[Math.floor(random()*list.length)]
  const bonusCamps=sample(run.seed+65,[0,1,2,3]).slice(0,2)
  for(const [z,region] of regions.entries()){
@@ -38,8 +36,7 @@ function buildMap(run){
   const bridges=sample(run.seed+z*613,[2,3,4,5,6,7,8,9])
   const guestStep=pick([4,5,7,8]),guestLane=pick(lanes)
   const echoLane=pick(lanes),rareLane=pick(lanes)
-  const trades=sample(Math.floor(tradeRoll()*4294967296),bargainIds)
-  let wagerPlaced=false
+  const events=eventPools[z].filter(id=>id!==13)
   for(let j=0;j<length;j++){
    const n=start+j,last=n===region.end
    const column=[]
@@ -68,10 +65,9 @@ function buildMap(run){
      Object.assign(node,{type:'rare',event:8})
     }else if(j===guestStep&&lane===guestLane&&random()<.6){
      Object.assign(node,{type:'hunt',ids:alliances[z].ids,link:alliances[z].name})
-    }else if(j===2||random()<(lane===safe?.27:.14)){
-     let event=pick([0,1,2,3,4,5,6,7,9,11,12,14,undertow.id,...(step>=4&&!wagerPlaced?[10]:[])])
-     if(event===10)wagerPlaced=true
-     else if(event!==undertow.id&&trades.length&&tradeRoll()<.25)event=trades.pop()
+    }else if(events.length&&(j===2||random()<(lane===safe?.27:.14))){
+     const event=pick(events.filter(id=>id!==10||step>=4))
+     events.splice(events.indexOf(event),1)
      Object.assign(node,{type:'find',event})
     }else{
      const recipe=forms[2*(j-3)+Number(lane===danger||random()<.48)]
@@ -141,6 +137,36 @@ function selectRoute(lane){
  if(busy||S.phase!=='map')return
  preview=lane;sound('route');render()
 }
+// Commit the encounter actually shown, including a substitution, on entry.
+// The current node stays eligible on resume, even after declining a choice.
+function selectEvent(z,step,preferred,visits=S.visits||[]){
+ const pool=eventPools[z]
+ const seen=id=>visits.some(v=>v.id===id&&(v.floor===z||!sharedEvents.includes(id)))
+ const allowed=id=>(id!==13||preferred===13)&&
+  (step>=4||![10,13].includes(id)||S.version<8&&preferred===id)&&!seen(id)&&eventForRun(id)===id
+ if(preferred!=null){
+  // Old maps can have a discovery that has since moved to another floor.
+  const id=eventForRun(preferred)
+  if((pool.includes(id)||S.version<8)&&allowed(id))return id
+ }
+ const candidates=pool.filter(allowed)
+ if(!candidates.length)return null
+ const random=rng(Math.imul(S.seed^z,2654435761)^Math.imul(step,104729)^visits.length)
+ return candidates[Math.floor(random()*candidates.length)]
+}
+function enterEvent(node){
+ S.visits??=[]
+ const floor=zone()
+ const id=selectEvent(floor,S.n-firstNode(floor)+1,node.event)
+ // A legal path cannot exhaust its floor. Keep unusual older saves playable.
+ if(id==null)return advance()
+ S.visits.push({floor,id,n:S.n})
+ S.event=id
+ if(id===10)S.challenger=regions[floor].elites[Math.floor(rollRun()*3)]
+ if(id===undertow.id)return resolveUndertow()
+ if(id===0||id===1)S.sample=randomVesicle()
+ sound('enter');render()
+}
 function enterRoute(){
  if(busy||S.phase!=='map')return
  const node=S.waters[S.n-1].find(p=>p.lane===preview&&openRoute(p))
@@ -150,13 +176,7 @@ function enterRoute(){
  S.challenger=node.challenger
  S.phase=node.type
  if(node.type==='rare')return rareDiscovery()
- if(node.type==='find'){
-   const j=eventForRun(node.event)
-   if(j===10)S.challenger=regions[zone()].elites[Math.floor(rollRun()*3)]
-   S.event=j
-   if(j===undertow.id)return resolveUndertow()
-   if([0,1].includes(j))S.sample=randomVesicle()
- }
+ if(node.type==='find')return enterEvent(node)
  if(node.type==='shop')S.shop=newShop()
  sound('enter');render()
 }

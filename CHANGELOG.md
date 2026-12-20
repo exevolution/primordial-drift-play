@@ -4,7 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.9 Alpha · 2026-12-20
+## v0.4.0 Alpha · 2026-12-20
+
+- **Each organism has five levels.** Hunts grant 1 XP, elites grant 2 and bosses grant 3. New genes and adaptations enter the pool at 3, 10, 22 and 40 XP. Select the level button on the title screen or in Menu to see what comes next. The Gene library still lets you preview every gene.
+- **70 regular adaptations** include 52 general choices and six exclusive to each organism. Ordinary rewards roll 50% Common, 35% Uncommon and 15% Rare before picking an eligible adaptation. Some events offer a specific rarity.
+- **Each boss has its own trio.** The first three bosses of a run offer combat adaptations. The final boss lets you give the winning organism a permanent cosmetic halo. You can skip any offer. Echo of the Shallows still pays elite rewards.
+- **32 new events** bring the regular pool to 51. Each floor has 12 local events plus Plasmid cache, Lipid spring and Undertow. Only those three can return on a later floor. Declining an event or receiving a substitution counts as seeing it. Some choices prepare extra Guard, energy or draws for your next fight.
+- Existing v0.3.9 runs keep their original maps, decks, saved rewards and full gene pools. New runs start with the mechanics unlocked for that organism on this browser. XP starts at zero for each organism and carries across drifts.
+
+## [v0.3.9 Alpha](https://github.com/exevolution/primordial-drift-play/commit/495f4cea875d69f839dbf2199e807c8253c0174b) · 2026-12-20
 
 - New runs start with plain Strikes (7 damage) and Defends (6 Guard) for 1 energy each. Upgrades add 3 to the same stat. Each deck has exactly two signature cards. Preview them in **Gene library → Starting deck**.
 - **Amoeba** starts with 4 Strikes, 4 Defends, Absorb and Split Fang. Absorb grants 2 temporary Mass. Split Fang hits twice without generating Mass.

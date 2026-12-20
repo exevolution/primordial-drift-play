@@ -105,7 +105,7 @@ function showGenes(page){
  $('#pages').innerHTML=(page?btn('Previous','showGenes('+(page-1)+')'):'')+
   '<span>'+(batch.length?(start+1)+'–'+(start+batch.length)+' of '+choices.length:'No matching genes')+'</span>'+
   (start+12<choices.length?btn('Next','showGenes('+(page+1)+')'):'')
- $('#catalog-cards').innerHTML=batch.map(g=>face(g.id+offset)).join('')
+ $('#catalog-cards').innerHTML=batch.map(g=>face(g.id+offset,'',g.level>classLevel(g.kind)?g.level:0)).join('')
  $('#modal').scrollTop=0;paintCards()
 }
 function bestiary(){
@@ -142,22 +142,67 @@ const panel=html=>{
 const cell=(i,h)=>`<canvas class="cell" data-id="${i}" data-color="${h}"></canvas>`
 const btn=(t,fn,cls='')=>`<button class="${cls}" onclick="${fn}">${t}</button>`
 const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
+function earnXP(){
+ // Award once per cleared fight, even if the browser closes during a reward.
+ if(profile.lastXP?.run===S.runID&&profile.lastXP.node>=S.n)return
+ const before=classLevel(S.kind)
+ if(before===milestones.length)return
+ profile.xp??=[0,0,0]
+ const xp=S.rank==='Boss'?3:S.rank==='Elite'?2:1
+ profile.xp[S.kind]=Math.min(milestones.at(-1),classXP(S.kind)+xp)
+ profile.lastXP={run:S.runID,node:S.n}
+ if(classLevel(S.kind)>before)S.unlocked=classLevel(S.kind)
+ saveProfile()
+}
+function progressLabel(kind){
+ const level=classLevel(kind),next=milestones[level]
+ return 'Level '+level+(next?' · '+classXP(kind)+'/'+next+' XP':' · Complete')
+}
+function progression(kind){
+ const level=classLevel(kind)
+ const rows=lessons[kind].map(([title,desc],i)=>{
+  const genes=libraries[kind].filter(g=>g.level===i+1)
+  const perks=traitInfo.flatMap((t,j)=>t.kind===kind&&t.level===i+1?[traits[j][0]]:[])
+  return '<details class="lesson '+(level>i?'earned':'')+'" '+(i===Math.min(level,4)?'open':'')+'>'+
+   '<summary>'+(i+1)+' · '+title+'　'+(level>i?'✓':milestones[i]+' XP')+'</summary><p>'+desc+'</p>'+
+   '<p><strong>'+genes.length+' genes</strong> · '+genes.map(g=>g.name).join(', ')+'</p>'+
+   (perks.length?'<p><strong>Adaptations</strong> · '+perks.join(', ')+'</p>':'')+'</details>'
+ }).join('')
+ popup(cells[kind][0]+' · Level '+level,
+  '<div class="growth"><strong>'+classXP(kind)+' / '+(milestones[level]||milestones.at(-1))+' XP</strong><progress value="'+classXP(kind)+'" max="'+(milestones[level]||milestones.at(-1))+'"></progress>'+
+  '<p>Earn 1 XP for a hunt, 2 for an elite and 3 for a boss. Unlocks enter future offers immediately. Each organism progresses separately on this device.</p>'+
+  (profile.imprints?.[kind]?'<p>Victory halo · '+bossAdaptations[profile.imprints[kind]][0]+'</p>':'')+rows+'</div>')
+}
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.9 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.0 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
- <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
+ <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
  <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/50','resume()','gold'):''}</footer>
- <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn('Gene library','library(selected)')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}</nav>`)
+ <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn(progressLabel(i),'progression(selected)','growth-link')}${btn('Gene library','library(selected)')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}</nav>`)
 }
 function resume(){
  S=cache()
  if(!S)return choose()
+ if(S.version<8&&!S.visits){
+  // Old saves did not record substitutions. Reconstruct what we can from
+  // the visited lanes, using the actual discovery for the active node.
+  S.visits=S.path.flatMap((lane,i)=>{
+   const entry=S.waters[i]?.find(node=>node.lane===lane)
+   if(entry?.type!=='find')return []
+   return [{n:i+1,floor:regionOf(i+1),id:i+1===S.n?S.event??entry.event:entry.event}]
+  })
+ }
  // Older saves may already be inside an event they cannot afford.
  if(S.phase==='find'){
-  S.event=eventForRun(S.event)
+  if(eventForRun(S.event)!==S.event){
+   const prior=(S.visits||[]).filter(v=>v.n!==S.n)
+   const id=selectEvent(zone(),S.n-firstNode(zone())+1,S.event,prior)
+   if(id==null)return advance()
+   S.event=id;S.visits=[...prior,{floor:zone(),id,n:S.n}]
+  }
   if(S.event===undertow.id&&!S.tideResult)return resolveUndertow()
  }
  preview=null;render()
@@ -170,7 +215,7 @@ function begin(confirmed=false){
  lockedDepth=null
  sound('enter')
  const seed=seedChoice??Math.floor(Math.random()*4294967296)
- S={version:7,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
+ S={version:8,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
  S.waters=buildMap(S)
  fight(S.waters[0][0].ids,S.waters[0][0])
 }
@@ -219,7 +264,13 @@ function fight(ids,node={}){
  S.formation=ids.length
  const scale=[0,1,.63,.46,.36,.28][ids.length]
  const group=ids.map((id,i)=>spawn(id,scale*(i===0&&ids.length>1&&S.rank==='Elite'?1.28:1),i?'Hunt':S.rank,node.easy))
- Object.assign(S,battleDefaults(),{phase:'fight',id:ids[0],group,target:0,turn:0,guard:has(9)*12+18*bossTrait('amber'),power:2*has(0),pile:shuffle(S.deck).sort((a,b)=>Number(a===curse.ballast)-Number(b===curse.ballast)),spent:[],hand:[]})
+ const rules=traitRules()
+ const extraGuard=(S.rank!=='Hunt'?rules.apexGuard||0:0)+(ids.length>1?rules.crowdGuard||0:0)
+ Object.assign(S,battleDefaults(),{rules,phase:'fight',id:ids[0],group,target:0,turn:0,guard:extraGuard+has(9)*12+18*bossTrait('amber'),power:2*has(0),pile:shuffle(S.deck).sort((a,b)=>Number(a===curse.ballast)-Number(b===curse.ballast)),spent:[],hand:[]})
+ if(S.prepared){
+  S.guard+=S.prepared.guard;S.nextDraw+=S.prepared.draw;S.nextEnergy+=S.prepared.energy
+  delete S.prepared
+ }
  discover(ids)
  logEntry(node.link||group.map(e=>foes[e.id][0]).join(' · '))
  draw()
@@ -266,7 +317,7 @@ function draw(energyLoss=0,drawLoss=0){
  S.turn++;S.used=0;S.struck=false;S.skillPlayed=false;S.copied=false
  const r=S.rules,first=S.turn===1
  if(first&&S.kind===2)target().toxin=S.power
- gainStacks((r.regen||0)+4*bossTrait('fusion'))
+ gainStacks((r.regen||0)+4*bossTrait('fusion')+(S.turn===3?r.thirdStacks||0:0))
  mist(r.mistTurn)
  const blast=outgoing(S.delay+(r.lightPulse||0)*S.power)
  if(blast){
@@ -275,13 +326,15 @@ function draw(energyLoss=0,drawLoss=0){
   settle()
   if(!alive().length)return check()
  }
- const energy=2*bossTrait('furnace')+bossTrait('echo')+bossTrait('hunger')-bossTrait('fusion')
- const cards=2*bossTrait('echo')-bossTrait('tide')
+ const energy=2*bossTrait('furnace')+bossTrait('echo')+bossTrait('hunger')-bossTrait('fusion')-(r.energyTax||0)+
+  (S.turn===2?r.secondEnergy||0:S.turn===3?r.thirdEnergy||0:0)
+ const cards=2*bossTrait('echo')-bossTrait('tide')+(alive().length>1?r.crowdDraw||0:0)+
+  (first?r.openDraw||0:S.turn===2?r.secondDraw||0:S.turn===3?r.thirdDraw||0:0)
  const light=S.kind===1?Math.floor(S.power/3):0
  const venom=alive().some(e=>e.toxin>=6)?r.poisonEnergy||0:0
  S.energy=3+S.reserved+S.nextEnergy+energy+light+venom+(r.extraEnergy||0)+has(3)+(first?2*has(13):0)-energyLoss
  S.energy=Math.max(1,S.energy-(first?S.scars||0:0))
- gainGuard(S.nextGuard+3*has(1)+(r.armor||0)+(light?r.litGuard||0:0)+(S.hp*2<=S.max?6*has(16):0))
+ gainGuard((S.turn===2?r.secondGuard||0:0)+S.nextGuard+3*has(1)+(r.armor||0)+(light?r.litGuard||0:0)+(S.hp*2<=S.max?6*has(16):0))
  createCards(spineId,r.spawnTurn||0)
  take(5+S.nextDraw+(r.fullDraw||0)+has(2)+cards+(first?2*has(14):0)-drawLoss+Math.floor(S.power/4)*(r.prism||0))
  S.reserved=S.nextDraw=S.nextEnergy=S.nextGuard=S.delay=0
@@ -371,12 +424,14 @@ function resolveGene(i){
   if(c.doubleAll)for(const foe of alive())infect(foe,foe.toxin)
   if(c.spreadHost)for(const foe of alive())if(foe!==host)infect(foe,host.toxin)
   if(firstAttack)gainStacks((r.firstMass||0)+(r.firstToxin||0))
-  if(c.type==='Skill'&&!S.skillPlayed){
+  const firstSkill=c.type==='Skill'&&!S.skillPlayed
+  if(firstSkill){
    S.skillPlayed=true;gainStacks(r.firstSkillLight||0)
   }
   if(third)gainStacks((r.aurora||0)+(r.thirdMass||0))
   if(c.add||c.double||c.mist||c.doubleAll||c.spreadHost)gainGuard(r.toxinGuard||0)
   if(c.weak||c.sap||c.expose)gainGuard(r.debuffGuard||0)
+  if(c.type==='Power')gainGuard(r.powerGuard||0)
   if(!c.cost)gainGuard(r.zeroGuard||0)
   S.guard+=c.block
   gainGuard((c.once?5*has(17):0)+(third?5*has(15):0))
@@ -391,7 +446,7 @@ function resolveGene(i){
   if(c.rawHit&&r.firstClone&&!S.copied&&!c.once){
    createCards(id,r.firstClone);S.copied=true
   }
-  take(c.draw+(S.used===3?r.lateDraw||0:0))
+  take(c.draw+(S.used===3?r.lateDraw||0:0)+(firstSkill?r.skillDraw||0:0)+(c.type==='Power'?r.powerDraw||0:0))
  }
  ;(c.once?S.banished:S.spent).push(id)
  return {c,hits}
@@ -532,28 +587,32 @@ function check(){
  if(S.rank==='Hunt')S.normal++
  S.defeated+=S.group.length
  S.kills++
+ earnXP()
  S.gain=bossTrait('hunger')?0:(S.rank==='Boss'?25:S.rank!=='Hunt'?15:5+zone())+Math.floor(rollRun()*7)+5*has(12)
  S.sample=(S.event===10||rollRun()<.25)?randomVesicle():null
  const feeding=S.rank==='Boss'?18:S.rank==='Elite'?5:3
  S.dna+=S.gain;S.food=bossTrait('echo')?0:Math.min(S.max-S.hp,feeding+has(5)*4);heal(S.food)
  S.choices=S.n===50?[]:geneChoices(S.rank)
- S.phase=S.n===50?'won':'reward'
+ S.phase='reward'
+ if(S.n===50&&S.rank==='Boss'){
+  S.phase='evolve';S.bossOffer=true;S.options=adaptationChoices(true)
+ }
  busy=true;save();consume();setTimeout(()=>{
    busy=false
-   sound(S.phase==='won'?'win':hasRare(S.choices)?'rare':'reward')
+   sound(S.phase==='evolve'?'power':hasRare(S.choices)?'rare':'reward')
    render()
  },fast?240:motion?1080:330)
 }
 function next(i){
  if(S.phase!=='reward'||busy)return
- if(i>=0)S.deck.push(S.choices[i]);else heal(4)
+ if(i>=0)S.deck.push(S.choices[i]);else heal(4+(traitRules().skip||0))
  S.sample=null
  if(S.rank!=='Hunt')return offerAdaptation()
  advance()
 }
 function advance(){
  preview=null;S.n++;S.phase='map'
- delete S.challenger;delete S.sample;delete S.event;delete S.bargain;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideCurse;delete S.tideTrait
+ delete S.unlocked;delete S.challenger;delete S.sample;delete S.event;delete S.bargain;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideCurse;delete S.tideTrait
  sound('route');render()
 }
 function serviceAllowed(mode,price){
@@ -606,14 +665,14 @@ function reclaim(i){
 const foeColor=i=>colors[(i+Math.floor(i/6))%colors.length]
 const enemy=i=>cell(i+3,foeColor(i))
 const artwork=(model,id)=>`<canvas class="art" data-model="${model}" data-id="${id}"></canvas>`
-function face(id,fn=''){
+function face(id,fn='',locked=0){
  let live=fn.startsWith('selectGene('),c=card(id,live),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c'})[c.type]
  const dim=live&&blocked(c)
  const combo=live&&!dim&&(c.boosted||c.hits>1&&(S.rules.mouths||has(11)&&!S.struck)||c.hit&&(S.kind===0&&S.power||S.rules.chain&&target().toxin)||c.block&&bossTrait('tide')||c.pulse&&S.power||c.scale&&S.power)
  return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
  <b>${c.cost}</b><em class="rarity"><i aria-hidden="true">${c.tier.symbol}</i> ${c.tier.name}</em>
  <strong>${c.name}</strong>${artwork(c.model,id)}
- <small>${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span>${c.description??c.text}</span></button>`
+ <small>${locked?'Lv '+locked+' · ':''}${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span>${c.description??c.text}</span></button>`
 }
 function tierCounts(ids){
  const visible=ids.some(curseOf)?[...tiers,curseTier]:tiers
@@ -624,7 +683,7 @@ function tierCounts(ids){
 }
 function hpbar(n,max){return `<div class="bar"><i style="width:${100*Math.max(0,n)/max}%"></i><strong>${n} / ${max}</strong></div>`}
 function sessionMenu(){
- popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Copy link','shareSeed(S)')+btn('Gene library','library(S.kind)')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+'</div>')
+ popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Copy link','shareSeed(S)')+btn(progressLabel(S.kind),'progression(S.kind)')+btn('Gene library','library(S.kind)')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+'</div>')
 }
 function header(){return `<header><button class="session" onclick="sessionMenu()">☰ Menu</button><small>${zones[zone()]} · ${S.n}/50 <span class="apex-label">· ${foes[floorBoss()][0]}</span></small>${adaptationBar()}<div>${btn('Map','viewMap()')} ${btn('Vesicles · '+S.bag.length+'/'+capacity,'inventory()','bag')}　♥ ${Math.max(0,S.hp)}/${S.max}　◇ ${S.dna} DNA　${btn('Genome · '+S.deck.length,'deck()')}</div></header>`}
 function closeBox(){hideTip();$('#modal').close()}
@@ -794,7 +853,7 @@ function render(){
    try{localStorage.removeItem(key)}catch{}
    let win=S.phase==='won'
    recordRun(S,win?'Victory':'Defeat')
-   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${S.traits.length} traits</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
+   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${progressLabel(S.kind)}</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
  }
  save()
  let ui=header()
@@ -803,7 +862,7 @@ function render(){
  if(S.phase==='find')ui+=eventView()
  if(S.phase==='camp')ui+=campView()
  if(S.phase==='shop')ui+=shopView()
- if(S.phase==='reward')ui+=`<small>${S.group?.length>1?S.group.length+" prey":foes[S.id][0]} consumed　·　+${S.gain} DNA　·　+${S.food} HP</small><h2 class="big">Choose a gene</h2>${sampleReward()}<div class="hand loot">${S.choices.map((id,i)=>face(id,'next('+i+')')).join('')}</div>`+btn('Skip gene and heal 4','next(-1)')+(S.rank!=='Hunt'?'<small>Next · '+(S.rank==='Boss'?'Boss':'Elite')+' adaptation</small>':'')
+ if(S.phase==='reward')ui+=`${S.unlocked?btn('Level '+S.unlocked+' · '+lessons[S.kind][S.unlocked-1][0]+' unlocked','progression(S.kind)','growth-link'):''}<small>${S.group?.length>1?S.group.length+" prey":foes[S.id][0]} consumed　·　+${S.gain} DNA　·　+${S.food} HP</small><h2 class="big">Choose a gene</h2>${sampleReward()}<div class="hand loot">${S.choices.map((id,i)=>face(id,'next('+i+')')).join('')}</div>`+btn('Skip gene and heal '+(4+(traitRules().skip||0)),'next(-1)')+(S.rank!=='Hunt'?'<small>Next · '+(S.rank==='Boss'?'Boss':'Elite')+' adaptation</small>':'')
  if(S.phase==='ancestral')ui+=`<small>Rare discovery　·　Ancestral Pool</small><h2 class="big">Recover a starter gene</h2><div class="hand">${S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')}</div>`+btn('Leave the pool','reclaim(-1)')
  if(S.phase==='archive')ui+='<small>Rare discovery</small><h2 class="big">Choose a rare gene</h2><div class="hand loot">'+S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')+'</div>'+btn('Leave','reclaim(-1)')
  if(S.phase==='evolve')ui+=adaptationView()
@@ -824,12 +883,12 @@ function guide(){
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
  <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Radiate grants 1 Light once per fight. Solar Flare deals 2 more damage per Light.</p>
  <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Secrete applies 1 Toxin once per fight. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
- <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
+ <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. Each floor has 12 local events and 3 shared ones. A shared event can return once per later floor. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
  <p>Symbiotic bloom requires ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${undertow.reward} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP rounded up, heal fully or receive one of ten equally likely curses. The HP loss can kill you. Prune curses at shops or a Salt filter.</p>
  <p><strong>Curse trades</strong> are optional. A named curse is guaranteed. A random curse is drawn only after you accept, with equal odds for each of the ten. For Glass Molt, selecting a gene confirms the trade. Close the picker to reconsider.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. A battle has a 25% chance of offering one. Take it before you leave the gene reward.</p>
- <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. A regional boss offers three powerful boss adaptations, some with a cost. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>
+ <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. Each boss has its own trio. The final boss offers a cosmetic halo that stays with your organism. Ordinary rolls are 50% Common, 35% Uncommon and 15% Rare. An empty tier passes its odds to the remaining tiers proportionally. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>
  <p><strong>Common</strong> genes cover your basic needs. <strong>Uncommon</strong> genes reward combinations. <strong>Rare</strong> genes can change how your organism fights. A + improves a card and keeps its rarity.</p>
  ${oddsTable()}
  <p>The Rare meter starts at ${rareStart}% and gains ${rareStep} points per gene in a reward or shop. If you see any Rare, it resets after the whole set, even when you skip it. Uncommon stays at 20% until Rare exceeds 80%. Then only the remainder is Uncommon.</p>
