@@ -176,7 +176,7 @@ function progression(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.0 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.1 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -735,14 +735,17 @@ function cancelAim(){
 function drawArrow(){
  arrowFrame=0
  const el=$('.raised'),path=$('#trace path')
- if(!el||!path||!pointer)return
+ if(!el||!path)return
+ const hero=picked?.type==='self'?$('.hero .cell').getBoundingClientRect():null
+ if(!hero&&!pointer)return
  const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+5
- const [a,b]=pointer,dx=a-x,dy=b-y
+ const [a,b]=hero?[hero.left+hero.width/2,hero.top+hero.height*.65]:pointer
+ const dx=a-x,dy=b-y
  const bend=Math.min(105,Math.hypot(dx,dy)*.28)
  path.setAttribute('d','M'+x+' '+y+' Q'+(x+dx*.28)+' '+(y+dy*.68-bend)+' '+a+' '+b)
 }
 function moveArrow(){
- if(picked?.type==='enemy'&&!arrowFrame)arrowFrame=requestAnimationFrame(drawArrow)
+ if((picked?.type==='enemy'||picked?.type==='self')&&!arrowFrame)arrowFrame=requestAnimationFrame(drawArrow)
 }
 function suggestTarget(i){
  if(!picked)return
@@ -768,11 +771,12 @@ function selectGene(i){
  el.getAnimations().forEach(animation=>animation.cancel())
  el.classList.add('raised');el.setAttribute('aria-pressed','true')
  root.insertAdjacentHTML('beforeend','<div id="aim-note" role="status"><span></span>'+btn('Cancel','cancelAim()')+'</div>')
- if(targeted){
-  root.classList.add('targeting')
+ if(targeted)root.classList.add('targeting')
+ if(targeted||c.target==='self'){
   root.insertAdjacentHTML('beforeend','<svg id="trace" aria-hidden="true"><defs><marker id="arrowhead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0 0,7 3.5,0 7,2 3.5" fill="#ffe8a9"/></marker></defs><path marker-end="url(#arrowhead)"/></svg>')
   moveArrow()
- }else plans[S.target]=forecastPlay(i,S.target)
+ }
+ if(!targeted)plans[S.target]=forecastPlay(i,S.target)
  for(const foe of root.querySelectorAll('.foe')){
   const j=+foe.dataset.foe
   if(targeted)plans[j]=forecastPlay(i,j)
@@ -800,7 +804,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>{if(picked){e.preventDefault();cancelAim()}})
 document.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch'){pointer=null;return}
- pointer=[e.clientX,e.clientY];moveArrow()
+ pointer=[e.clientX,e.clientY];if(picked?.type==='enemy')moveArrow()
 })
 document.addEventListener('pointerdown',e=>{pointer=e.pointerType==='touch'?null:[e.clientX,e.clientY]})
 document.addEventListener('pointerover',e=>{
@@ -877,7 +881,7 @@ function oddsTable(){
 }
 function guide(){
  popup('Field guide',`
- <p>Select a gene, then tap its prey. Tap anywhere in the arena for self and area effects. Tap the selected gene again or use Escape or right-click to cancel. A gold spark marks a current synergy. Select prey without a gene to inspect it, target a vesicle or choose whose Toxin to spend.</p>
+ <p>Select a gene, then tap its prey. An arrow to your organism marks a self effect. Tap anywhere in the arena for self and area effects. Tap the selected gene again or use Escape or right-click to cancel. A gold spark marks a current synergy. Select prey without a gene to inspect it, target a vesicle or choose whose Toxin to spend.</p>
  <p><strong>Guard</strong> absorbs damage first. Losing HP ignores Guard. Exhaust removes a card for this fight. Curses in hand trigger before enemy attacks. Overgrowth counts the entire hand before discards and exhaust. Brittle and Lethargy last one turn and round gains or damage down. Ending a turn discards unretained cards, resolves the enemy’s move and deals a fresh hand. Cards marked Once return next fight.</p>
  <p>Every deck starts with plain Strikes (7 damage), Defends (6 Guard) and one copy each of two signature genes. Find more sources of Mass, Light or Toxin in your rewards.</p>
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>

@@ -4,7 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.0 Alpha · 2026-12-20
+## v0.4.1 Alpha · 2026-12-20
+
+- Selecting a self-targeted gene draws an arrow from the raised card to your organism. Tap anywhere in the arena to play it. Area effects still have no arrow.
+
+## [v0.4.0 Alpha](https://github.com/exevolution/primordial-drift-play/commit/fe7f89e7b1a08c092b367712b6665895ae1038fe) · 2026-12-20
 
 - **Each organism has five levels.** Hunts grant 1 XP, elites grant 2 and bosses grant 3. New genes and adaptations enter the pool at 3, 10, 22 and 40 XP. Select the level button on the title screen or in Menu to see what comes next. The Gene library still lets you preview every gene.
 - **70 regular adaptations** include 52 general choices and six exclusive to each organism. Ordinary rewards roll 50% Common, 35% Uncommon and 15% Rare before picking an eligible adaptation. Some events offer a specific rarity.
