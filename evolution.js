@@ -123,12 +123,16 @@ function sampleReward(){
 }
 
 function newShop(){
- return {genes:[rewardGene([100,0,0]),rewardGene([0,100,0])],fluids:shuffle(vesicles.map((_,i)=>i)).slice(0,2),pruned:false}
+ return {genes:geneChoices('Shop'),fluids:shuffle(vesicles.map((_,i)=>i)).slice(0,2),pruned:false}
 }
-const shopPrices={genes:[12,20],fluids:[8,8]}
+function priceOf(kind,index){
+ if(kind==='fluids')return 8
+ const id=S.shop.genes[index]
+ return id==null?0:[12,20,32][tiers.indexOf(genes[base(id)].tier)]
+}
 function purchase(kind,index){
  if(S.phase!=='shop'||busy)return
- const id=S.shop[kind][index],price=shopPrices[kind][index]
+ const id=S.shop[kind][index],price=priceOf(kind,index)
  if(id==null||S.dna<price)return
  if(kind==='fluids'&&S.bag.length>=capacity)return inventory()
  S.dna-=price
@@ -139,12 +143,12 @@ function purchase(kind,index){
 function shopView(){
  const {genes,fluids,pruned}=S.shop
  const buy=(kind,i)=>{
-   const price=shopPrices[kind][i]
+   const price=priceOf(kind,i)
    return '<button onclick="purchase(\''+kind+'\','+i+')" '+(S.dna<price?'disabled':'')+'>Buy · '+price+' DNA</button>'
  }
  const sold='<div class="sold">Sold</div>'
- return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2></section>
- <div class="market">${genes.map((id,i)=>'<div class="stock">'+(id==null?sold:face(id)+buy('genes',i))+'</div>').join('')}
+ return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><p class="stock-caption">3 Attacks · 2 Skills · 1 Power</p></section>
+ <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?'<div class="sold">'+shopSlots[i]+' · Sold</div>':face(id)+buy('genes',i))+'</div>').join('')}</div>
  <div class="supplies">${fluids.map((id,i)=>id==null?sold:
    '<div class="slot">'+bubble(id)+'<section><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
  <div class="slot"><section><h3>Prune a gene</h3><p>Once per shop. Keep at least six cards.</p></section>
@@ -154,7 +158,7 @@ function shopView(){
 
 function campView(){
  const amount=Math.ceil(S.max*.25)
- const rest=S.hp<S.max,upgrade=S.deck.some(id=>id<100)
+ const rest=S.hp<S.max,upgrade=S.deck.some(id=>!upgraded(id))
  return `<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
  <small>Campfire　·　Choose one</small><h2 class="big">Thermal shelter</h2></section>
  <div class="services">
@@ -197,12 +201,12 @@ function mutation(){
 function rareDiscovery(price=0){
  if(!['rare','find'].includes(S.phase)||S.max<=price)return
  S.max-=price;S.hp=Math.min(S.max,S.hp)
- S.choices=shuffle(tiers[2].genes).slice(0,3);S.phase='archive';render()
+ S.choices=geneChoices('Archive');S.phase='archive';render()
 }
 function eventView(){
  const [title,desc,action,fn]=discoveries[S.event]
  const cost=S.event===9&&S.max<=8||S.event===4&&S.dna<18||
-  S.event===11&&(S.deck.length<=6||S.deck.filter(id=>id<100).length<2)
+  S.event===11&&(S.deck.length<=6||S.deck.filter(id=>!upgraded(id)).length<2)
  const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2][S.event],S.event)
  return `<section class="discovery"><small>Event · ${zones[zone()]}</small>
  <h2 class="big">${title}</h2>${art}<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p></section>

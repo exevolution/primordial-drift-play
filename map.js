@@ -50,7 +50,7 @@ function buildMap(run){
      Object.assign(node,{type:'hunt',easy:true,ids:form.map(i=>region.residents[i])})
      continue
     }
-    const eliteSlot=[3,6,9].indexOf(j)
+    const step=j+1,eliteSlot=[4,7,10].indexOf(step)
     if(z===3&&j===5&&lane===echoLane){
      Object.assign(node,{type:'find',event:13,challenger:pick(regions[0].bosses)})
     }else if(eliteSlot>=0&&(lane===danger||lane===(danger+1+eliteSlot)%5&&lane!==safe)){
@@ -66,7 +66,7 @@ function buildMap(run){
     }else if(j===guestStep&&lane===guestLane&&random()<.6){
      Object.assign(node,{type:'hunt',ids:alliances[z].ids,link:alliances[z].name})
     }else if(j===2||random()<(lane===safe?.27:.14)){
-     const event=pick([0,1,2,3,4,5,6,7,9,11,12,14,...(j>2&&!wagerPlaced?[10]:[])])
+     const event=pick([0,1,2,3,4,5,6,7,9,11,12,14,...(step>=4&&!wagerPlaced?[10]:[])])
      if(event===10)wagerPlaced=true
      Object.assign(node,{type:'find',event})
     }else{

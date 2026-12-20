@@ -392,3 +392,48 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
 @media(max-width:1100px){
  #game[data-scene=fight] header .apex-label{display:block}
 }
+
+/* Alpha card pools and market */
+.card[data-type=Power] .art{filter:drop-shadow(0 0 .45em #bb89ff48)}
+.card[data-type=Power] small{color:#e3cbff}
+.card small{font-size:.76em}
+.card span{overflow-wrap:anywhere}
+.card .art{min-height:0}
+#game[data-scene=shop]{gap:1.4em;padding-bottom:65px}
+.stock-caption{margin:.6em auto 0;color:#bcdbdf}
+.market{width:min(96vw,1180px);align-items:center;gap:2vw}
+.shelves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6em 1em;width:min(52vw,660px)}
+.shelves .stock{width:auto;align-content:start;gap:.62em}
+.shelves .stock .card,#catalog-cards .card{width:100%;height:auto;min-height:220px;font-size:clamp(12px,1vw,15px);padding:.85em .7em}
+.shelves .art,#catalog-cards .art{flex:none;height:70px}
+.shelves .sold{color:#b8ccce;display:grid;place-items:center;height:100%;margin:0;width:100%;padding:.65em}
+.shelves .stock>button:not(.card){width:100%;font-size:14px;min-height:40px;color:#ffdf99}
+.market .supplies{flex:1;min-width:260px}
+.market .supplies .slot,.market .supplies .sold{width:100%;max-width:32em}
+.filters,#pages{display:flex;justify-content:center;align-items:center;gap:.6em;flex-wrap:wrap;margin:1em auto}
+.filters select{padding:.6em}
+.filters label{gap:.4em}
+#pages{font-variant-numeric:tabular-nums;color:#f8dc9a}
+#pages button{font-size:.9em;padding:.6em 1em}
+#catalog-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:1.6em 1.15em;max-width:1140px}
+#catalog-cards .card{cursor:default;max-width:220px;justify-self:center}
+#catalog-cards .card:hover{transform:none}
+@media(max-width:980px){
+ .market{gap:1.6em}
+ .shelves{width:min(92vw,640px)}
+ .market .supplies{flex:1 0 92%;display:flex;flex-wrap:wrap;justify-content:center}
+ .market .supplies .slot{max-width:510px}
+}
+@media(max-width:600px){
+ .shelves{width:90vw;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.35em .9em}
+ .shelves .stock .card,#catalog-cards .card{min-height:187px}
+ .shelves .art,#catalog-cards .art{height:54px}
+ .filters{gap:.35em}
+ .filters select{font-size:14px;max-width:45%}
+ #catalog-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px}
+ #catalog-cards .card{padding:.7em .48em}
+ .market .supplies{gap:1em}
+ .title .overline{font-size:10px;letter-spacing:.14em}
+ .journal{max-width:355px}
+ .journal button{min-height:40px}
+}

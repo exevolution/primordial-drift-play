@@ -74,13 +74,14 @@ function paintCards(){
  })
 }
 function drawCardArt(c,m,id,h,tier){
-  const R=rng(id+75)
+  const gene=tier?genes[base(id)]:null
+  const R=rng(base(id)+75)
   orb(c,180,100,150,h+'49')
   for(let j=0;j<65;j++)orb(c,R()*360,200*R(),R()*5,h+'bb')
   c.save();c.translate(180,100);c.rotate(-.42)
-  for(let i=0;i<3;i++){c.beginPath();c.ellipse(0,0,118-i*10,40+i*14,.05*id,0,tau);c.strokeStyle=h+'65';c.lineWidth=1.5;c.stroke()}
+  for(let i=0;i<3;i++){c.beginPath();c.ellipse(0,0,118-i*10,40+i*14,.05*base(id),0,tau);c.strokeStyle=h+'65';c.lineWidth=1.5;c.stroke()}
   c.restore()
-  let angle=-.42+sin(id)*.22
+  let angle=-.42+sin(base(id))*.22
   if(tier==='Rare'||tier==='Uncommon'){
     const rare=tier==='Rare',metal=rare?'#ffda82':'#78c7ff'
     c.save();c.translate(180,100);c.scale(1.5,1)
@@ -92,9 +93,77 @@ function drawCardArt(c,m,id,h,tier){
     }
     c.restore()
   }
-  if(m===3||id%100===11)for(let j of [-1,1])model(c,0,170+j*13,100+j*39,50,h,.5,.4,angle+.17*j)
-  model(c,m,180,100,78,h,.45+id*.29,[1,6].includes(m)?1.09:.33,angle)
+  // The two versions share a silhouette. Upgrades add a small gold corona.
+  if(tier&&upgraded(id)){
+   c.save();c.translate(180,100)
+   for(let i=0;i<12;i++){c.rotate(tau/12);path(c,[[125,0],[136,0]],'#ffda8b',2)}
+   c.restore()
+  }
+  if(gene)return drawEmblem(c,gene,m,h,angle)
+  if(m===3)for(let j of [-1,1])model(c,0,170+j*13,100+j*39,50,h,.5,.4,angle+.17*j)
+  model(c,m,180,100,78,h,.45+base(id)*.29,[1,6].includes(m)?1.09:.33,angle)
   orb(c,164,81,22,'#ffffffb5')
+}
+// Radial organisms, light rays and branching cilia give each suite a
+// distinct outline. Use the base gene seed so an upgrade stays recognizable.
+function drawEmblem(c,gene,m,h,angle){
+ const {kind,type,id,effects}=gene
+ const roll=rng(Math.imul(641+id,2654435761))
+ const palette=[
+  ['#50ffe0','#84cfff','#a1ffa1','#ffab80'],
+  ['#ffc34d','#ff8d9c','#fdfca6','#79f6ff'],
+  ['#ee86ff','#9384ff','#ff77b0','#78f2e9']
+ ][kind]
+ const accent=palette[Math.floor(roll()*palette.length)]
+ const sides=3+Math.floor(roll()*6),power=type==='Power'
+ c.save();c.translate(180,100);c.rotate(angle+roll()*.5)
+ const radius=45+roll()*19
+ if(power||effects.area||effects.mist){
+  const points=[]
+  for(let i=0;i<sides*2;i++){
+   const a=tau*i/(sides*2),l=i%2?radius*.55:88
+   points.push([cos(a)*l,sin(a)*l])
+  }
+  points.push(points[0])
+  path(c,points,accent+'d9',2,accent+'38')
+ }
+ if(kind===0){
+  // Buds and flexible, tapering lobes.
+  for(let i=0;i<sides;i++){
+   const reach=radius+roll()*25,r=10+roll()*14
+   c.rotate(tau/sides)
+   path(c,[[0,-r],[reach,-r*.4],[reach,r*.4],[0,r]],h+'80',2,h+'42')
+   orb(c,reach,0,r,'#092437',accent+'bb',.24)
+   orb(c,reach+r*.25,-r*.35,r*.54,'#ffffff',accent+'00')
+  }
+ }else if(kind===1){
+  for(let i=0;i<sides*2;i++){
+   c.rotate(tau/(sides*2))
+   const l=radius+roll()*31
+   path(c,[[20,0],[l*.72,-7],[l,0],[l*.65,7],[20,0]],accent,1.8,accent+(i%2?'44':'ab'))
+   if(i%2)orb(c,l,0,8,'#fffce3',accent+'00')
+  }
+ }else{
+  const winding=roll()>.5?-1:1
+  for(let i=0;i<sides+3;i++){
+   c.rotate(tau/(sides+3))
+   const reach=radius+roll()*27,curve=winding*(10+roll()*25)
+   c.beginPath();c.moveTo(15,0);c.bezierCurveTo(50,curve,reach,-curve,reach,12)
+   c.strokeStyle=accent;c.lineWidth=2+roll()*3;c.stroke()
+   orb(c,reach,12,5+roll()*6,'#fff7fc',accent+'60')
+  }
+ }
+ c.restore()
+ const shapes=type==='Attack'?[0,3,6]:type==='Skill'?[1,2,5]:[4,5,6]
+ const core=roll()<.34?m:shapes[Math.floor(roll()*shapes.length)]
+ const size=power?49:effects.block?62:58
+ model(c,core,180,100,size,h,.45+id*.29,[1,6].includes(core)?1.09:.33,angle)
+ if(effects.hits>1)for(const side of [-1,1])model(c,0,180+side*23,100+side*39,40,h,.5,.4,angle+.17*side)
+ if(power){
+  orb(c,180,100,29,'#0a1632',accent+'b8')
+  orb(c,176,95,16,'white',accent)
+ }
+ orb(c,163,83,15,'#ffffffde')
 }
 function clearEffects(){
  if(!ticker&&!animations.length)return
