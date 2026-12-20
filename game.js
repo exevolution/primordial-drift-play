@@ -10,13 +10,17 @@ const profile=readSave(profileKey)||{seen:[],history:[],depth:0}
 const saveProfile=()=>storeSave(profileKey,profile)
 const cache=()=>readSave(key)
 function save(){storeSave(key,S)}
-let seedChoice=null,depthChoice=0
+const maxDepth=5
+let seedChoice=null,depthChoice=0,lockedDepth=null
 const params=new URLSearchParams(location.search)
 if(/^\d{1,10}$/.test(params.get('seed'))&&+params.get('seed')<=4294967295){
  seedChoice=+params.get('seed')
  const kind=Number(params.get('kind')),level=Number(params.get('depth'))
  if([0,1,2].includes(kind))selected=kind
- if(Number.isInteger(level)&&level>=0&&level<=profile.depth)depthChoice=level
+ if(Number.isInteger(level)&&level>=0&&level<=maxDepth){
+  if(level<=profile.depth)depthChoice=level
+  else lockedDepth=level
+ }
 }
 function discover(ids){
  let changed=false
@@ -28,7 +32,7 @@ function recordRun(run,result){
  const {runID,seed,kind,n,deck,traits,bossTraits,depth=0,defeated}=run
  profile.history.unshift({runID,seed,kind,n,deck,traits,bossTraits,depth,defeated,result})
  profile.history.length=Math.min(30,profile.history.length)
- if(result==='Victory')profile.depth=Math.max(profile.depth,Math.min(5,depth+1))
+ if(result==='Victory')profile.depth=Math.max(profile.depth,Math.min(maxDepth,depth+1))
  saveProfile()
 }
 function seedLink(run){
@@ -45,13 +49,13 @@ async function shareSeed(run){
 function settings(){
  popup('Set up a drift',`<p>A seed fixes the map. Matching decisions also reproduce the draws and rewards. Leave it blank for new waters.</p>
  <label>Seed <input id="seed" inputmode="numeric" maxlength="10" placeholder="Random" value="${seedChoice??''}"></label>
- <label>Depth <select id="depth">${Array.from({length:6},(_,i)=>'<option '+(i===depthChoice?'selected ':'')+(i>profile.depth?'disabled ':'')+'value="'+i+'">'+i+(i>profile.depth?' · Locked':'')+'</option>').join('')}</select></label>
+ <label>Depth <select id="depth">${Array.from({length:maxDepth+1},(_,i)=>'<option '+(i===depthChoice?'selected ':'')+(i>profile.depth?'disabled ':'')+'value="'+i+'">'+i+(i>profile.depth?' · Locked':'')+'</option>').join('')}</select></label>
  <p>Win at your highest depth to unlock the next. Each depth adds 10.5% enemy health and 8.5% attack strength.</p>`+btn('Apply','applySettings()','gold'))
 }
 function applySettings(){
  const seed=$('#seed').value.trim()
  if(seed&&(!/^\d+$/.test(seed)||Number(seed)>4294967295))return $('#seed').setCustomValidity('Enter 0 to 4294967295')||$('#seed').reportValidity()
- seedChoice=seed===''?null:Number(seed);depthChoice=Number($('#depth').value)
+ seedChoice=seed===''?null:Number(seed);depthChoice=Number($('#depth').value);lockedDepth=null
  closeBox();choose(selected)
 }
 function historyView(){
@@ -107,7 +111,9 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.1 Alpha 　✧</div><h1>Primordial Drift</h1><div class="label">Choose your organism</div></section>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.2 Alpha 　✧</div><h1>Primordial Drift</h1>
+ ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
+ <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
  <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/50','resume()','gold'):''}</footer>
  <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn('Gene library','library(selected)')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}</nav>`)
@@ -122,6 +128,7 @@ function begin(confirmed=false){
  if(busy)return
  if(cache()&&!confirmed)return popup('Start a new drift?',`<p>Your saved run will be replaced.</p>${btn('Keep run','closeBox()')}${btn('Start new run','closeBox();begin(true)','gold')}`)
  if(cache())recordRun(cache(),'Retired')
+ lockedDepth=null
  sound(430)
  const seed=seedChoice??Math.floor(Math.random()*4294967296)
  S={version:7,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
@@ -132,11 +139,18 @@ const battleDefaults=()=>({reserved:0,nextEnergy:0,nextDraw:0,nextGuard:0,delay:
  log:[],fray:0,used:0,struck:false,banished:[],rules:{},note:''})
 const alive=()=>S.group.filter(e=>e.eh>0),target=()=>S.group[S.target]
 // Keep formation scaling fixed after a kill. A returning boss fights at elite strength.
-function attackDamage(hit,hits,enemy){
+const huntGraceTurns=6,huntGrowth=25
+const huntRule=`After turn ${huntGraceTurns} in a normal hunt, enemy attack damage grows by ${huntGrowth}% each turn, compounding before Weak and Guard.`
+// Derive the multiplier from the turn so previews and reloads never stack it.
+function huntMultiplier(turn){
+ if(S.rank!=='Hunt'||turn<=huntGraceTurns)return 1
+ return (1+huntGrowth/100)**(turn-huntGraceTurns)
+}
+function attackDamage(hit,hits,enemy,turn){
  if(!hit)return 0
- const power=hit+enemy.rage
- const bonus=S.rank==='Boss'?0:Math.round(3/(S.formation*hits))
- return Math.ceil((power+bonus)*(S.rank==='Elite'?1.16:1))+3*bossTrait('glass')
+ const bonus=S.rank==='Boss'?0:Math.round((S.rank==='Hunt'?2:3)/(S.formation*hits))
+ const multiplier=S.rank==='Elite'?1.16:huntMultiplier(turn)
+ return Math.ceil((hit+enemy.rage+bonus)*multiplier)+3*bossTrait('glass')
 }
 function aim(i,manual=false){
  if(S.group[i]?.eh<=0||!S.group[i])return
@@ -240,7 +254,7 @@ function intent(offset=0,e=target()){
  let [name,hit,hits,code,val]=e.moves[(S.turn-1+offset)%e.moves.length]
  if(S.turn+offset===e.awaken)return {name:'Awaken',hits:1,damage:0,code:'p',val:4,desc:'+4 strength'}
  const weak=(offset?0:e.weak||0)+(e.toxin>=8?S.rules.venomWeak||0:0)
- const damage=Math.max(0,attackDamage(hit,hits,e)-weak)
+ const damage=Math.max(0,attackDamage(hit,hits,e,S.turn+offset)-weak)
  if(code==='r'&&S.rank==='Elite')val=Math.ceil(val*1.22)
  let extra=({s:'+'+val+' shell',p:'+'+val+' strength',d:'−1 draw',e:'−1 energy',r:'Reflect '+val,h:'Heal '+val,f:'Halve Guard cards',l:'Drain',g:'Allies +'+val+' shell',a:'Heal group '+val,c:'Consume ally · +'+val+' strength',v:e.revived?'Revive spent':'Revive ally',m:e.called?'Call spent':'Summon',b:'Break Guard first'})[code]
  return {name,hits,damage,code,val,desc:[damage?(damage+(hits>1?' × '+hits:'')+' damage'):hit?'0 damage':'',extra].filter(Boolean).join(' · ')}
@@ -602,7 +616,7 @@ function suggestTarget(i){
  const p=picked.plans[i]||picked.plans[S.target]
  const note=$('#aim-note span')
  if(p.invalid){note.textContent='Choose prey with Toxin';return}
- note.textContent=p.c.name+' · '+p.c.text+' · '+(picked.type==='enemy'?'Choose prey':'Tap arena to cast')+
+ note.textContent=p.c.name+' · '+geneText(p.c,true)+' · '+(picked.type==='enemy'?'Choose prey':'Tap arena to cast')+
   ' · Guard '+p.guard+(p.cost?' · '+(p.cost>0?'−':'+')+Math.abs(p.cost)+' HP':'')+' · Next volley −'+p.loss+' HP'
 }
 function selectGene(i){
@@ -668,6 +682,8 @@ function battleView(){
  let buffs=[S.fray?'Frayed · this turn':'',S.scars&&S.turn===1?'Borrowed heart':'',has(11)&&!S.struck?'Double strike':'',
   S.delay?'Next blast '+S.delay:'',S.nextDraw?'Next draw +'+S.nextDraw:'',S.nextGuard?'Next Guard +'+S.nextGuard:'',S.nextEnergy?'Next energy +'+S.nextEnergy:''].filter(Boolean)
  const activeRules=[...new Set(S.banished.filter(id=>card(id).rule))]
+ const pressure=S.rank!=='Hunt'||S.turn<huntGraceTurns?'':S.turn===huntGraceTurns?
+  'Enemy damage +'+huntGrowth+'% next turn':'Enemy damage ×'+huntMultiplier(S.turn).toFixed(2)
  const rareBuffs=activeRules.length?'✦ Active powers · '+activeRules.length:''
  let total=0
  let lineup=alive().map(e=>{
@@ -684,14 +700,14 @@ function battleView(){
  return `<div class="arena size${alive().length}"><div class="hero" style="--h:${h}"><button class="status" onclick="guide()">${stat} ${S.power}${S.kind===0?' · this turn':''}　·　Guard ${S.guard}</button>
  ${cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max)}<div class="sub">${buffs.join(' · ')||' '}</div>
  ${rareBuffs?btn(rareBuffs,"deck('banished')",'rule-list'):''}</div>
- <div class="turn"><small>Turn ${S.turn}</small><div aria-live="polite"><strong class="incoming">${total} incoming</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
+ <div class="turn"><small>Turn ${S.turn}${pressure?'<span class="pressure">'+pressure+'</span>':''}</small><div aria-live="polite"><strong class="incoming">${total} incoming</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
  <div class="lineup">${lineup}</div></div>
  <div class="rail"><strong>ϟ　${S.energy} Energy</strong><div>${btn('Draw '+S.pile.length,"deck('pile')")}${btn('Discard '+S.spent.length,"deck('spent')")}${S.banished.length?btn('Used '+S.banished.length,"deck('banished')"):''}</div>${btn('End turn　›','end()','gold')}</div>
  <div class="hand" style="--count:${Math.max(5,S.hand.length)}">${S.hand.map((id,i)=>face(id,'selectGene('+i+')')).join('')||btn('Draw a new hand　›','end()')}</div>`
 }
 function info(){
  const f=foes[target().id]
- popup(f[0],'<p>'+f[3]+specialNote(target().id)+'</p>'+target().moves.map((_,i)=>{let m=intent(i);return '<p><strong>'+(i?'Turn '+(S.turn+i):'Now')+'　'+m.name+'</strong>　'+m.desc+'</p>'}).join('')+'<p>Current strength shown. Shell absorbs hits for one turn. Reflect returns damage per hit. Drain heals for HP lost. Strength adds to every subsequent hit.</p>')
+ popup(f[0],'<p>'+f[3]+specialNote(target().id)+'</p>'+(S.rank==='Hunt'?'<p>'+huntRule+'</p>':'')+target().moves.map((_,i)=>{let m=intent(i);return '<p><strong>'+(i?'Turn '+(S.turn+i):'Now')+'　'+m.name+'</strong>　'+m.desc+'</p>'}).join('')+'<p>Current strength shown. Shell absorbs hits for one turn. Reflect returns damage per hit. Drain heals for HP lost. Strength adds to every subsequent hit.</p>')
 }
 function render(){
  cancelAim();hideTip()
@@ -729,7 +745,7 @@ function guide(){
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
  <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Use Solar Flare to turn that Light into damage.</p>
  <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
- <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
+ <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. A battle has a 25% chance of offering one. Take it before you leave the gene reward.</p>
  <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. A regional boss offers three powerful boss adaptations, some with a cost. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>

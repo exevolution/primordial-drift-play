@@ -600,7 +600,7 @@ const bonuses={
 }
 
 function card(id,live=false){
- const gene=genes[base(id)],k=gene.kind,stat=cells[k][3],u=Number(upgraded(id))
+ const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
  const pick=v=>Array.isArray(v)?v[u]:v
  const c={id:gene.id,name:gene.name+(u?'+':''),type:gene.type,tier:gene.tier,kind:k,
   cost:pick(gene.cost),hit:0,hits:1,add:0,block:0,life:0,draw:0,heal:0,energy:0,once:gene.type==='Power'}
@@ -610,6 +610,13 @@ function card(id,live=false){
  c.model=c.rule?[5,6,4][k]:c.hits>1||c.area?3:c.block?1:c.hit?[0,6,4][k]:c.add?[5,6,4][k]:2
  const bonus=c.by||c.guardBy
  if(live){
+  if(c.hits>1)c.hits+=S.rules.mouths||0
+  if(c.hit)c.hit+=(k===0?S.power:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger')+
+   (k===1&&S.power>=6?S.rules.rayBoost||0:0)
+  if(c.weak)c.weak+=S.rules.weakBonus||0
+  if(c.delay)c.delay=(c.delay+(S.rules.delayBoost||0))*(1+(S.rules.echoDelay||0))
+  // Show the formula in hand before applying the focused prey's bonuses.
+  if(bonus||c.scale||c.rays)c.text=geneText(c)
   if(bonus){
    const value=bonuses[bonus][1](c)
    c.boosted=value>0
@@ -618,13 +625,14 @@ function card(id,live=false){
   }
   if(c.scale)c.hit+=c.scale*S.power
   if(c.rays)c.hits+=Math.floor(S.power/3)
-  if(c.hits>1)c.hits+=S.rules.mouths||0
-  if(c.hit)c.hit+=(k===0?S.power:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger')+
-   (k===1&&S.power>=6?S.rules.rayBoost||0:0)
   if(c.block)c.block=Math.floor(c.block*(S.fray?.5:1)*(1+bossTrait('tide')))
-  if(c.weak)c.weak+=S.rules.weakBonus||0
-  if(c.delay)c.delay=(c.delay+(S.rules.delayBoost||0))*(1+(S.rules.echoDelay||0))
  }
+ c.text??=geneText(c)
+ return c
+}
+
+function geneText(c,resolved=false){
+ const k=c.kind,stat=cells[k][3],bonus=c.by||c.guardBy
  const text=[]
  if(c.life)text.push('Pay '+c.life+' HP')
  if(c.spend)text.push('Spend all '+stat)
@@ -651,11 +659,12 @@ function card(id,live=false){
  if(later.length)text.push('Next turn · '+later.join(', '))
  if(c.rule)text.push(powerTexts[c.rule](c.amount,stat).slice(0,-1))
  if(c.retain)text.push('Retain')
- if(bonus)text.push((live?'Includes ':'+')+bonuses[bonus][0])
- if(c.scale)text.push((live?'Includes ':'+')+c.scale+' per '+stat)
- if(c.rays)text.push((live?'Includes ':'+')+'1 hit per 3 Light')
- c.text=text.join('. ')+'.'
- return c
+ if(!resolved){
+  if(bonus)text.push('+'+bonuses[bonus][0])
+  if(c.scale)text.push('+'+c.scale+' per '+stat)
+  if(c.rays)text.push('+1 hit per 3 Light')
+ }
+ return text.join('. ')+'.'
 }
 // Map generation has its own stream. Only game decisions advance the saved RNG.
 function rollRun(){
@@ -666,9 +675,19 @@ function localEncounter(id,n,rank,easy=false){
  const z=regionOf(n),boss=rank==='Boss',elite=rank==='Elite'
  const index=regions[z].residents.indexOf(id)
  const weight=index<0?1:index<3?.8:index<6?1:1.19
- let hp=boss?[103,190,297,460][z]:(30+n*2.16+z*7)*(elite?1.22:weight)*(easy?.83:1)
+ let hp=boss?[103,190,297,460][z]:(30+n*2.16+z*7)*(elite?1.22:weight)
+ // Only tune ordinary hunts. Elite escorts also use resident move sets.
+ if(S.rank==='Hunt'){
+  // Openers get time to teach the deck, with lighter attacks. A pair
+  // already has more combined health than a solo after formation scaling.
+  if(easy)hp=(62+28*z)*(S.formation===1?1:.87)
+  else{
+   hp+=Math.max(0,10-5*z)
+   if(S.formation===4)hp*=1.15
+  }
+ }
  hp=Math.round(hp*foes[id][2]*(1+S.depth*.105))
- const strength=(5.4+.286*n+(elite?2:0)+(boss?2.5:0))*(easy?.81:1)*(1+S.depth*.085)
+ const strength=(5.4+.286*n+(elite?2:0)+(boss?2.5:0))*(easy?.60:1)*(1+S.depth*.085)
  const moves=foes[id][4].split(' ').map(str=>{
    const [name,ratio,extra='']=str.split('/'),hits=+extra||1,code=+extra?'':extra.charAt(0)
    return [name,Math.round(strength*ratio/hits),hits,code,Math.round((+extra.slice(1)||0)*(['s','h','g','a'].includes(code)?strength:1))]

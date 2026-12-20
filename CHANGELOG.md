@@ -1,0 +1,32 @@
+# Primordial Drift changelog
+
+[Play Primordial Drift](https://exevolution.github.io/primordial-drift-play/)
+
+Browser releases are listed newest first. Dates use Pacific time.
+
+## v0.3.2 Alpha · 2026-12-19
+
+- Tuned normal hunts toward 3–6 turns. Opening enemies have more health and lighter attacks. Starting on turn 7, enemy attack damage grows by 25% each turn in normal hunts. Turn 6 gives a warning, and previews include the increase.
+- Cards in hand now list conditional bonuses separately from the base effect. Select a gene to see the result for each target. For example, Bristle deals 3 damage to ordinary prey and 6 to poisoned prey before defenses.
+- Shared links now show a notice when the requested Depth is locked. The game keeps the linked seed and organism and starts new runs at Depth 0.
+
+## [v0.3.1 Alpha](https://github.com/exevolution/primordial-drift-play/commit/644f116f27c216a6768facdd36b5c8dea3d0cb83) · 2026-12-19
+
+- Each combat reward gene now has an independent 10% upgrade chance. Shops never roll random upgrades.
+- Barbed flagella, Neural mesh and Signal cascade guarantee upgrades for newly acquired Attacks, Skills and Powers respectively. These adaptations cover purchases and event rewards. Existing deck cards stay unchanged.
+
+## [v0.3.0 Alpha](https://github.com/exevolution/primordial-drift-play/commit/18222a85ee571f740fe77cfd2d23f6e91ffde50e) · 2026-12-19
+
+- Added 120 exclusive genes per organism and a filterable Gene Library with upgraded previews.
+- Revised rarity rolls and Power limits. Shops offer three Attacks, two Skills and one Power. Rare chance resets after the full offer is generated.
+- Elites first appear on node four or later in each region.
+- Switched to alpha version numbering and started a new save and profile.
+
+## [Four-floor update](https://github.com/exevolution/primordial-drift-play/commit/961dc0becee8b6f0e93ad17c55c13d547c560728) · 2026-12-19
+
+- Redistributed 50 nodes across four floors with wider routes, regional enemies and randomized bosses.
+- Added click-to-target combat, per-enemy forecasts, shared seeds and mobile controls.
+
+## [First browser release](https://github.com/exevolution/primordial-drift-play/commit/6de86a13a94794bc41b72818a5eb3809c95c79af) · 2026-12-19
+
+- Published the standalone browser game with optimized gene animations.
