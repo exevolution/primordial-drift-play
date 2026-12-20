@@ -105,6 +105,30 @@ function drawCardArt(c,m,id,h,tier){
    c.restore()
   }
   if(gene)return drawEmblem(c,gene,m,h,angle)
+  if(tier==='Curse'){
+   // Distinct silhouettes for curses that share the same base model.
+   if(id===curse.ballast){
+    for(let j=0;j<4;j++)model(c,1,165+j*9,28+j*26,18,h,j,.7,0)
+    model(c,4,195,135,62,h,.7,.4,.34)
+    return
+   }
+   if(id===curse.husk){
+    for(const side of [-1,1]){
+     c.save();c.beginPath();c.rect(side<0?0:194,0,166,200);c.clip()
+     model(c,1,180+side*14,100,75,h,.3,1,.23)
+     c.restore()
+    }
+    return
+   }
+   if(id===curse.rupture){
+    for(let i=0;i<12;i++){
+     const t=i*tau/12
+     path(c,[[180+42*cos(t),100+42*sin(t)],[180+98*cos(t),100+92*sin(t)]],h,4)
+    }
+    model(c,6,180,100,66,'#ffbb72',1,.3,.1)
+    return
+   }
+  }
   if(m===3)for(let j of [-1,1])model(c,0,170+j*13,100+j*39,50,h,.5,.4,angle+.17*j)
   model(c,m,180,100,78,h,.45+base(id)*.29,[1,6].includes(m)?1.09:.33,angle)
   orb(c,164,81,22,'#ffffffb5')

@@ -71,11 +71,11 @@ function adaptationBar(){
 const capacity=3
 const vesicles=[
  ['Saline','Heal 16 HP.','#71ffd3',5,()=>heal(16)],
- ['Silicate','Gain 22 Guard.','#86ceff',1,()=>{S.guard+=22}],
+ ['Silicate','Gain 22 Guard.','#86ceff',1,()=>{gainGuard(22)}],
  ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2}],
  ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3)],
  ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5)],
- ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=28}]
+ ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=outgoing(28)}]
 ]
 const randomVesicle=()=>Math.floor(rollRun()*vesicles.length)
 function bubble(id){
@@ -84,7 +84,8 @@ function bubble(id){
 function inventory(){
  const canUse=S.phase==='fight'&&!busy
  const slots=S.bag.map((id,i)=>{
-   const [name,text]=vesicles[id]
+   const [name,baseText]=vesicles[id]
+   const text=!canUse?baseText:id===1?'Gain '+guardGain(22)+' Guard.':id===5?baseText.replace('28',outgoing(28)):baseText
    const locked=id===0&&S.hp===S.max||id===3&&(S.hand.length>=9||!S.pile.length&&!S.spent.length)
    return '<div class="slot">'+bubble(id)+'<section><h3>'+name+'</h3><p>'+text+'</p></section>'+
     (canUse?'<button class="gold" onclick="useVesicle('+i+')" '+(locked?'disabled':'')+'>Use</button>':'')+
@@ -104,7 +105,7 @@ function useVesicle(i){
  closeBox()
  S.bag.splice(i,1)
  apply();logEntry(name+' vesicle')
- effect(model,id===5?28:0,id===5,id===5?'−28':name)
+ effect(model,id===5?outgoing(28):0,id===5,id===5?'−'+outgoing(28):name)
  check()
 }
 function collectVesicle(replace=-1){
@@ -235,11 +236,14 @@ function resolveUndertow(){
   case 'remove':break
   case 'hurt':
    S.tideDamage=Math.ceil(S.max/10)
-   S.hp=Math.max(0,S.hp-S.tideDamage)
+   loseHP(S.tideDamage)
    if(!S.hp)S.phase='lost'
    break
   case 'heal':S.hp=S.max;break
-  case 'curse':S.deck.push(curse.id);break
+  case 'curse':
+   S.tideCurse=curses[Math.floor(rollRun()*curses.length)].id
+   S.deck.push(S.tideCurse)
+   break
  }
  sound(!S.hp?'loss':({hurt:'impact',curse:'error',trait:'power',remove:'enter'})[S.tideResult]||'reward',S.tideDamage)
  render()
@@ -247,14 +251,14 @@ function resolveUndertow(){
 function tideView(head){
  const labels=['DNA','Adaptation','Remove gene','Damage','Full heal','Curse']
  const roll=undertow.outcomes.map((key,i)=>`<div ${S.tideResult===key?'aria-current="true"':''}>${labels[i]}</div>`).join('')
- const trait=traits[S.tideTrait]
+ const trait=traits[S.tideTrait],affliction=curseOf(S.tideCurse??curse.dead)
  const messages={
   reward:`You surfaced with ${undertow.reward} DNA.`,
   trait:trait&&`<strong>${trait[0]}</strong> · ${trait[1]}`,
   remove:'The current pulls a gene loose. Choose one to remove.',
   hurt:`The current tore your membrane. You lost ${S.tideDamage??8} HP.`,
   heal:`The warm water restored you to full health. ${S.hp} / ${S.max} HP.`,
-  curse:`<strong>${curse.name}</strong> entered your deck. ${curse.text}`
+  curse:`<strong>${affliction.name}</strong> entered your deck. ${affliction.text}`
  }
  const pending=S.tideResult==='remove'&&S.deck.length>1
  const message=S.tideResult==='remove'&&!pending?'Your last gene holds fast.':messages[S.tideResult]

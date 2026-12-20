@@ -136,6 +136,10 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .tide-odds+p{max-width:32em;margin-inline:auto;text-wrap:balance}
 .card[data-tier=Curse]{border-color:#ff879c;background:linear-gradient(#36182a,#110e1e)}
 .card[data-tier=Curse] .rarity{color:#ffafbc}
+.card[data-tier=Curse].dim{opacity:1;filter:none}
+.card[data-tier=Curse].dim b{color:#edb2bf;background:#472131}
+.card[data-tier=Curse] small{display:block;letter-spacing:.05em}
+.card[data-tier=Curse] span{line-height:1.2}
 @media(max-width:600px) and (min-height:650px){
  .discovery .art{width:min(65vw,32vh)}
 }
@@ -402,7 +406,8 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .rail{position:relative;z-index:1}
  #game .arena~.hand .card{font-size:11px;min-height:117px;height:auto;width:135px;padding:.5em}
  .arena~.hand .card .art{max-height:34px}
- .arena~.hand .card small{display:none}
+ .arena~.hand .card:not([data-tier=Curse]) small{display:none}
+ .arena~.hand .card[data-tier=Curse] .art{max-height:18px}
  .arena~.hand .card span{min-height:2.3em}
  .arena~.hand .card.raised{transform:translateY(-20px)}
  .map-scroll .chart{height:264px}

@@ -50,11 +50,28 @@ const tiers=[{name:'Common',symbol:'◇'},{name:'Uncommon',symbol:'⬡'},{name:'
 const upgradeOffset=1000
 const base=id=>id%upgradeOffset
 const upgraded=id=>id>=upgradeOffset
-// Curses have a reserved ID outside all three reward libraries.
-const curse={id:999,name:'Dead weight',type:'Curse',cost:'–',model:4,
- tier:{name:'Curse',symbol:'✕'},text:'Unplayable. Takes up a draw until pruned.',effects:{}}
-const canUpgrade=id=>id!==curse.id&&!upgraded(id)
-const geneOf=id=>id===curse.id?curse:genes[base(id)]
+// Reserved IDs keep the original Dead weight (999) compatible with old saves.
+const curseTier={name:'Curse',symbol:'✕'}
+const curses=[
+ ['husk','Shed husk',1,'Exhaust at end of turn.'],
+ ['barbs','Barbs',6,'At turn end, deal 2 damage to yourself.'],
+ ['crowding','Overgrowth',3,'At turn end, lose HP equal to your hand size.'],
+ ['bleed','Blood draw',0,'While held, lose 1 HP per card played.'],
+ ['brittle','Brittle',1,'If held at turn end, gain 33% less Guard next turn.'],
+ ['lethargy','Lethargy',5,'If held at turn end, deal 33% less damage next turn.'],
+ ['rupture','Rupture',4,'Play to discard. At turn end, deal 7 damage to yourself.'],
+ ['limit','Lockjaw',2,'While held, play at most 3 cards this turn.'],
+ ['ballast','Ballast',0,'Starts on top of your deck. Exhaust at turn end.'],
+ ['dead','Dead weight',4,'']
+].map(([key,name,model,desc],i)=>({
+ id:990+i,key,name,model,type:'Curse',tier:curseTier,cost:key==='rupture'?1:'–',
+ description:desc||'No other effect.',text:((key==='rupture'?'':'Unplayable. ')+desc).trim(),target:'self',
+ effects:{},hit:0,hits:1,life:0,energy:0,block:0,heal:0,draw:0
+}))
+const curse=Object.fromEntries(curses.map(c=>[c.key,c.id]))
+const curseOf=id=>curses[id-990]
+const canUpgrade=id=>!curseOf(id)&&!upgraded(id)
+const geneOf=id=>curseOf(id)??genes[base(id)]
 const genes=[],libraries=cells.map(()=>[]),starters=cells.map(()=>({}))
 function pool(kind,rarity,type,rows){
  for(const [name,cost,effects] of rows){
@@ -605,7 +622,7 @@ const bonuses={
 }
 
 function card(id,live=false){
- if(id===curse.id)return curse
+ if(curseOf(id))return curseOf(id)
  const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
  const pick=v=>Array.isArray(v)?v[u]:v
  const c={id:gene.id,name:gene.name+(u?'+':''),type:gene.type,tier:gene.tier,kind:k,
@@ -622,7 +639,7 @@ function card(id,live=false){
   if(c.weak)c.weak+=S.rules.weakBonus||0
   if(c.delay)c.delay=(c.delay+(S.rules.delayBoost||0))*(1+(S.rules.echoDelay||0))
   // Show the formula in hand before applying the focused prey's bonuses.
-  if(bonus||c.scale||c.rays)c.text=geneText(c)
+  if(bonus||c.scale||c.rays)c.text=geneText({...c,hit:outgoing(c.hit)})
   if(bonus){
    const value=bonuses[bonus][1](c)
    c.boosted=value>0
@@ -631,16 +648,18 @@ function card(id,live=false){
   }
   if(c.scale)c.hit+=c.scale*S.power
   if(c.rays)c.hits+=Math.floor(S.power/3)
-  if(c.block)c.block=Math.floor(c.block*(S.fray?.5:1)*(1+bossTrait('tide')))
+  if(c.hit){c.rawHit=c.hit;c.hit=outgoing(c.hit)}
+  if(c.block)c.block=guardGain(Math.floor(c.block*(S.fray?.5:1)*(1+bossTrait('tide'))))
  }
  c.text??=geneText(c)
  return c
 }
 
 function geneText(c,resolved=false){
+ if(c.type==='Curse')return c.text
  const k=c.kind,stat=cells[k][3],bonus=c.by||c.guardBy
  const text=[]
- if(c.life)text.push('Pay '+c.life+' HP')
+ if(c.life)text.push('Lose '+c.life+' HP')
  if(c.spend)text.push('Spend all '+stat)
  if(c.strip)text.push('Clear shell and Reflect')
  if(c.hit)text.push((c.area?'Hit all ':'Deal ')+c.hit+(c.hits>1?' × '+c.hits:'')+(c.pierce?' through shell':''))

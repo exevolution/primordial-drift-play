@@ -4,7 +4,16 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.6 Alpha · 2026-12-20
+## v0.3.7 Alpha · 2026-12-20
+
+- Guard absorbs damage first. Losing HP bypasses Guard. Combat previews now account for curses in hand.
+- Undertow’s curse result now picks equally among ten curses. Browse them under **Gene Library → Curses**. Existing Dead weight cards stay in your deck.
+- Shed husk exhausts at turn end. Ballast does the same and starts on top of the deck. Dead weight remains unplayable with no other effect.
+- Barbs deals 2 damage to you at turn end. Overgrowth costs 1 HP per card still held. Blood draw costs 1 HP per play while held.
+- Brittle reduces Guard gained next turn by 33%. Lethargy reduces damage dealt next turn by 33%.
+- Pay 1 energy to discard Rupture or take 7 damage at turn end. Lockjaw limits you to three plays per turn while held.
+
+## [v0.3.6 Alpha](https://github.com/exevolution/primordial-drift-play/commit/1eb97b3283542d6bbdad7be800d2d22b41d84857) · 2026-12-20
 
 - Undertow now rolls automatically on entry. Each outcome has a 1 in 6 chance. Gain 28 DNA, gain a random elite adaptation, remove a gene of your choice, lose 10% of maximum HP rounded up, heal fully or gain a curse.
 - Damage can end your run. Removal is mandatory even at six genes, but your last gene is protected. Resuming keeps the outcome, including a pending removal choice.
