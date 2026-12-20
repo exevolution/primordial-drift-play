@@ -9,7 +9,7 @@ function offerAdaptation(){
  S.phase='evolve'
  S.bossOffer=S.rank==='Boss'
  S.options=adaptationChoices(S.bossOffer)
- sound(392,.6,.15,1.3);sound(659,.6,.12,1.1,'sine',.16)
+ sound('power')
  render()
 }
 function adapt(i){
@@ -113,7 +113,7 @@ function collectVesicle(replace=-1){
  }else{
    closeBox();S.bag[replace]=S.sample
  }
- S.sample=null;sound(870,.3,.1,1.5)
+ S.sample=null;sound('select')
  if(S.phase==='find')advance();else render()
 }
 function sampleReward(){
@@ -138,7 +138,7 @@ function purchase(kind,index){
  S.dna-=price
  S.shop[kind][index]=null
  if(kind==='genes')S.deck.push(adaptedGene(id));else S.bag.push(id)
- sound(610,.23,.13,1.5);render()
+ sound('buy');render()
 }
 function shopView(){
  const {genes,fluids,pruned}=S.shop

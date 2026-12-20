@@ -4,7 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.3 Alpha · 2026-12-19
+## v0.3.4 Alpha · 2026-12-20
+
+- Added four underwater themes that follow your floor between battles. Normal hunts, elites and bosses each have their own battle score.
+- Open **♫** to preview all seven tracks and adjust music and effects separately. Your levels are saved on this device. The existing sound button still mutes everything.
+- Reworked the sounds for navigation, targeting, playing genes, purchases, attacks, Guard and rewards. Area attacks share a single impact sound when they land together.
+- Audio starts on your first interaction, pauses when the tab is hidden and works offline.
+
+## [v0.3.3 Alpha](https://github.com/exevolution/primordial-drift-play/commit/6734443490166159906c9c423339e448280fe5d9) · 2026-12-19
 
 - Each floor now has a distinct underwater setting and three close-up combat views. The view changes after each victory and stays the same when you resume a fight.
 - Each map shows a more distant view of the same region, with less detail behind the paths. The map popup uses this view too.

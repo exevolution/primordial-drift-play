@@ -135,7 +135,7 @@ function chart(overlay=false){
 }
 function selectRoute(lane){
  if(busy||S.phase!=='map')return
- preview=lane;sound(555,.12,.075,1.35);render()
+ preview=lane;sound('route');render()
 }
 function enterRoute(){
  if(busy||S.phase!=='map')return
@@ -154,7 +154,7 @@ function enterRoute(){
    if([0,1].includes(j))S.sample=randomVesicle()
  }
  if(node.type==='shop')S.shop=newShop()
- sound(370,.42,.12,1.5,'sine');render()
+ sound('enter');render()
 }
 function mapView(){
  const options=S.waters[S.n-1].filter(openRoute)

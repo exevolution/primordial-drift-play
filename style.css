@@ -449,3 +449,38 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .journal{max-width:355px}
  .journal button{min-height:40px}
 }
+
+/* Soundtrack and mix levels */
+dialog:has(.mixer){width:min(94vw,750px);background:radial-gradient(ellipse at top,#10313e,#061624 73%)}
+#tools .audio-settings{min-width:34px;color:var(--h)}
+.mixer{max-width:640px;margin:1.3em auto 0}
+.levels label{display:grid;grid-template-columns:4.5em 1fr 3em;align-items:center;gap:.7em;text-align:left;margin:.45em 0}
+.levels input{accent-color:var(--h);width:100%;min-width:0;padding:0;height:30px}
+.levels output{color:var(--h);text-align:right;font-variant-numeric:tabular-nums}
+.mixer h3{margin:1em 0 .3em;font-size:1.45em}
+#listening{color:#bddbd9;font-size:.91em;line-height:1.5}
+.tracks{display:grid;gap:.52em;grid-template-columns:1fr 1fr;margin-top:1em}
+.tracks button{display:grid;grid-template-columns:auto 1fr;column-gap:.9em;row-gap:.3em;text-align:left;padding:.82em 1em;align-items:center}
+.tracks button:before{content:'▷';grid-row:1/3;color:var(--h);font-size:1.35em}
+.tracks .playing{border-color:var(--gold);color:var(--gold);background:#fbd0760d}
+.tracks .playing:before{content:'♫';color:var(--gold)}
+.tracks [aria-pressed=true]:before{content:'■'}
+.tracks small{letter-spacing:.09em;font-size:.72em}
+.tracks button:last-child{grid-column:1/-1}
+@media(max-width:600px){
+ .tracks{grid-template-columns:1fr;gap:.4em}
+ .tracks button{padding:.6em .85em}
+ .mixer h3{margin-top:.6em}
+ .mixer{margin-top:.7em}
+ #tools button.audio-settings{padding-inline:.58em}
+}
+@media(min-width:601px) and (max-height:520px){
+ dialog:has(.mixer){padding:1em;max-height:95vh}
+ dialog:has(.mixer) .close{top:.45em;right:.6em}
+ .mixer{display:grid;grid-template-columns:35% 1fr;align-items:center;column-gap:1.2em;margin-top:.6em;max-width:700px}
+ .mixer h3{display:none}
+ .mixer>button{justify-self:center}
+ .tracks{grid-column:2;grid-row:1/4;gap:.36em;margin-top:0}
+ .tracks button{font-size:12px;padding:.55em .6em;column-gap:.42em}
+ .levels label{font-size:12px;gap:.22em}
+}

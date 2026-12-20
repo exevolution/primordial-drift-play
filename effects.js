@@ -1,26 +1,5 @@
-let fast=false,audio,muted=false,motion=true,meshes,animations=[],ticker=0
+let fast=false,muted=false,motion=true,meshes,animations=[],ticker=0
 const fx=$('#fx'),ctx=fx.getContext('2d')
-function sound(freq,duration=.25,vol=.18,to=.42,type='triangle',delay=0){
- if(muted)return
- try{
-   audio??=new AudioContext()
-   if(audio.state==='suspended')audio.resume()
-   let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+delay
-   o.type=type;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(freq*to,t+duration)
-   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration)
-   o.connect(g).connect(audio.destination);o.start(t);o.stop(t+duration+.01)
- }catch{}
-}
-function impact(d){
- if(!d){sound(650,.3,.16,1.4);sound(970,.38,.09,1.4,'sine',.05);return}
- sound(168,.29,.4,.22,'sine');sound(95,.44,.27,.3);sound(490,.075,.12,.13,'sawtooth')
- if(muted||!audio)return
- let t=audio.currentTime,L=.11+Math.min(.25,d/200),b=audio.createBuffer(1,Math.ceil(audio.sampleRate*L),audio.sampleRate),a=b.getChannelData(0)
- for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**4
- let src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
- src.buffer=b;filter.type='lowpass';filter.frequency.value=2600;filter.frequency.exponentialRampToValueAtTime(140,t+L)
- gain.gain.value=.3;src.connect(filter).connect(gain).connect(audio.destination);src.start()
-}
 function flash(text){
  let el=document.createElement('div');el.className='flash';el.textContent=text;document.body.append(el);setTimeout(()=>el.remove(),1500)
 }
@@ -192,12 +171,8 @@ function effect(m,d,toEnemy,label,incoming=false,hits=1,index=S.target){
    if(attack)cells[+incoming].animate([{}, {translate:(incoming?'7%':'-7%')+' 0',scale:'.93 1.08'}, {translate:(incoming?'-21%':'21%')+' 0',scale:'1.2 .83'},{}],{duration:430/rate,easing:'ease-out'})
    cells[target].animate(attack?[{}, {filter:'brightness(2.6) saturate(.5)',translate:(incoming?'-10%':'10%')+' 0',scale:'.8 1.18'}, {scale:'1.08 .95'},{}]:[{}, {filter:'brightness(1.55) drop-shadow(0 0 16px '+col+')',scale:'1.16'},{}],{duration:380/rate,delay:270/rate})
  })
- if(attack){
-  sound(incoming?136:245,.24,.1,incoming?.43:2.7,'sawtooth')
-  for(let j=1;j<Math.min(6,hits);j++)sound(280+j*29,.125,.12,.19,'triangle',.31+.066*j)
- }else if(m===1){
-  sound(300,.45,.1,1.01,'sine');sound(606,.5,.06,1.02,'sine',.05)
- }else for(let j=0;j<3;j++)sound([392,494,659][j],.21,.09,1.5,'sine',j*.069)
+ if(attack)sound('cast',incoming)
+ else sound(m===1?'guard':'power')
  if(!ticker)ticker=requestAnimationFrame(frame)
 }
 function frame(t){
@@ -221,7 +196,7 @@ function frame(t){
      ctx.restore()
    }
    if(p>=0){
-    if(!f.hit){f.hit=true;impact(d)
+    if(!f.hit){f.hit=true;if(attack)sound('impact',d)
      let j=Math.min(24,Math.pow(d,.72)*1.33)
      if(motion&&j)root.animate(Array.from({length:9},(_,i)=>({transform:'translate('+cos(i*2.8)*j*(1-i/8)+'px,'+sin(i*2)*j*(1-i/8)+'px)'})),(175+4*j)/f.rate)
     }
@@ -248,17 +223,17 @@ function castCard(i){
  clone.animate([{}, {transform:'translateY(-20vh) scale(.58) rotate(9deg)',opacity:0,filter:'brightness(3)'}],fast?130:260).onfinish=()=>clone.remove()
 }
 function deal(){
+ sound('deal')
  if(!motion)return
  document.querySelectorAll('.hand .card').forEach((el,i)=>{
    el.animate([{transform:'translate(-12vw,20vh) rotate(-18deg)',opacity:0},{}],{duration:fast?145:290,delay:(fast?22:45)*i,fill:'backwards',easing:'ease-out'})
-   sound(215+i*60,.09,.023,.65,'triangle',.045*i)
  })
 }
 function consume(){
  const [hunter,prey]=document.querySelectorAll('.arena .cell')
  if(!hunter||!prey)return
  let a=hunter.getBoundingClientRect(),b=prey.getBoundingClientRect()
- for(let j=0;j<6;j++)sound(108+j*46,.33,.125,1.92,'sine',.4+j*.078)
+ sound('feed')
  if(!motion||fast)return
  prey.animate([{}, {filter:'brightness(2.2)',scale:'.68'}, {scale:'.08',translate:(a.x-b.x)+'px 0',rotate:'180deg',opacity:0}],{delay:300,duration:600,fill:'forwards'})
  hunter.animate([{}, {scale:'1.3',filter:'brightness(2)'},{}],{delay:680,duration:390})

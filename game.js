@@ -117,6 +117,7 @@ const panel=html=>{
  const previous=root.dataset.scene
  const scene=html.includes('class="title"')?'menu':S?.phase
  root.dataset.scene=scene
+ soundtrack.follow(sceneTheme(scene,S?zone():0,S?.rank))
  background()
  cancelAim();root.innerHTML=html;paint();centerMap(root)
  if(scene!==previous)window.scrollTo(0,0)
@@ -127,7 +128,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.3 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.4 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
@@ -145,7 +146,7 @@ function begin(confirmed=false){
  if(cache()&&!confirmed)return popup('Start a new drift?',`<p>Your saved run will be replaced.</p>${btn('Keep run','closeBox()')}${btn('Start new run','closeBox();begin(true)','gold')}`)
  if(cache())recordRun(cache(),'Retired')
  lockedDepth=null
- sound(430)
+ sound('enter')
  const seed=seedChoice??Math.floor(Math.random()*4294967296)
  S={version:7,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
  S.waters=buildMap(S)
@@ -172,7 +173,7 @@ function aim(i,manual=false){
  if(S.group[i]?.eh<=0||!S.group[i])return
  S.target=i
  if(S.kind===2)S.power=target().toxin
- if(manual){sound(570,.1,.08,1.45);render()}
+ if(manual){sound('target');render()}
 }
 function spawn(id,scale,rank,easy=false){
  const plan=localEncounter(id,S.n,rank,easy)
@@ -358,7 +359,7 @@ function resolveGene(i){
 function play(i){
  if(busy||S.phase!=='fight'||S.hand[i]==null)return
  const error=blocked(card(S.hand[i],true))
- if(error)return flash(error)
+ if(error){sound('error');return flash(error)}
  castCard(i)
  const hp=S.hp,{c,hits}=resolveGene(i)
  let damage=0
@@ -452,7 +453,7 @@ function support(moves){
 }
 function end(){
  if(busy||S.phase!=='fight')return
- cancelAim()
+ cancelAim();sound('turn')
  if(S.kind===0)S.power=Math.min(S.power,S.rules.keepMass||0)
  S.reserved=Math.min(S.energy,S.rules.reserve||0)
  const hp=S.hp,{moves,events,drain,slow}=volley()
@@ -468,7 +469,7 @@ function end(){
  draw(drain,slow)
 }
 function check(){
- if(S.hp<=0){S.phase='lost';render();return}
+ if(S.hp<=0){S.phase='lost';sound('loss');render();return}
  settle()
  if(alive().length){render();return}
  if(S.rank==='Hunt')S.normal++
@@ -482,10 +483,7 @@ function check(){
  S.phase=S.n===50?'won':'reward'
  busy=true;save();consume();setTimeout(()=>{
    busy=false
-   sound(830)
-   if(S.phase==='reward'&&hasRare(S.choices)){
-     for(const [i,note] of [523,659,784,1047].entries())sound(note,.62,.08,1,'sine',i*.095)
-   }
+   sound(S.phase==='won'?'win':hasRare(S.choices)?'rare':'reward')
    render()
  },fast?240:motion?1080:330)
 }
@@ -499,7 +497,7 @@ function next(i){
 function advance(){
  preview=null;S.n++;S.phase='map'
  delete S.challenger;delete S.sample;delete S.event;delete S.shop
- sound(420);render()
+ sound('route');render()
 }
 function serviceAllowed(mode,price){
  if(busy||S.dna<price)return false
@@ -639,9 +637,10 @@ function selectGene(i){
  if(busy||S.phase!=='fight'||S.hand[i]==null)return
  const same=picked?.i===i
  cancelAim();hideTip()
- if(same)return
+ if(same)return sound('back')
  const c=card(S.hand[i],true),error=blocked(c)
- if(error&&!(c.target==='enemy'&&(c.spend||c.spendAfter)&&S.energy>=c.cost&&alive().some(e=>e.toxin)))return flash(error)
+ if(error&&!(c.target==='enemy'&&(c.spend||c.spendAfter)&&S.energy>=c.cost&&alive().some(e=>e.toxin))){sound('error');return flash(error)}
+ sound('select')
  const targeted=c.target==='enemy',el=document.querySelectorAll('.hand .card')[i]
  const plans={}
  picked={i,type:c.target,plans}
@@ -774,8 +773,59 @@ function guide(){
  <p>Three elite adaptations guarantee upgrades for new genes. Barbed flagella upgrades Attacks, Neural mesh upgrades Skills and Signal cascade upgrades Powers. This includes purchases and event rewards. Genes already in your deck stay as they are.</p>
  <p>Use keys 1–9 to select a card, arrows to aim, Enter to play, E to end your turn and G to open your genome. Use Menu to copy the seed link, review the bestiary or exit the drift. Your progress saves automatically on this device.</p>`)
 }
+function soundSettings(){
+ const level=(key,label,value)=>`<label>${label}<input id="${key}-level" type="range" min="0" max="100" value="${value}" oninput="setLevel('${key}',this.value)" ${muted?'disabled':''}><output>${value}%</output></label>`
+ popup('Sound & music',`<section class="mixer">
+  <div class="levels">${level('music','Music',profile.music??55)}${level('effects','Effects',profile.effects??75)}</div>
+  ${btn(muted?'Enable sound':'Mute all','toggleSound();soundSettings()')}
+  <h3>Soundtrack</h3><div id="listening" role="status"></div>
+  <div class="tracks">${themes.map((t,i)=>btn('<span>'+t.name+'</span><small>'+t.place+'</small>','listen('+i+')')).join('')}</div>
+ </section>`)
+ updateTracks()
+}
+function updateTracks(){
+ const preview=soundtrack.preview(),id=soundtrack.current(),silent=muted||profile.music===0
+ $('#listening').textContent=muted?'All sound muted':silent?'Music volume is zero':preview!==null?'Select again to return to the game score':id===null?'Choose a preview':'Now playing · '+themes[id].name
+ document.querySelectorAll('.tracks button').forEach((el,i)=>{
+  el.disabled=silent
+  el.classList.toggle('playing',!silent&&id===i)
+  el.setAttribute('aria-pressed',String(preview===i))
+ })
+}
+function listen(i){
+ soundtrack.wake()
+ soundtrack.audition(soundtrack.preview()===i?null:i)
+ updateTracks()
+}
+function setLevel(key,value){
+ profile[key]=Number(value)
+ $('#'+key+'-level').nextElementSibling.textContent=value+'%'
+ soundtrack.levels();saveProfile();updateTracks()
+ if(key==='effects')sound('tap')
+}
+function toggleSound(){
+ muted=!muted
+ if(!muted)soundtrack.wake()
+ tools();soundtrack.levels()
+ if(!muted)sound('tap')
+}
+$('#modal').addEventListener('close',()=>{if(soundtrack.preview()!==null)soundtrack.audition(null)})
+// Unlock audio on a real user gesture, including the first tap on Resume.
+function unlockAudio(e){
+ if(e.isTrusted&&!e.repeat)soundtrack.wake()
+}
+document.addEventListener('click',unlockAudio,true)
+document.addEventListener('keydown',unlockAudio,true)
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button')
+ if(!button||button.disabled||button.matches('.card,.foe,.node,.stock button,.tracks button,[data-audio]'))return
+ sound(button.matches('.close')?'back':'tap')
+},true)
+document.addEventListener('visibilitychange',()=>document.hidden?soundtrack.pause():soundtrack.resume())
+window.addEventListener('pagehide',soundtrack.pause)
+window.addEventListener('pageshow',soundtrack.resume)
 function tools(){
- $('#tools').innerHTML=btn('?', 'guide()', 'info')+btn(muted?'Sound off':'Sound on','muted=!muted;tools();sound(620)')+btn(fast?'Speed 2×':'Speed 1×','fast=!fast;tools()')+btn(motion?'Motion on':'Motion off','motion=!motion;tools()')
+ $('#tools').innerHTML=btn('?', 'guide()', 'info')+btn(muted?'Sound off':'Sound on','toggleSound()')+'<button class="audio-settings" data-audio aria-label="Sound &amp; music settings" title="Sound &amp; music" onclick="soundSettings()">♫</button>'+btn(fast?'Speed 2×':'Speed 1×','fast=!fast;tools()')+btn(motion?'Motion on':'Motion off','motion=!motion;tools()')
  Object.assign(profile,{muted,fast,motion});saveProfile()
  document.body.classList.toggle('still',!motion)
 }
