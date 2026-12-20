@@ -168,7 +168,8 @@ function mapView(){
  ${btn(label+'　›','enterRoute()','gold')}</div>`
 }
 function viewMap(){
- popup(zones[zone()]+' · '+foes[floorBoss()][0],chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at campfires. Prune at shops and select events.</p>')
+ popup(zones[zone()]+' · '+foes[floorBoss()][0],'<canvas class="map-water" aria-hidden="true"></canvas>'+chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at campfires. Prune at shops and select events.</p>')
+ background()
 }
 
 function centerMap(el){

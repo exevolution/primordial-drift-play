@@ -98,10 +98,26 @@ function bestiary(){
    '<article class="unknown">◇<small>'+encounterRank(id)+'</small></article>').join('')+'</div>')
  popup('Bestiary · '+profile.seen.length+' / '+foes.length,sections.join(''))
 }
+function background(){
+ const scene=root.dataset.scene,water=$('#water')
+ if(!S||scene==='menu'||scene==='won'||scene==='lost')return paintWater(water,'surface')
+ const z=zone(),inCombat=scene==='fight'
+ // Rotate after a win, with a different starting view per floor and seed.
+ // No game RNG is consumed and resuming a battle keeps the same view.
+ const angle=inCombat?((S.seed>>>(5*z))+S.kills)%perspectives.length:0
+ paintWater(water,inCombat?'fight':'map',z,angle)
+ const inset=$('#modal[open] .map-water')
+ if(inset)paintWater(inset,'map',z)
+}
+let waterFrame=0
+window.addEventListener('resize',()=>{
+ if(!waterFrame)waterFrame=requestAnimationFrame(()=>{waterFrame=0;background()})
+})
 const panel=html=>{
  const previous=root.dataset.scene
  const scene=html.includes('class="title"')?'menu':S?.phase
  root.dataset.scene=scene
+ background()
  cancelAim();root.innerHTML=html;paint();centerMap(root)
  if(scene!==previous)window.scrollTo(0,0)
 }
@@ -111,7 +127,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.2 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.3 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>

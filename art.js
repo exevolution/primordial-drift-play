@@ -62,8 +62,8 @@ function paint(){
  })
  paintCards()
 }
-function background(){
- let el=$('#water'),c=el.getContext('2d'),w=el.width=innerWidth*1.25,H=el.height=innerHeight*1.25,R=rng(419)
+function surface(c,w,H){
+ const R=rng(419)
  c.fillStyle='#020914';c.fillRect(0,0,w,H);orb(c,w*.48,-H*.15,w*.68,'#135258','#07152900')
  for(let i=0;i<25;i++){let x=w*R();path(c,[[x,0],[x+R()*110,0],[x-w*.25,H]],'',0,'#76ffff05')}
  for(let i=0;i<1700;i++){let x=w*R(),y=H*R(),r=R()**6*4+.6;orb(c,x,y,r*2,R()>.5?'#6cfff885':'#ffecad66')}
@@ -74,7 +74,217 @@ function background(){
  path(c,pts,i%3?'#0d404453':'#23526f55',R()*9);orb(c,...pts[79],R()*15,'#70f7f7aa')}
  c.restore()}
 }
-window.addEventListener('resize',background);background()
+
+// Each region has its own water, light, membrane and plankton colors.
+const waterscapes=[
+ ['#031727','#16818b','#75f5e1','#ffda80'],
+ ['#021420','#126653','#53efc1','#b4e878'],
+ ['#100f20','#843330','#ff8657','#ffd07b'],
+ ['#080c22','#372e82','#9a91ff','#63eaff']
+]
+// The same three perspectives are populated with the local organisms.
+// The first number is the light source. Each colony has x, y, radius.
+const perspectives=[
+ [.23,[.005,.83,.21],[.98,.54,.085],[.86,.035,.065]],
+ [.77,[.99,.79,.2],[.05,.77,.063],[.012,.87,.043]],
+ [.48,[.011,.54,.103],[.986,.22,.095],[.92,1,.083],[.14,.97,.076]]
+]
+function paintWater(el,view,z=0,angle=0){
+ const width=el.clientWidth,height=el.clientHeight
+ if(!width||!height)return
+ const scale=Math.min(1.25,Math.sqrt(2400000/(width*height)))
+ const w=Math.round(width*scale),h=Math.round(height*scale)
+ const key=[view,z,angle,w,h].join(':')
+ if(el.dataset.water===key)return
+ if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+ const c=el.getContext('2d')
+ c.save()
+ if(view==='surface')surface(c,w,h)
+ else soup(c,w,h,z,view==='fight',angle)
+ c.restore()
+ el.dataset.water=key
+}
+function soup(c,w,h,z,close,angle){
+ const [water,light,glow,accent]=waterscapes[z],size=Math.min(w,h)
+ const [source,...colonies]=perspectives[angle]
+ const R=rng(2437+z*613+angle*127),sun=close?source:.47
+ const brightness=close?1:.55
+ c.fillStyle=water;c.fillRect(0,0,w,h)
+ c.globalAlpha=brightness
+ orb(c,w*sun,z===2?h*1.07:-h*.12,Math.max(w*.72,h*.82),light,water+'00')
+ // Soft shafts from the shallows or rising columns of heat.
+ c.save()
+ if(z===2){c.translate(0,h);c.scale(1,-1)}
+ for(let i=0;i<21;i++){
+  const x=w*(sun+(R()-.5)*.83),dx=(x-sun*w)*.5+size*(.08+R()*.09),b=size*(.018+R()*.084)
+  const shaft=c.createLinearGradient(0,0,0,h*(.25+.7*R()))
+  shaft.addColorStop(0,glow+(close?'12':'0b'));shaft.addColorStop(1,glow+'00')
+  path(c,[[x,0],[x+b,0],[x+dx+b*2,h],[x+dx,h]],'',0,shaft)
+ }
+ c.restore()
+ // Suspended particles and out-of-focus vesicles, sparse at map scale.
+ for(let i=0;i<(close?680:185);i++){
+  const x=R()*w,y=R()*h,r=(.0007+R()**5*.006)*size
+  orb(c,x,y,r*1.6,(R()>.25?glow:accent)+(close?'99':'6a'))
+ }
+ for(let i=0;i<(close?42:16);i++){
+  const x=R()*w,y=R()*h,r=size*(.008+R()**3*(close?.064:.019))
+  orb(c,x,y,r,water+'05',glow+'21')
+  orb(c,x-r*.38,y-r*.55,r*.26,'#eaffff5c')
+ }
+ // One view looks through a chain of dividing cells, another across a current.
+ if(close&&angle===1){
+  for(let strand=0;strand<2;strand++){
+   const r=size*(strand?.016:.034)
+   for(let i=0;i<25;i++){
+    const t=i/24,x=size*(.036+.26*t*t+.052*sin(t*7+strand)-strand*.08)
+    const y=size*(.58-.67*t+strand*.09)
+    c.globalAlpha=(strand?.28:.62)*(.68+.32*cos(t*14))
+    orb(c,x,y,r*1.7,glow+'66');orb(c,x,y,r,water+'bf',glow+'a9')
+    orb(c,x-r*.22,y+r*.08,r*.55,accent,accent+'20')
+    orb(c,x+r*.32,y-r*.48,r*.22,'#effffe')
+   }
+  }
+  c.globalAlpha=1
+ }
+ if(close&&angle===2){
+  for(let i=0;i<26;i++){
+   const offset=R(),wave=Array.from({length:98},(_,j)=>{
+    const t=j/97
+    return [w*t,h*(.19+.16*sin(t*6+offset*.76)-.14*t+.07*offset)]
+   })
+   path(c,wave,glow+'14',size*(.001+R()**4*.012))
+   for(let j=0;j<8;j++){
+    const [x,y]=wave[Math.floor(R()*wave.length)]
+    orb(c,x,y+size*(R()-.5)*.06,size*.006,accent+'be')
+   }
+  }
+ }
+ // Distant water behind the arena and route lines stays low contrast.
+ const veil=c.createLinearGradient(0,0,0,h)
+ veil.addColorStop(0,'#02091314');veil.addColorStop(.4,close?'#02091396':'#020913ce')
+ veil.addColorStop(.7,'#020913a6');veil.addColorStop(1,'#02091324')
+ c.globalAlpha=1;c.fillStyle=veil;c.fillRect(0,0,w,h)
+ c.lineCap='round'
+ for(let side=0;side<2;side++){
+  c.save()
+  if(side){c.translate(w,0);c.scale(-1,1)}
+  const tall=angle===2||side===angle
+  const reach=h*(close?(tall?.84:.53):.23)
+  const spread=size*(close?.32:.26)
+  orb(c,0,h,spread*1.7,light+'be')
+  for(let i=0;i<(close?26:13);i++){
+   const x=R()**1.65*spread,y=reach*(.34+.66*R())*(1-x/spread*.72)
+   const bend=R()*5,d=size*(.003+.007*R())
+   const points=Array.from({length:49},(_,j)=>{
+    const t=j/48
+    return [x+size*t*(.04*sin(bend+t*5)+.045*t),h-y*t]
+   })
+   c.globalAlpha=brightness*(.14+.38*R())
+   if(z===1){
+    // Broad kelp blades, a fine midrib and chains of pearl-like spores.
+    const edge=points.map(([a,b],j)=>[a+sin(j*PI/48)*d*2.7,b])
+    path(c,points.concat(edge.reverse()),glow+'34',1,light)
+    path(c,points,glow+'95',1.4)
+   }else if(z===2){
+    const [a,b]=points.at(-1)
+    path(c,[[x-d*3,h],[a-d,b],[a+d,b],[x+d*3,h]],glow+'49',1,'#160e20')
+    orb(c,a,b,d*6,glow+'cc')
+    path(c,[[a-d,b],[a+d,b]],accent,d*.52)
+    orb(c,a,b,d*1.5,accent)
+    for(let j=0;j<12;j++){
+     const t=R()
+     orb(c,a+sin(10*t+bend)*t*size*.05,b-t*y*.7,d*R()*.85,accent)
+    }
+   }else{
+    path(c,points,glow+'36',d)
+    path(c,points,glow+'bf',size*.0016)
+   }
+   if(z!==2){
+    const step=z===3?4:8
+    for(let j=i%3?48:step;j<=48;j+=step){
+     const [a,b]=points[j]
+     orb(c,a,b,d*2.4,glow+'bf');orb(c,a,b,d*.64,accent,glow+'3c')
+    }
+   }
+  }
+  c.restore()
+ }
+ for(const [x,y,r] of (close?colonies:[[.045,.945,.051],[.97,.89,.032]])){
+  c.save();c.translate(x*w,y*h);c.rotate(R()*tau)
+  c.globalAlpha=close?.69:.35
+  const radius=size*r
+  colony(c,z,radius,glow,accent,R)
+  c.globalAlpha*=.55
+  for(let i=0;i<(close?5:2);i++){
+   c.rotate(.54+R());c.save();c.translate(radius*(1.24+R()*.64),0)
+   colony(c,z,radius*(.1+R()*.18),glow,accent,R)
+   c.restore()
+  }
+  c.restore()
+ }
+}
+// Magnified plankton. Keep the detailed structures near the viewport edges.
+function colony(c,z,r,glow,accent,R){
+ c.save()
+ const color=z===0||z===2?accent:glow
+ const ring=(s,tint,line)=>{c.beginPath();c.arc(0,0,s*r,0,tau);c.strokeStyle=tint;c.lineWidth=line;c.stroke()}
+ orb(c,0,0,r*1.45,glow+'78')
+ if(z===1||z===2)c.scale(1,z===1?.68:.56)
+ orb(c,0,0,r,'#091526cc',color+'77',.14)
+ ring(1,color+'bd',r*.012);ring(.96,'#ebffff66',r*.007)
+ if(r<24){
+  // Tiny satellites need only a membrane and a nucleus.
+  orb(c,-.16*r,.08*r,r*.54,accent,glow+'15')
+  c.restore()
+  return
+ }
+ if(z===0){
+  // Radial pores in a diatom's glass shell.
+  for(let i=0;i<36;i++){
+   c.rotate(tau/36)
+   path(c,[[r*.31,0],[r*.94,0]],color+'aa',r*.009)
+   for(let j=0;j<5;j++)orb(c,r*(.42+j*.115),r*.038,r*.034,accent)
+  }
+  ring(.71,color+'b5',r*.013);ring(.26,color,r*.022)
+ }else if(z===3){
+  // Silica skeletons suspended over the rift.
+  for(let i=0;i<17;i++){
+   c.rotate(tau/17)
+   const tip=r*(1.12+.42*R())
+   path(c,[[.63*r,-.13*r],[tip,0],[.63*r,.13*r]],glow+'d0',r*.011,glow+'24')
+   orb(c,tip,0,r*.065,accent)
+  }
+  ring(.65,accent+'9f',r*.018)
+ }else if(z===2){
+  // A double coil running down the length of a heat-loving microbe.
+  for(let j=0;j<2;j++){
+   const coil=Array.from({length:81},(_,i)=>{
+    const t=i/40-1
+    return [t*r*.88,r*.46*sin(t*13+PI*j)*Math.sqrt(1-t*t)]
+   })
+   path(c,coil,glow+'71',r*.11);path(c,coil,accent+'db',r*.023)
+   for(let i=4;i<80;i+=8){
+    const [x,y]=coil[i]
+    path(c,[[x,y],[x,0]],glow+'ce',r*.018)
+    orb(c,x,y,r*.073,accent)
+   }
+  }
+ }else{
+  for(let i=0;i<16;i++){
+   const x=(i-7.5)/9,y=.61*Math.sqrt(1-x*x)
+   c.beginPath();c.moveTo(x*r,-y*r);c.quadraticCurveTo((x+.24)*r,0,x*r,y*r)
+   c.strokeStyle=color+'9a';c.lineWidth=r*.035;c.stroke()
+  }
+ }
+ for(let i=0;i<26;i++){
+  const a=R()*tau,d=Math.sqrt(R())*r*.9
+  orb(c,d*cos(a),d*sin(a),r*(.02+R()*.072),accent+'cc',glow+'0a')
+ }
+ orb(c,0,0,r*.35,glow+'b3');orb(c,0,0,r*.19,'#081128de',color+'be')
+ orb(c,-r*.1,-r*.08,r*.078,'#edffff')
+ c.restore()
+}
 
 function creature(c,id,h){
  let type=foes[id][1],R=rng(981+id),boss=encounterRank(id)==='Boss'

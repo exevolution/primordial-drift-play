@@ -4,7 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.2 Alpha · 2026-12-19
+## v0.3.3 Alpha · 2026-12-19
+
+- Each floor now has a distinct underwater setting and three close-up combat views. The view changes after each victory and stays the same when you resume a fight.
+- Each map shows a more distant view of the same region, with less detail behind the paths. The map popup uses this view too.
+- Adjusted the map popup on smaller screens so the close button stays clear of the heading.
+
+## [v0.3.2 Alpha](https://github.com/exevolution/primordial-drift-play/commit/eb2a8392ff0e0f71e6116f7d9b77dc8448976c2b) · 2026-12-19
 
 - Tuned normal hunts toward 3–6 turns. Opening enemies have more health and lighter attacks. Starting on turn 7, enemy attack damage grows by 25% each turn in normal hunts. Turn 6 gives a warning, and previews include the increase.
 - Cards in hand now list conditional bonuses separately from the base effect. Select a gene to see the result for each target. For example, Bristle deals 3 damage to ordinary prey and 6 to poisoned prey before defenses.
