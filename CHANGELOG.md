@@ -4,7 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.1 Alpha · 2026-12-20
+## v0.4.2 Alpha · 2026-12-20
+
+- When an area gene targets two or more living enemies, one arrow now branches from the raised card toward each enemy. Tap anywhere in the arena to cast.
+
+## [v0.4.1 Alpha](https://github.com/exevolution/primordial-drift-play/commit/d75c1856a630ce4419c089bf1ba4b14dbf2b22f9) · 2026-12-20
 
 - Selecting a self-targeted gene draws an arrow from the raised card to your organism. Tap anywhere in the arena to play it. Area effects still have no arrow.
 
