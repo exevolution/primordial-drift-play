@@ -1,9 +1,11 @@
 // Adaptations are run-long rewards. Generate the offer once and save it,
 // including the option to decline, before the player makes a selection.
+function availableTraits(){
+ return traits.map((_,i)=>i).filter(i=>i!==polyploidy&&!has(i))
+}
 function adaptationChoices(boss){
  if(boss)return shuffle(Object.keys(bossAdaptations).filter(k=>!bossTrait(k))).slice(0,3)
- const unique=traits.map((_,i)=>i).filter(i=>i!==polyploidy&&!has(i))
- return [shuffle(unique)[0]??polyploidy]
+ return [shuffle(availableTraits())[0]??polyploidy]
 }
 function offerAdaptation(){
  S.phase='evolve'
@@ -181,6 +183,7 @@ const undertow={id:15,reward:28,outcomes:['reward','trait','remove','hurt','heal
 // The map is seeded before the player earns any DNA. Resolve the hidden
 // event on entry, using free alternatives that need no extra random rolls.
 function eventForRun(id){
+ if(bargains[id]?.upgrade&&!S.bargain&&!S.deck.some(canUpgrade))return 3
  if(S.dna<(minimumDNA[id]??0))return 2 // Plasmid cache
  if(id===9&&S.max<=membraneCost)return 3 // Lipid spring
  if((id===5||id===11)&&S.deck.length<=6)return 3
@@ -221,6 +224,71 @@ function rareDiscovery(price=0){
  S.max-=price;S.hp=Math.min(S.max,S.hp)
  S.choices=geneChoices('Archive');S.phase='archive';render()
 }
+const randomCurse=()=>curses[Math.floor(rollRun()*curses.length)].id
+const bargains={
+ 16:{title:'Thorn Crown',art:6,trait:true,cost:curse.barbs,
+  story:'A ring of living spines offers to fuse with your membrane.'},
+ 17:{title:'Glass Molt',art:1,upgrade:true,cost:curse.husk,
+  story:'Slip free of your old shell. A fragment will follow you.'},
+ 18:{title:'Black Pearl',art:4,dna:42,
+  story:'Strands of DNA shimmer under a layer of black nacre.'},
+ 19:{title:'Deep Reservoir',art:3,hp:16,
+  story:'The warm spring teems with unfamiliar spores.'}
+}
+const bargainIds=Object.keys(bargains).map(Number)
+// A preview should not change the next draw if the player walks away.
+function offeredTrait(){
+ return sample(Math.imul(S.seed^S.n,2654435761),availableTraits())[0]??polyploidy
+}
+function chooseBargainGene(){
+ if(busy||S.phase!=='find'||!bargains[S.event]?.upgrade||S.bargain)return
+ popup('Choose a gene','<p>Select an upgraded gene to accept the trade and add Shed husk. Close to cancel.</p>'+
+  '<div class="grid">'+S.deck.map((id,i)=>canUpgrade(id)?face(id+upgradeOffset,'acceptBargain('+i+')'):'').join('')+'</div>')
+}
+function acceptBargain(index){
+ const offer=bargains[S.event]
+ if(busy||S.phase!=='find'||!offer||S.bargain)return
+ const result={}
+ if(offer.upgrade){
+  if(!Number.isInteger(index)||S.deck[index]==null||!canUpgrade(S.deck[index]))return
+  closeBox()
+  S.deck[index]+=upgradeOffset
+  result.gene=S.deck[index]
+ }else if(offer.trait){
+  result.trait=offeredTrait()
+  gainTrait(result.trait)
+ }else if(offer.dna)S.dna+=offer.dna
+ else if(offer.hp){S.max+=offer.hp;heal(offer.hp)}
+ result.curse=offer.cost??randomCurse()
+ S.deck.push(result.curse)
+ S.bargain=result
+ sound(offer.trait?'power':'reward')
+ render()
+}
+function bargainView(offer){
+ const result=S.bargain,price=curseOf(result?.curse??offer.cost)
+ let reward,detail
+ if(offer.trait){
+  const [name,text]=traits[result?.trait??offeredTrait()]
+  reward=name;detail=text
+ }else if(offer.upgrade){
+  reward=result?card(result.gene).name:'Upgrade one gene'
+  detail=result?'Upgraded in your deck.':'Choose a gene from your deck.'
+ }else if(offer.dna){
+  reward='+'+offer.dna+' DNA';detail='Spend at any shop.'
+ }else{
+  reward='+'+offer.hp+' max HP';detail='Heal '+offer.hp+' HP.'
+ }
+ const action=offer.upgrade?btn('Choose a gene','chooseBargainGene()','gold'):btn('Accept trade','acceptBargain()','gold')
+ return `<section class="discovery bargain"><small>Event · ${zones[zone()]}</small>
+ <h2 class="big">${offer.title}</h2>${artwork(offer.art,S.event)}
+ <p role="status">${result?'Trade complete. The curse is now in your deck.':offer.story}</p>
+ <div class="exchange">
+ <div><small>${offer.trait?'Elite adaptation':result?'Received':'You gain'}</small><strong>${reward}</strong>${detail}</div>
+ <div><small>${result?'Curse added':'Curse cost'}</small><strong>${price?price.name:'Random curse'}</strong>${price?price.text:btn('View all 10 · 10% each','curseLibrary()','inspect-curses')}</div>
+ </div></section>`+
+ (result?btn('Continue','advance()','gold'):action+btn('Leave event','advance()'))
+}
 // Resolve before the first render. The saved result also locks the removal
 // choice until the player actually picks a gene.
 function resolveUndertow(){
@@ -241,7 +309,7 @@ function resolveUndertow(){
    break
   case 'heal':S.hp=S.max;break
   case 'curse':
-   S.tideCurse=curses[Math.floor(rollRun()*curses.length)].id
+   S.tideCurse=randomCurse()
    S.deck.push(S.tideCurse)
    break
  }
@@ -267,6 +335,7 @@ function tideView(head){
  (pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
 }
 function eventView(){
+ if(bargains[S.event])return bargainView(bargains[S.event])
  const [title,desc,action,fn]=discoveries[S.event]
  const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2,7][S.event],S.event)
  const head=`<section class="discovery"><small>Event · ${zones[zone()]}</small>

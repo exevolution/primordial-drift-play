@@ -82,9 +82,10 @@ function library(kind){
  showGenes(0)
 }
 function curseLibrary(){
- const kind=+$('#species').value
+ const species=$('#species')
+ const back=species?btn('Back to genes','library('+Number(species.value)+')'):btn('Back to trade','closeBox()')
  popup('Curses','<p>Damage hits Guard first. Losing HP bypasses Guard. Exhausted cards return next fight.</p>'+
-  btn('Back to genes','library('+kind+')')+'<div class="grid">'+curses.map(c=>face(c.id)).join('')+'</div>')
+  back+'<div class="grid">'+curses.map(c=>face(c.id)).join('')+'</div>')
 }
 function showGenes(page){
  const rarity=$('#rarity').value,type=$('#role').value
@@ -134,7 +135,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.7 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.8 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
@@ -542,7 +543,7 @@ function next(i){
 }
 function advance(){
  preview=null;S.n++;S.phase='map'
- delete S.challenger;delete S.sample;delete S.event;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideCurse;delete S.tideTrait
+ delete S.challenger;delete S.sample;delete S.event;delete S.bargain;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideCurse;delete S.tideTrait
  sound('route');render()
 }
 function serviceAllowed(mode,price){
@@ -815,6 +816,7 @@ function guide(){
  <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
  <p>Symbiotic bloom requires ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${undertow.reward} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP rounded up, heal fully or receive one of ten equally likely curses. The HP loss can kill you. Prune curses at shops or a Salt filter.</p>
+ <p><strong>Curse trades</strong> are optional. A named curse is guaranteed. A random curse is drawn only after you accept, with equal odds for each of the ten. For Glass Molt, selecting a gene confirms the trade. Close the picker to reconsider.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. A battle has a 25% chance of offering one. Take it before you leave the gene reward.</p>
  <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. A regional boss offers three powerful boss adaptations, some with a cost. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>
  <p><strong>Common</strong> genes cover your basic needs. <strong>Uncommon</strong> genes reward combinations. <strong>Rare</strong> genes can change how your organism fights. A + improves a card and keeps its rarity.</p>

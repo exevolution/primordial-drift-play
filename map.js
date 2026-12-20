@@ -22,6 +22,8 @@ const alliances=[
 function buildMap(run){
  // Mix neighboring seed values before drawing the first lane.
  const random=rng(Math.imul(run.seed^0x4731bd83,2654435761)),waters=[]
+ // Use a separate stream to preserve existing routes, battles and Undertow.
+ const tradeRoll=rng(Math.imul(run.seed^0x298ac621,2654435761))
  const pick=list=>list[Math.floor(random()*list.length)]
  const bonusCamps=sample(run.seed+65,[0,1,2,3]).slice(0,2)
  for(const [z,region] of regions.entries()){
@@ -36,6 +38,7 @@ function buildMap(run){
   const bridges=sample(run.seed+z*613,[2,3,4,5,6,7,8,9])
   const guestStep=pick([4,5,7,8]),guestLane=pick(lanes)
   const echoLane=pick(lanes),rareLane=pick(lanes)
+  const trades=sample(Math.floor(tradeRoll()*4294967296),bargainIds)
   let wagerPlaced=false
   for(let j=0;j<length;j++){
    const n=start+j,last=n===region.end
@@ -66,8 +69,9 @@ function buildMap(run){
     }else if(j===guestStep&&lane===guestLane&&random()<.6){
      Object.assign(node,{type:'hunt',ids:alliances[z].ids,link:alliances[z].name})
     }else if(j===2||random()<(lane===safe?.27:.14)){
-     const event=pick([0,1,2,3,4,5,6,7,9,11,12,14,undertow.id,...(step>=4&&!wagerPlaced?[10]:[])])
+     let event=pick([0,1,2,3,4,5,6,7,9,11,12,14,undertow.id,...(step>=4&&!wagerPlaced?[10]:[])])
      if(event===10)wagerPlaced=true
+     else if(event!==undertow.id&&trades.length&&tradeRoll()<.25)event=trades.pop()
      Object.assign(node,{type:'find',event})
     }else{
      const recipe=forms[2*(j-3)+Number(lane===danger||random()<.48)]

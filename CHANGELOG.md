@@ -4,7 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.7 Alpha · 2026-12-20
+## v0.3.8 Alpha · 2026-12-20
+
+- Added four optional events to new maps. Each can appear once per floor. You can leave any trade for free.
+- **Thorn Crown** offers an elite adaptation for Barbs. See which adaptation you will get before accepting.
+- **Glass Molt** upgrades a gene of your choice for Shed husk. Selecting the gene accepts the trade. Closing the picker cancels it.
+- **Black Pearl** offers 42 DNA. **Deep Reservoir** adds 16 maximum HP and heals 16 HP. Either deal adds one random curse to your deck. Inspect all ten possibilities before deciding.
+- The game saves your reward and curse together. Resuming keeps the result. Undertow still rolls automatically.
+
+## [v0.3.7 Alpha](https://github.com/exevolution/primordial-drift-play/commit/b8e627b42d814727666e5cf738cbc8bf4695fd78) · 2026-12-20
 
 - Guard absorbs damage first. Losing HP bypasses Guard. Combat previews now account for curses in hand.
 - Undertow’s curse result now picks equally among ten curses. Browse them under **Gene Library → Curses**. Existing Dead weight cards stay in your deck.

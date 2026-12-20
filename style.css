@@ -129,6 +129,30 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .drawback{color:#ffa497;line-height:1.5}
 .discovery p,.services p,.slot p{line-height:1.5;color:#c1d9e1;margin:.5em 0 0}
 .discovery .art{width:min(34vw,47vh);margin:2vh auto}
+.exchange{display:grid;grid-template-columns:1fr 1fr;gap:.75em;width:min(94vw,36em);margin:.9em auto 0}
+.exchange>div{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.85em;background:#031522d9;border:1px solid #69efda66;border-radius:.7em;color:#c1d9e1;line-height:1.35;text-wrap:balance}
+.exchange strong{color:#fff4d9;font:1.25em Georgia,serif;margin:.35em 0}
+.exchange small{letter-spacing:.12em}
+.exchange>div+div{background:#260f1edb;border-color:#ff879c88;--h:#ff9caf}
+.bargain .art{width:min(56vw,32vh)}
+.bargain p{text-wrap:balance}
+.inspect-curses{padding:.55em .35em;color:#ffd2df;background:#491f31;border-color:#ff879c66}
+@media(max-height:520px) and (min-width:550px){
+ .exchange{width:100%;font-size:12px;margin-top:.45em}
+ .exchange>div{padding:.4em}
+ .bargain p{font-size:12px}
+}
+@media(max-width:600px){
+ .exchange{font-size:13px;gap:.5em}
+ .exchange>div{padding:.65em .4em}
+}
+@media(max-width:549px) and (max-height:675px){
+ #game:has(.bargain){gap:1.2vh}
+ .bargain .art{width:22vh;margin:.5vh auto}
+ .bargain p{font-size:12px}
+ .bargain .exchange{margin-top:.5em}
+ .bargain+button{padding:.7em 1em}
+}
 .tide-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:.45em;width:min(92vw,33em);margin:1em auto}
 .tide-odds div{background:#031522b8;border:1px solid #69efda44;padding:.6em .2em;border-radius:.55em;color:#b3cbd2}
 .tide-odds div[aria-current]{background:#54442d;border-color:var(--gold);color:var(--gold);font-weight:700}
