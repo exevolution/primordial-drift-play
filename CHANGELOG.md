@@ -4,7 +4,17 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.3.8 Alpha · 2026-12-20
+## v0.3.9 Alpha · 2026-12-20
+
+- New runs start with plain Strikes (7 damage) and Defends (6 Guard) for 1 energy each. Upgrades add 3 to the same stat. Each deck has exactly two signature cards. Preview them in **Gene library → Starting deck**.
+- **Amoeba** starts with 4 Strikes, 4 Defends, Absorb and Split Fang. Absorb grants 2 temporary Mass. Split Fang hits twice without generating Mass.
+- **Euglena** starts with 5 Strikes, 4 Defends, Radiate and Solar Flare. Radiate grants 1 Light once per fight. Find more Light to unlock extra energy.
+- **Stentor** starts with 5 Strikes, 5 Defends, Secrete and Bloom. Secrete applies 1 Toxin once per fight. Ciliary Snap no longer poisons prey.
+- Spine, Spark and Bristle move to the reward and shop pools. Ancestral Pools offer the four current starters.
+- Lowered the base values of 12 conditional rewards. Crush and Harden gain more from Mass, Chitin Hammer rewards Guard, and Mottle, Black Needle and Antitoxin benefit more from Toxin.
+- Existing saves keep their deck lists. Card effects use the new values.
+
+## [v0.3.8 Alpha](https://github.com/exevolution/primordial-drift-play/commit/ef568e5b7b429709cc2c36818aa88325b3c5fc9e) · 2026-12-20
 
 - Added four optional events to new maps. Each can appear once per floor. You can leave any trade for free.
 - **Thorn Crown** offers an elite adaptation for Barbs. See which adaptation you will get before accepting.

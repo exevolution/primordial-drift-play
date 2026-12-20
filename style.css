@@ -476,6 +476,26 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
 .market .supplies .slot,.market .supplies .sold{width:100%;max-width:32em}
 .filters,#pages{display:flex;justify-content:center;align-items:center;gap:.6em;flex-wrap:wrap;margin:1em auto}
 .filters select{padding:.6em}
+.starters>div{display:grid;justify-items:center;gap:.65em}
+.starters>div>small{color:var(--gold)}
+dialog:has(.starters){text-align:center}
+dialog:has(.starters) p{text-align:center}
+dialog:has(.starters)>h2{margin-inline:2.1em;text-wrap:balance}
+@media(max-width:600px){
+ dialog:has(.starters)>h2{font-size:1.35em}
+ dialog:has(.starters) .close{right:.45em;top:.65em}
+}
+@media(max-height:520px){
+ dialog:has(.starters){width:96%;padding:1em;max-height:96vh}
+ dialog:has(.starters) .close{right:.5em;top:.5em}
+ dialog:has(.starters) p,.grid.starters{margin:.65em auto}
+ .starters>div{gap:.4em}
+ .grid.starters .card{min-height:145px;width:min(20vw,144px);padding:.6em}
+ .grid.starters .art{max-height:42px}
+}
+@media(max-width:600px){
+ .starters .card{width:min(37vw,145px)}
+}
 .filters label{gap:.4em}
 #pages{font-variant-numeric:tabular-nums;color:#f8dc9a}
 #pages button{font-size:.9em;padding:.6em 1em}

@@ -76,10 +76,20 @@ function library(kind){
   <select id="rarity" aria-label="Rarity"><option value="">All rarities</option>${tiers.map(t=>'<option>'+t.name+'</option>').join('')}</select>
   <select id="role" aria-label="Type"><option value="">All types</option><option>Attack</option><option>Skill</option><option>Power</option></select>
   <label><input type="checkbox" id="enhanced"> Upgraded</label>
-  ${btn('Curses','curseLibrary()')}
+  ${btn('Starting deck','starterView()','starter-preview')}${btn('Curses','curseLibrary()')}
  </div><div id="pages"></div><div class="grid" id="catalog-cards"></div>`)
  for(const el of document.querySelectorAll('.filters select,.filters input'))el.onchange=()=>showGenes(0)
  showGenes(0)
+}
+function starterView(){
+ const kind=+$('#species').value
+ const {main,shield,core,special}=starters[kind]
+ const [strikes,defends]=startingCounts[kind]
+ const group=(id,count)=>'<div><small>× '+count+'</small>'+face(id)+'</div>'
+ popup(cells[kind][0]+' · Starting deck',
+  '<p>'+starterDeck(kind).length+' genes · '+strikes+' Strikes · '+defends+' Defends · 2 signatures</p>'+
+  '<div class="grid starters">'+group(main,strikes)+group(shield,defends)+group(core,1)+group(special,1)+'</div>'+
+  btn('Back to genes','library('+kind+')'))
 }
 function curseLibrary(){
  const species=$('#species')
@@ -135,7 +145,7 @@ const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.8 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.3.9 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="choose(${k})"><div class="halo">${cell(k,h)}</div><h2>${name}</h2><small>${f}</small><p>${desc}</p></button>`).join('')}</div>
@@ -272,7 +282,7 @@ function draw(energyLoss=0,drawLoss=0){
  S.energy=3+S.reserved+S.nextEnergy+energy+light+venom+(r.extraEnergy||0)+has(3)+(first?2*has(13):0)-energyLoss
  S.energy=Math.max(1,S.energy-(first?S.scars||0:0))
  gainGuard(S.nextGuard+3*has(1)+(r.armor||0)+(light?r.litGuard||0:0)+(S.hp*2<=S.max?6*has(16):0))
- createCards(starters[S.kind].free,r.spawnTurn||0)
+ createCards(spineId,r.spawnTurn||0)
  take(5+S.nextDraw+(r.fullDraw||0)+has(2)+cards+(first?2*has(14):0)-drawLoss+Math.floor(S.power/4)*(r.prism||0))
  S.reserved=S.nextDraw=S.nextEnergy=S.nextGuard=S.delay=0
  render();deal()
@@ -377,7 +387,7 @@ function resolveGene(i){
   S.delay+=c.delay||0
   heal(c.heal+(c.harvest||0)*alive().filter(e=>e.toxin).length)
   if(c.clone||c.recover)S.hand.push(c.clone?S.spent.at(-1):S.spent.pop())
-  if(c.spawn)createCards(starters[S.kind].free,c.spawn)
+  if(c.spawn)createCards(spineId,c.spawn)
   if(c.rawHit&&r.firstClone&&!S.copied&&!c.once){
    createCards(id,r.firstClone);S.copied=true
   }
@@ -603,7 +613,7 @@ function face(id,fn=''){
  return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
  <b>${c.cost}</b><em class="rarity"><i aria-hidden="true">${c.tier.symbol}</i> ${c.tier.name}</em>
  <strong>${c.name}</strong>${artwork(c.model,id)}
- <small>${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.once&&!c.rule?' · Once':''}</small><span>${c.description??c.text}</span></button>`
+ <small>${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span>${c.description??c.text}</span></button>`
 }
 function tierCounts(ids){
  const visible=ids.some(curseOf)?[...tiers,curseTier]:tiers
@@ -810,9 +820,10 @@ function guide(){
  popup('Field guide',`
  <p>Select a gene, then tap its prey. Tap anywhere in the arena for self and area effects. Tap the selected gene again or use Escape or right-click to cancel. A gold spark marks a current synergy. Select prey without a gene to inspect it, target a vesicle or choose whose Toxin to spend.</p>
  <p><strong>Guard</strong> absorbs damage first. Losing HP ignores Guard. Exhaust removes a card for this fight. Curses in hand trigger before enemy attacks. Overgrowth counts the entire hand before discards and exhaust. Brittle and Lethargy last one turn and round gains or damage down. Ending a turn discards unretained cards, resolves the enemy’s move and deals a fresh hand. Cards marked Once return next fight.</p>
+ <p>Every deck starts with plain Strikes (7 damage), Defends (6 Guard) and one copy each of two signature genes. Find more sources of Mass, Light or Toxin in your rewards.</p>
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
- <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Use Solar Flare to turn that Light into damage.</p>
- <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
+ <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Radiate grants 1 Light once per fight. Solar Flare deals 2 more damage per Light.</p>
+ <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Secrete applies 1 Toxin once per fight. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
  <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
  <p>Symbiotic bloom requires ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${undertow.reward} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP rounded up, heal fully or receive one of ten equally likely curses. The HP loss can kill you. Prune curses at shops or a Salt filter.</p>

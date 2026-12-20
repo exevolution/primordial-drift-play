@@ -198,7 +198,7 @@ const discoveries=[
  ['Symbiotic bloom','Copy a strand of your genome.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
  ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
  ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=14;advance()'],
- ['Ancestral Pool','Recover one of the five genes from your original deck.','Explore pool','ancestralPool()'],
+ ['Ancestral Pool','Recover one of the four genes from your starting deck.','Explore pool','ancestralPool()'],
  ['Pearl archive','Choose a rare gene for free.','Open archive','rareDiscovery()'],
  ['Thin membrane','Choose one of three rare genes.',`Trade ${membraneCost} max HP`,'rareDiscovery(membraneCost)'],
  ['Hunter’s wager','Fight an elite for its normal rewards and a guaranteed vesicle.','Accept challenge','challenge()'],

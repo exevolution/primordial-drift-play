@@ -85,9 +85,9 @@ function pool(kind,rarity,type,rows){
 
 // Amoeba
 pool(0, 0, 'Attack', [
- ['Pseudopod', 1, {hit:[8,11],starter:'main'}],
- ['Spine', 0, {hit:[4,6],starter:'free'}],
- ['Split Fang', 1, {hit:[4,5],hits:2,add:1,starter:'special'}],
+ ['Pseudopod', 1, {hit:[7,10],starter:'main'}],
+ ['Spine', 0, {hit:[4,6]}],
+ ['Split Fang', 1, {hit:[3,4],hits:2,starter:'special'}],
  ['Tidal Slap', 1, {hit:[6,8],area:true}],
  ['Digest', 1, {hit:[6,9],add:1}],
  ['Bite', 1, {hit:[10,14]}],
@@ -111,7 +111,7 @@ pool(0, 0, 'Attack', [
  ['Osmotic Blow', 1, {hit:[6,9],by:'lightDeck'}],
  ['Serrated Lip', 1, {hit:[4,6],expose:2}],
  ['Drag Under', 2, {hit:[13,16],weak:4}],
- ['Crush', 2, {hit:[13,18],by:'mass'}],
+ ['Crush', 2, {hit:[8,13],by:'bulk'}],
  ['Needle Spray', 0, {hit:[3,5],area:true,once:true}],
  ['Squeeze', 1, {hit:[4,7],hits:2,life:2}],
  ['Scavenge', 1, {hit:[7,10],heal:[3,4],once:true}],
@@ -125,8 +125,8 @@ pool(0, 0, 'Attack', [
  ['Last Lunge', 1, {hit:[6,10],by:'spent'}]
 ])
 pool(0, 0, 'Skill', [
- ['Membrane', 1, {block:[7,10],starter:'shield'}],
- ['Absorb', 1, {block:[5,7],add:[3,4],energy:1,starter:'core'}],
+ ['Membrane', 1, {block:[6,9],starter:'shield'}],
+ ['Absorb', 1, {block:[4,7],add:2,starter:'core'}],
  ['Engulf', 1, {block:[4,6],add:[2,3]}],
  ['Cell Wall', 2, {block:[17,23]}],
  ['Brace', 1, {block:[9,13]}],
@@ -134,7 +134,7 @@ pool(0, 0, 'Skill', [
  ['Polymorph', 1, {block:6,draw:[1,2]}],
  ['Reclaim', 1, {block:[4,7],guardBy:'discard'}],
  ['Stretch', 0, {block:[4,6]}],
- ['Harden', 1, {block:[6,9],guardBy:'mass'}],
+ ['Harden', 1, {block:[3,6],guardBy:'bulk'}],
  ['Thicken', 1, {add:[4,6]}],
  ['Shed Skin', 0, {life:2,block:[8,10]}],
  ['Reserve Fat', 1, {add:[3,5],retain:true}],
@@ -169,7 +169,7 @@ pool(0, 1, 'Attack', [
  ['Voracity', 2, {hit:[4,6],hits:3,add:3}],
  ['Cytokinesis', 2, {hit:[5,7],hits:2,area:true}],
  ['Tearing Edge', 1, {hit:[5,7],hits:2,pierce:true}],
- ['Chitin Hammer', 2, {hit:[11,16],by:'wall'}],
+ ['Chitin Hammer', 2, {hit:[6,11],by:'chitin'}],
  ['Spore Cloud', 1, {hit:[2,3],hits:4}],
  ['Abyssal Maw', 2, {hit:[21,28],finish:9,once:true}],
  ['Forked Tongue', 1, {hit:[5,7],hits:2,weak:3}],
@@ -179,7 +179,7 @@ pool(0, 1, 'Attack', [
 ])
 pool(0, 1, 'Skill', [
  ['Mitosis', [1,0], {add:1,double:true,once:true}],
- ['Thick Skin', 1, {block:[6,9],guardBy:'bulk'}],
+ ['Thick Skin', 1, {block:[3,6],guardBy:'hide'}],
  ['Budding', 1, {draw:2,add:[3,5]}],
  ['Metabolic Rush', 0, {energy:[1,2],draw:1,once:true}],
  ['Fission', [1,0], {clone:true,spawn:1,once:true}],
@@ -223,9 +223,9 @@ pool(0, 2, 'Power', [
 
 // Euglena
 pool(1, 0, 'Attack', [
- ['Sun Lance', 1, {hit:[7,10],by:'lit',starter:'main'}],
- ['Spark', 0, {hit:[3,5],starter:'free',nextDraw:1,once:true}],
- ['Solar Flare', 1, {hit:[6,9],by:'beam',starter:'special'}],
+ ['Sun Lance', 1, {hit:[7,10],starter:'main'}],
+ ['Spark', 0, {hit:[3,5],nextDraw:1,once:true}],
+ ['Solar Flare', 1, {hit:[4,7],by:'beam',starter:'special'}],
  ['Sun Shower', 1, {hit:[5,7],area:true}],
  ['Photon Bite', 1, {hit:[5,8],add:2}],
  ['Ray Fan', 1, {hit:[2,3],hits:3}],
@@ -259,8 +259,8 @@ pool(1, 0, 'Attack', [
  ['Twilight Arc', 2, {hit:[11,14],area:true,retain:true}]
 ])
 pool(1, 0, 'Skill', [
- ['Pellicle', 1, {block:[6,9],nextDraw:1,starter:'shield'}],
- ['Radiate', 1, {block:[4,6],add:[2,3],starter:'core'}],
+ ['Pellicle', 1, {block:[6,9],starter:'shield'}],
+ ['Radiate', 1, {block:[4,7],add:1,once:true,starter:'core'}],
  ['Sun Bath', 1, {block:[3,6],add:[3,4]}],
  ['Light Cycle', 1, {draw:2,add:[2,3]}],
  ['Wax Coat', 1, {block:[7,10],guardBy:'lit'}],
@@ -295,12 +295,12 @@ pool(1, 0, 'Skill', [
  ['Blue Filter', 1, {strip:true,block:[7,10],nextDraw:1}]
 ])
 pool(1, 1, 'Attack', [
- ['Solar Storm', 2, {hit:[12,17],scale:4}],
+ ['Solar Storm', 2, {hit:[6,11],scale:4}],
  ['Refraction', 1, {hit:[2,3],hits:3,rays:true}],
  ['Starburst', 2, {hit:[4,6],hits:2,area:true,by:'lit'}],
  ['Dawn Spiral', 2, {hit:[4,6],hits:3,add:4}],
  ['Afterglow', 1, {hit:[6,9],by:'surplus'}],
- ['Focusing Prism', 1, {hit:[8,11],pierce:true,scale:2}],
+ ['Focusing Prism', 1, {hit:[3,6],pierce:true,scale:2}],
  ['Binary Sun', 2, {hit:[8,10],hits:2,delay:10}],
  ['Twin Eclipse', 1, {hit:[6,8],hits:2,nextEnergy:1,once:true}],
  ['Solar Array', 2, {hit:[8,11],area:true,scale:2}],
@@ -311,9 +311,9 @@ pool(1, 1, 'Attack', [
 ])
 pool(1, 1, 'Skill', [
  ['Sunspot', [1,0], {add:1,double:true,once:true}],
- ['Leaf Shield', 1, {block:[6,9],guardBy:'light'}],
+ ['Leaf Shield', 1, {block:[3,6],guardBy:'light'}],
  ['Refract', 0, {draw:1,add:[3,5],energy:1,once:true}],
- ['Harvest Noon', 1, {block:[9,13],guardBy:'surplus'}],
+ ['Harvest Noon', 1, {block:[4,8],guardBy:'surplus'}],
  ['Photon Bank', 1, {nextEnergy:[2,3],nextDraw:2,once:true}],
  ['Slow Burn', 1, {delay:[15,20],retain:true}],
  ['Ray Shield', 1, {block:[6,8],delay:[10,13]}],
@@ -361,9 +361,9 @@ pool(1, 2, 'Power', [
 
 // Stentor
 pool(2, 0, 'Attack', [
- ['Ciliary Snap', 1, {hit:[6,9],add:1,starter:'main'}],
- ['Bristle', 0, {hit:[3,5],by:'infected',starter:'free'}],
- ['Bloom', 1, {hit:[5,8],pulse:1,starter:'special'}],
+ ['Ciliary Snap', 1, {hit:[7,10],starter:'main'}],
+ ['Bristle', 0, {hit:[3,5],by:'infected'}],
+ ['Bloom', 1, {hit:[4,7],pulse:1,starter:'special'}],
  ['Nettle Wave', 1, {hit:[4,6],area:true,mist:1}],
  ['Venom Fang', 1, {hit:[5,7],add:3}],
  ['Barbed Tip', 1, {hit:[6,9],pierce:true,add:1}],
@@ -386,7 +386,7 @@ pool(2, 0, 'Attack', [
  ['Lancing Pain', 2, {hit:[8,10],hits:2,pierce:true}],
  ['Blood Scent', 1, {hit:[7,9],finish:4,add:1,once:true}],
  ['Constrict', 1, {hit:[5,8],sap:2}],
- ['Mottle', 1, {hit:[6,8],by:'toxin'}],
+ ['Mottle', 1, {hit:[3,5],by:'toxin'}],
  ['Toxic Wake', 1, {hit:[3,5],area:true,mist:2}],
  ['Bleating Horn', 2, {hit:[14,18],weak:3}],
  ['Ink Slash', 1, {hit:[5,8],by:'marked'}],
@@ -394,8 +394,8 @@ pool(2, 0, 'Attack', [
  ['Erode', 1, {hit:[5,7],strip:true,expose:1}]
 ])
 pool(2, 0, 'Skill', [
- ['Sheath', 1, {block:[6,9],guardBy:'infected',starter:'shield'}],
- ['Secrete', 1, {block:[4,6],add:[4,5],energy:1,starter:'core'}],
+ ['Sheath', 1, {block:[6,9],starter:'shield'}],
+ ['Secrete', 1, {block:[3,6],add:1,once:true,starter:'core'}],
  ['Venom Sac', 1, {block:[4,6],add:[5,7]}],
  ['Efflux', 1, {draw:2,add:[3,5]}],
  ['Brackish Cloud', 1, {mist:[2,3],draw:1}],
@@ -431,10 +431,10 @@ pool(2, 1, 'Attack', [
  ['Cilia Storm', 1, {hit:[2,3],hits:4,add:1}],
  ['Plague Wind', 2, {hit:[4,6],hits:3,add:5}],
  ['Cilia Cyclone', 2, {hit:[5,7],hits:2,area:true,mist:1}],
- ['Black Needle', 1, {hit:[7,10],by:'toxin',pierce:true}],
+ ['Black Needle', 1, {hit:[4,7],by:'toxin',pierce:true}],
  ['Clean Cut', 1, {hit:[5,7],scale:3,spend:true}],
  ['Acid Storm', 2, {hit:[8,12],area:true,strip:true,mist:3}],
- ['Hemorrhage', 1, {hit:[4,6],hits:2,pulse:1}],
+ ['Hemorrhage', 1, {hit:[2,4],hits:2,pulse:2}],
  ['Miasma', 1, {hit:[4,7],area:true,by:'plague'}],
  ['Crippling Bite', 2, {hit:[12,16],weak:4,sap:2}],
  ['Fester', 1, {hit:[5,8],pulse:1,add:2}],
@@ -444,13 +444,13 @@ pool(2, 1, 'Attack', [
 ])
 pool(2, 1, 'Skill', [
  ['Virulence', [1,0], {add:1,double:true,once:true}],
- ['Antitoxin', 1, {block:[6,9],guardBy:'toxin'}],
+ ['Antitoxin', 1, {block:[3,6],guardBy:'toxin'}],
  ['Catalyze', 0, {pulse:[1,2],draw:1,once:true}],
  ['Spore Transfer', 1, {mist:[3,5],block:6}],
  ['Agony', 1, {weak:[4,6],add:4}],
  ['Bioluminescence', 1, {expose:[2,3],area:true,draw:1}],
  ['Paralysis', 2, {weak:[5,7],area:true}],
- ['Vile Reservoir', 1, {block:[5,7],guardBy:'beam',spend:true}],
+ ['Vile Reservoir', 1, {block:[5,7],guardBy:'toxin',spend:true}],
  ['Venom Bloom', 2, {double:true,block:[9,13]}],
  ['Noxious Gift', 0, {add:[7,10],life:3,once:true}],
  ['Seal Wounds', 1, {heal:[5,7],block:7,weak:2,once:true}],
@@ -497,9 +497,12 @@ pool(2, 2, 'Power', [
  ['Neural Collapse', 2, {rule:'venomWeak',amount:[2,3]}]
 ])
 
+const spineId=genes.find(g=>g.name==='Spine').id
+const startingCounts=[[4,4],[5,4],[5,5]]
 function starterDeck(kind){
- const {main,shield,free,core,special}=starters[kind]
- return [main,main,main,main,shield,shield,shield,free,core,special]
+ const {main,shield,core,special}=starters[kind]
+ const [strikes,defends]=startingCounts[kind]
+ return [...Array(strikes).fill(main),...Array(defends).fill(shield),core,special]
 }
 const stack=()=>unit()[3],has=i=>Number(S.traits.includes(i))
 const rareStart=-5,rareStep=2,eliteRareBonus=15
@@ -596,17 +599,18 @@ const bonuses={
  crowd:['2 per prey',()=>2*alive().length],
  discard:['1 per discard, max 10',()=>Math.min(10,S.spent.length)],
  lightDeck:['6 at 12 or fewer genes',()=>S.deck.length<=12?6:0],
- mass:['1 per Mass',()=>S.power],
  follow:['5 after an attack',()=>S.struck?5:0],
  wound:['1 per 5 HP missing',()=>Math.floor((S.max-S.hp)/5)],
  spent:['8 if last energy',c=>S.energy===c.cost?8:0],
  wall:['current Guard',()=>S.guard],
  blood:['10 at half HP or less',()=>S.hp*2<=S.max?10:0],
  bulk:['2 per Mass',()=>S.power*2],
+ hide:['3 per Mass',()=>S.power*3],
+ chitin:['1.5 per Guard',()=>Math.floor(S.guard*1.5)],
  doubleWall:['twice current Guard',()=>S.guard*2],
  feast:['4 per Mass',()=>S.power*4],
  lit:['2 at 3+ Light',()=>S.power>=3?2:0],
- beam:['2 per stack',()=>2*S.power],
+ beam:['2 per Light',()=>2*S.power],
  energy:['2 per energy left',c=>Math.max(0,S.energy-c.cost)*2],
  first:['5 if played first',()=>S.used===0?5:0],
  used:['2 per gene played this turn',()=>S.used*2],
@@ -617,7 +621,7 @@ const bonuses={
  infected:['3 against poisoned prey',()=>target().toxin?3:0],
  weak:['6 against weakened prey',()=>target().weak?6:0],
  plague:['3 per poisoned prey',()=>3*alive().filter(e=>e.toxin).length],
- toxin:['1 per Toxin',()=>S.power],
+ toxin:['2 per Toxin',()=>S.power*2],
  marked:['6 against exposed prey',()=>target().exposed?6:0]
 }
 
