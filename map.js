@@ -94,8 +94,11 @@ function eliteGroup(region,id){
  const escort=({42:1,44:6,48:0,46:2,25:0,29:1})[id]
  return escort==null?[id]:[id,region.residents[escort]]
 }
+const firstEliteStep=version=>version<9?4:version===9?5:6
 function buildMap(run){
  if(run.version<9)return legacyMap(run)
+ // Compact saves reconstruct the original map, including its random rolls.
+ const previousRules=run.version===9,treasureStep=previousRules?6:7
  const random=rng(Math.imul(run.seed^0x4731bd83,2654435761)),waters=[]
  const pick=list=>list[Math.floor(random()*list.length)]
  const lanes=[0,1,2,3,4]
@@ -103,7 +106,7 @@ function buildMap(run){
   const isolated=random()<.085?pick([0,4]):-1
   const bridges=sample(run.seed+z*613,[3,4,5,6,7,8,9,10,11])
   const forms=sample(run.seed+z*977,huntForms)
-  const guestStep=pick([5,7,8,9,10,11]),guestLane=pick(lanes)
+  const guestStep=pick([5,previousRules?7:6,8,9,10,11]),guestLane=pick(lanes)
   for(let step=1;step<=13;step++){
    const single=step===1||step===13,previous=waters.at(-1)
    const column=(single?[2]:lanes).map(lane=>({
@@ -119,14 +122,15 @@ function buildMap(run){
    const shopParents=new Set()
    for(const node of sample(Math.floor(random()*4294967296),column)){
     if(step===1)node.type='hunt'
-    else if(step===6)node.type='treasure'
+    else if(step===treasureStep)node.type='treasure'
     else if(step===12)node.type='camp'
     else if(step===13)Object.assign(node,{type:'boss',ids:[pick(region.bosses)]})
     else{
      const parents=previous.filter(p=>node.from.includes(p.lane))
      const choices=Object.entries(mapWeights).filter(([type])=>{
       if(type==='hunt'||type==='find')return true
-      if(type==='elite'&&step<5||type==='camp'&&step===11)return false
+      if(type==='camp'&&step===11)return false
+      if((type==='elite'||type==='camp'&&!previousRules)&&step<firstEliteStep(run.version))return false
       if(type==='shop'&&node.from.some(i=>shopParents.has(i)))return false
       return !parents.some(p=>p.type===type)
      })
@@ -229,7 +233,7 @@ function selectEvent(z,step,preferred,visits=S.visits||[]){
  const pool=S.version>=9?eventPools[z].map(id=>id===14?8:id):eventPools[z]
  const seen=id=>visits.some(v=>v.id===id&&(v.floor===z||!sharedEvents.includes(id)))
  const allowed=id=>(S.version>=9||id!==13||preferred===13)&&
-  (step>=(S.version>=9?5:4)||![10,13].includes(id)||S.version<8&&preferred===id)&&!seen(id)&&eventForRun(id)===id
+  (step>=firstEliteStep(S.version)||![10,13].includes(id)||S.version<8&&preferred===id)&&!seen(id)&&eventForRun(id)===id
  if(preferred!=null){
   // Old maps can have a discovery that has since moved to another floor.
   const id=eventForRun(preferred)

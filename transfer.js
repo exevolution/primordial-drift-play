@@ -33,7 +33,7 @@ function checkSave(data){
  }
  inspect(data)
  const {run:r,progress:p}=data
- check(data.format===1&&obj(r)&&obj(p)&&[7,8,9].includes(r.version))
+ check(data.format===1&&obj(r)&&obj(p)&&[7,8,9,10].includes(r.version))
  const total=runLength(r)
  check(r.paidPrunes==null||int(r.paidPrunes,0,r.n))
  check(r.vesicleChance==null||int(r.vesicleChance,0,100))
@@ -178,7 +178,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.6.1#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.6.2#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}

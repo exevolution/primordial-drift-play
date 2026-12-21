@@ -4,7 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.6.1 Alpha · 2026-12-21
+## v0.6.2 Alpha · 2026-12-21
+
+- On every floor, elites and Thermal Springs can first appear at node 6. Elite fights offered by events follow the same rule.
+- All routes lead to treasure at node 7. The guaranteed Thermal Spring stays at node 12 before the boss.
+- These changes apply to new runs. Existing saves and transfer links keep their original maps.
+
+## [v0.6.1 Alpha](https://github.com/exevolution/primordial-drift-play/commit/1419cacfb29e91b17fb080136aa1123edd91ef91) · 2026-12-21
 
 - **Abandon run** keeps XP from every completed fight. Choose **Save and exit** to resume later with XP still pending.
 - Win, lose or abandon from the in-game menu to see the XP bar fill and reveal each new unlock. Motion off shows the final totals immediately.
