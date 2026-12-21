@@ -15,6 +15,16 @@ main:has(.arena){justify-content:flex-end;gap:2vh;padding-top:11vh}.arena{width:
 dialog{background:#081928;border:1px solid #81edd677;color:inherit;width:85%;border-radius:1em}dialog::backdrop{background:#020a14db;backdrop-filter:blur(6px)}.grid{flex-wrap:wrap;margin:2em auto}
 @media(max-aspect-ratio:1/1){.species{flex-wrap:wrap}.specimen{width:29vw;font-size:12px}.specimen h2{font-size:5vw}.hand{flex-wrap:wrap}.card{width:24vw;height:34vw;font-size:1.9vw}header b{display:none}.arena>div:not(.turn){width:40vw}.arena h2{font-size:4vw}main:has(.arena){justify-content:center}.arena{flex:none}.rail{font-size:.8em}}
 
+.transfer{width:min(35em,100%);text-align:center;margin:auto}
+.transfer section{padding:1em .7em;border:1px solid #74dbcb50;border-radius:1em;margin:.8em 0;background:#041627;line-height:1.55}
+.transfer strong,.transfer label{color:var(--gold);font-size:1.08em}
+.transfer .journal{margin:.65em auto 0}
+.transfer p{margin:.7em 0 0;line-height:1.4;color:#bcdae2}
+.transfer textarea{display:block;width:100%;box-sizing:border-box;color:#dbeeed;font:inherit;border:1px solid #54858f;background:#081321;border-radius:.6em;padding:.6em;margin:.45em 0}
+.transfer .gold{margin-top:.8em}
+.transfer [hidden]{display:none}
+dialog:has(.transfer)>h2{margin-inline:1.8em}
+@media(max-width:620px){dialog:has(.transfer){padding:1.5em 1em}dialog:has(.transfer) .close{right:.6em;top:.7em}}
 #tools{position:fixed;top:1.4em;right:1.5em;display:flex;gap:.4em;z-index:4}
 #tools button,.rail div button{padding:.6em .85em;font-size:.83em}
 #tools .info{border-radius:50%;width:2.7em}

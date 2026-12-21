@@ -4,7 +4,12 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.6 Alpha · 2026-12-20
+## v0.4.7 Alpha · 2026-12-20
+
+- **Transfer save** in Menu or on the title screen lets you move the current run by private link, code or file. Preview the incoming run before replacing a save. The displaced run stays available under **Previous save**.
+- The receiving browser keeps the higher XP and depth, merges discovered species and keeps its own settings and history. This is a snapshot, so transfer again after playing on another device.
+
+## [v0.4.6 Alpha](https://github.com/exevolution/primordial-drift-play/commit/f9cb81bf91504ed6fc515a280f53069fc99f8463) · 2026-12-20
 
 - Upgraded genes now show their full name and + in bright spring green on cards and in drift history.
 
