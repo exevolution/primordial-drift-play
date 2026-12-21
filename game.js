@@ -282,7 +282,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.2 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.3 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -403,13 +403,14 @@ function infect(foe,n){
  foe.toxin+=n
  if(foe===target())S.power=foe.toxin
 }
+const toxinAmount=n=>n+(S.rules.toxinAmp||0)
 function mist(n){
- if(n>0)for(const foe of alive())infect(foe,n+(S.rules.toxinAmp||0))
+ if(n>0)for(const foe of alive())infect(foe,toxinAmount(n))
 }
 function gainStacks(n){
  if(n<=0)return
  if(S.kind===2){
-  const gain=n+(S.rules.toxinAmp||0)
+  const gain=toxinAmount(n)
   infect(target(),gain)
   if(S.rules.spread){
    const spores=Math.ceil(gain*S.rules.spread/100)
@@ -479,26 +480,27 @@ function logEntry(text){
  S.log.push('T'+S.turn+' · '+text)
  if(S.log.length>60)S.log.shift()
 }
-function blocked(c){
+function blocked(c,ignoreEnergy=false){
  if(c.type==='Curse'&&c.id!==curse.rupture)return 'Unplayable curse'
  if(playLimit())return 'Lockjaw · 3 cards already played'
- if(c.cost>S.energy)return 'Need more energy'
+ if(!ignoreEnergy&&c.cost>S.energy)return 'Need more energy'
  if(c.life>=S.hp)return 'Need more health'
  if((c.spend||c.spendAfter)&&!S.power)return 'Build '+stack()+' first'
  if((c.clone||c.recover)&&!S.spent.length)return 'No discard to retrieve'
  return ''
 }
 // Also runs inside trial() for targeting. No effects, storage or DOM calls here.
-function resolveGene(i){
- const id=S.hand[i],c=card(id,true),host=target(),hits=[],r=S.rules
+function resolveGene(i,c=card(S.hand[i],true)){
+ const id=S.hand[i],host=target(),hits=[],r=S.rules
  const firstAttack=c.rawHit&&!S.struck,third=(S.used+1)%3===0
  S.energy-=c.cost;loseHP(c.life+heldCount(curse.bleed));S.hand.splice(i,1);S.used++
- if(c.life)gainGuard(r.painGuard||0)
+ const pain=c.life?guardGain(r.painGuard||0):0
+ S.guard+=pain
  if(c.spend){
   S.power=0
   if(S.kind===2)host.toxin=0
  }
- const count=c.hits*(firstAttack&&has(11)?2:1)
+ const count=c.hits
  if(c.rawHit)S.struck=true
  for(const foe of c.area?alive():[host]){
   if(S.hp<=0)break
@@ -506,7 +508,7 @@ function resolveGene(i){
   if(c.strip)foe.shell=foe.reflect=0
   if(c.rawHit){
    for(let j=0;j<count&&foe.eh>0&&S.hp>0;j++){
-    const damage=outgoing(c.rawHit+(foe.exposed||0)+(foe.weak?r.huntWeak||0:0))
+    const damage=directDamage(c,foe)
     const bypass=c.pierce?damage:Math.min(damage,r.corrosion||0)
     const absorbed=Math.min(foe.shell,damage-bypass)
     foe.eh-=damage-absorbed
@@ -523,6 +525,8 @@ function resolveGene(i){
   if(c.expose)foe.exposed=(foe.exposed||0)+c.expose
   if(c.sap)foe.rage=Math.max(0,foe.rage-c.sap)
  }
+ const guardBefore=S.guard,energyBefore=S.energy,stackBefore=S.power
+ let drawn=0
  if(S.hp>0){
   if(c.spendAfter)host.toxin=S.power=0
   if(c.rule)r[c.rule]=(r[c.rule]||0)+c.amount
@@ -558,10 +562,15 @@ function resolveGene(i){
   if(c.rawHit&&r.firstClone&&!S.copied&&!c.once){
    createCards(id,r.firstClone);S.copied=true
   }
-  take(c.draw+(S.used===3?r.lateDraw||0:0)+(firstSkill?r.skillDraw||0:0)+(c.type==='Power'?r.powerDraw||0:0))
+  drawn=c.draw+(S.used===3?r.lateDraw||0:0)+(firstSkill?r.skillDraw||0:0)+(c.type==='Power'?r.powerDraw||0:0)
+  take(drawn)
  }
  ;(c.once?S.banished:S.spent).push(id)
- return {c,hits}
+ // Report grants separately from costs and reflected damage. The view is
+ // ephemeral so reading a card can never change its effects on the next play.
+ const view=c.printed?{...c,block:S.guard-guardBefore+pain,energy:S.energy-energyBefore,draw:drawn}:c
+ if(c.add&&!c.double&&!c.mist&&S.power>stackBefore)view.stackValue=S.power-stackBefore
+ return {c,hits,view}
 }
 function play(i){
  if(busy||S.phase!=='fight'||S.hand[i]==null)return
@@ -809,14 +818,21 @@ function reclaim(i){
 const foeColor=i=>colors[(i+Math.floor(i/6))%colors.length]
 const enemy=i=>cell(i+3,foeColor(i))
 const artwork=(model,id)=>`<canvas class="art" data-model="${model}" data-id="${id}"></canvas>`
-function face(id,fn='',locked=0){
+function handText(i,c){
+ if(c.type==='Curse')return c.description
+ // Use the same isolated resolution as targeting, including triggered Guard,
+ // additional draws and energy refunds. Show potential grants even when short on energy.
+ const view=blocked(c,true)?c:trial(()=>resolveGene(i,c).view)
+ return geneText(view,false,true)
+}
+function face(id,fn='',locked=0,handIndex=-1){
  let live=fn.startsWith('selectGene('),c=card(id,live),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c'})[c.type]
  const dim=live&&blocked(c)
  const combo=live&&!dim&&(c.boosted||c.hits>1&&(S.rules.mouths||has(11)&&!S.struck)||c.hit&&(S.kind===0&&S.power||S.rules.chain&&target().toxin)||c.block&&bossTrait('tide')||c.pulse&&S.power||c.scale&&S.power)
  return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
  <b>${c.cost}</b><em class="rarity"><i aria-hidden="true">${c.tier.symbol}</i> ${c.tier.name}</em>
  <strong${upgraded(id)?' class="enhanced-name"':''}>${c.name}</strong>${artwork(c.model,id)}
- <small>${locked?'Lv '+locked+' · ':''}${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span>${c.description??c.text}</span></button>`
+ <small>${locked?'Lv '+locked+' · ':''}${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${live?handText(handIndex,c):c.description??c.text}</span></button>`
 }
 function tierCounts(ids){
  const visible=ids.some(curseOf)?[...tiers,curseTier]:tiers
@@ -855,7 +871,7 @@ function forecastPlay(i,index){
   const gene=card(S.hand[i],true)
   if(blocked(gene))return {c:gene,changes:S.group.map(()=>blocked(gene)),invalid:true,guard:S.guard,cost:0,loss:0}
   const before=S.group.map(e=>({...e})),health=S.hp
-  const {c}=resolveGene(i)
+  const {view:c}=resolveGene(i,gene)
   settle()
   const changes=S.group.map((e,j)=>{
    const prev=before[j],damage=prev.eh-Math.max(0,e.eh)
@@ -869,6 +885,8 @@ function forecastPlay(i,index){
 }
 function cancelAim(){
  if(!picked)return
+ const label=$('.raised .live-text')
+ if(label)label.innerHTML=picked.original
  picked=null
  root.classList.remove('aiming','targeting')
  for(const el of root.querySelectorAll('.raised')){el.classList.remove('raised');el.setAttribute('aria-pressed','false')}
@@ -914,8 +932,10 @@ function suggestTarget(i){
  if(!picked)return
  const p=picked.plans[i]||picked.plans[S.target]
  const note=$('#aim-note span')
+ const label=$('.raised .live-text')
+ if(label)label.innerHTML=p.c.type==='Curse'?picked.original:geneText(p.c,false,true)
  if(p.invalid){note.textContent='Choose prey with Toxin';return}
- note.textContent=p.c.name+' · '+geneText(p.c,true)+' · '+(picked.type==='enemy'?'Choose prey':'Tap arena to cast')+
+ note.innerHTML=p.c.name+' · '+geneText(p.c,true,true)+' · '+(picked.type==='enemy'?'Choose prey':'Tap arena to cast')+
   ' · Guard '+p.guard+(p.cost?' · '+(p.cost>0?'−':'+')+Math.abs(p.cost)+' HP':'')+' · Next volley −'+p.loss+' HP'
 }
 function selectGene(i){
@@ -931,7 +951,7 @@ function selectGene(i){
  const plans={}
  const count=c.target==='all'?alive().length:0
  const branches=count>=2?count:0
- picked={i,type:c.target,plans,branches}
+ picked={i,type:c.target,plans,branches,original:el.querySelector('.live-text').innerHTML}
  root.classList.add('aiming')
  el.getAnimations().forEach(animation=>animation.cancel())
  el.classList.add('raised');el.setAttribute('aria-pressed','true')
@@ -975,7 +995,12 @@ document.addEventListener('pointermove',e=>{
 document.addEventListener('pointerdown',e=>{pointer=e.pointerType==='touch'?null:[e.clientX,e.clientY]})
 document.addEventListener('pointerover',e=>{
  const foe=e.target.closest('.foe')
- if(picked?.type==='enemy'&&foe)suggestTarget(+foe.dataset.foe)
+ if(picked?.type==='enemy'&&foe&&!foe.contains(e.relatedTarget))suggestTarget(+foe.dataset.foe)
+})
+document.addEventListener('pointerout',e=>{
+ if(picked?.type!=='enemy')return
+ const foe=e.target.closest('.foe')
+ if(foe&&!foe.contains(e.relatedTarget))suggestTarget(S.target)
 })
 window.addEventListener('scroll',moveArrow,true)
 window.addEventListener('resize',moveArrow)
@@ -1010,7 +1035,7 @@ function battleView(){
  <div class="turn"><small>Turn ${S.turn}${pressure?'<span class="pressure">'+pressure+'</span>':''}</small><div aria-live="polite"><strong class="incoming">${total} incoming${penalty.loss?' · Lose '+penalty.loss+' HP':''}</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
  <div class="lineup">${lineup}</div></div>
  <div class="rail"><strong>ϟ　${S.energy} Energy</strong><div>${btn('Draw '+S.pile.length,"deck('pile')")}${btn('Discard '+S.spent.length,"deck('spent')")}${S.banished.length?btn('Used '+S.banished.length,"deck('banished')"):''}</div>${btn('End turn　›','end()','gold')}</div>
- <div class="hand" style="--count:${Math.max(5,S.hand.length)}">${S.hand.map((id,i)=>face(id,'selectGene('+i+')')).join('')||btn('Draw a new hand　›','end()')}</div>`
+ <div class="hand" style="--count:${Math.max(5,S.hand.length)}">${S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')||btn('Draw a new hand　›','end()')}</div>`
 }
 function info(){
  const f=foes[target().id]
@@ -1047,7 +1072,7 @@ function oddsTable(){
 }
 function guide(){
  popup('Field guide',`
- <p>Select a gene, then tap its prey. An arrow to your organism marks a self effect. A branching arrow points to all affected prey. Tap anywhere in the arena for self and area effects. Tap the selected gene again or use Escape or right-click to cancel. A gold spark marks a current synergy. Select prey without a gene to inspect it, target a vesicle or choose whose Toxin to spend.</p>
+ <p>Select a gene, then tap its prey. An arrow to your organism marks a self effect. A branching arrow points to all affected prey. Tap anywhere in the arena for self and area effects. Tap the selected gene again or use Escape or right-click to cancel. Green numbers are above the printed value and red numbers are below it. Damage on a gene is per hit before shell. Check each prey for actual HP loss. A gold spark marks a current synergy. Select prey without a gene to inspect it, target a vesicle or choose whose Toxin to spend.</p>
  <p><strong>Guard</strong> absorbs damage first. Losing HP ignores Guard. Exhaust removes a card for this fight. Curses in hand trigger before enemy attacks. Overgrowth counts the entire hand before discards and exhaust. Brittle and Lethargy last one turn and round gains or damage down. Ending a turn discards unretained cards, resolves the enemy’s move and deals a fresh hand. Cards marked Once return next fight.</p>
  <p>Every deck starts with plain Strikes (7 damage), Defends (6 Guard) and one copy each of two signature genes. Find more sources of Mass, Light or Toxin in your rewards.</p>
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
@@ -1171,11 +1196,14 @@ function showTip(el){
  let c=card(+el.dataset.gene),words=c.text+(c.once?' Once':'')
  if(c.hit&&c.kind===0)words+=' Mass'
  const terms=Object.keys(glossary).filter(k=>new RegExp('\\b'+k+'\\b','i').test(words))
- if(!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
+ const current=el.querySelector('.live-text')
+ const changed=current&&current.textContent!==c.text&&c.type!=='Curse'
+ if(!changed&&!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
  timer=setTimeout(()=>{
    if(!el.isConnected)return hideTip()
    let tip=document.createElement('div');tip.id='tip';tip.role='tooltip'
    tip.innerHTML=terms.map(k=>'<div><strong>'+k+'</strong>'+glossary[k]+'</div>').join('')
+   if(changed)tip.innerHTML='<div><strong>Printed</strong>'+c.text+'</div>'+tip.innerHTML
    if(c.rule)tip.innerHTML+='<div><strong>Ongoing effect</strong>Lasts until combat ends. Playing another copy stacks the effect.</div>'
    if(c.spend||c.spendAfter)tip.innerHTML+='<div><strong>Spend all</strong>Requires at least one stack. Consumes '+(c.kind===2?'the selected prey’s Toxin':'your '+cells[c.kind][3])+'.</div>'
    if(c.hits>1)tip.innerHTML+='<div><strong>Flurry</strong>Each hit gets its own damage bonus and can trigger Reflect.</div>'

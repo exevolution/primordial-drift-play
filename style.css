@@ -699,3 +699,7 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px);margin:0 1.3em}
  .upgrade-pair .card{min-height:140px;font-size:12px}
  .upgrade-pair .card .art{height:38px}
 }
+.card .live-text{display:block;align-content:center}
+.value-up,.value-down{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
+.value-up{color:#87ff9e;text-shadow:0 0 .5em #43fa8738}
+.value-down{color:#ff8585;text-shadow:0 0 .5em #ff485042}

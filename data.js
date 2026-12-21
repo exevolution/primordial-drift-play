@@ -676,6 +676,11 @@ const bonuses={
  marked:['6 against exposed prey',()=>target().exposed?6:0]
 }
 
+// Keep the printed (including upgraded) numbers separate from combat values.
+// A card shows damage before shell. The prey preview resolves mitigation and kills.
+function directDamage(c,foe){
+ return outgoing(c.rawHit+(foe.exposed||0)+(foe.weak?S.rules.huntWeak||0:0))
+}
 function card(id,live=false){
  if(curseOf(id))return curseOf(id)
  const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
@@ -688,59 +693,77 @@ function card(id,live=false){
  c.model=c.rule?[5,6,4][k]:c.hits>1||c.area?3:c.block?1:c.hit?[0,6,4][k]:c.add?[5,6,4][k]:2
  const bonus=c.by||c.guardBy
  if(live){
+  c.printed={...c}
+  if(c.add)c.stackValue=k===2?toxinAmount(c.add+has(6)):c.add+has(6)
+  if(c.mist)c.mistValue=toxinAmount(c.mist)
   if(c.hits>1)c.hits+=S.rules.mouths||0
   if(c.hit)c.hit+=(k===0?S.power:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger')+
    (k===1&&S.power>=6?S.rules.rayBoost||0:0)+(!S.struck?S.rules.firstHit||0:0)+
    (c.cost>=2?S.rules.heavyHit||0:0)
   if(c.weak)c.weak+=S.rules.weakBonus||0
   if(c.delay)c.delay=(c.delay+(S.rules.delayBoost||0))*(1+(S.rules.echoDelay||0))
-  // Show the formula in hand before applying the focused prey's bonuses.
-  if(bonus||c.scale||c.rays)c.text=geneText({...c,hit:outgoing(c.hit)})
   if(bonus){
    const value=bonuses[bonus][1](c)
    c.boosted=value>0
    if(c.by)c.hit+=value
    else c.block+=value
   }
+  c.scaled=!!(c.scale&&S.power||c.rays&&S.power>=3)
   if(c.scale)c.hit+=c.scale*S.power
   if(c.rays)c.hits+=Math.floor(S.power/3)
-  if(c.hit){c.rawHit=c.hit;c.hit=outgoing(c.hit)}
+  if(c.hit){
+   c.rawHit=c.hit
+   c.hit=directDamage(c,target())
+   if(!S.struck&&has(11))c.hits*=2
+   if(c.area){
+    const amounts=alive().map(foe=>directDamage(c,foe))
+    if(amounts.length&&Math.min(...amounts)!==Math.max(...amounts))c.range=[Math.min(...amounts),Math.max(...amounts)]
+   }
+  }
   if(c.block)c.block=guardGain(Math.floor(Math.max(0,c.block+(S.rules.blockBonus||0))*(S.fray?.5:1)*(1+bossTrait('tide'))))
  }
- c.text??=geneText(c)
+ c.text=geneText(c)
  return c
 }
 
-function geneText(c,resolved=false){
+function geneText(c,resolved=false,markup=false){
  if(c.type==='Curse')return c.text
  const k=c.kind,stat=cells[k][3],bonus=c.by||c.guardBy
  const text=[]
+ function number(key,value=c[key]){
+  const base=c.printed?.[key]??0
+  if(!markup||!c.printed||base===value)return value
+  return '<em class="value-'+(value>base?'up':'down')+'" title="Base '+base+'">'+value+'</em>'
+ }
  if(c.life)text.push('Lose '+c.life+' HP')
  if(c.spend)text.push('Spend all '+stat)
  if(c.strip)text.push('Clear shell and Reflect')
- if(c.hit)text.push((c.area?'Hit all ':'Deal ')+c.hit+(c.hits>1?' × '+c.hits:'')+(c.pierce?' through shell':''))
+ if(c.hit||c.rawHit){
+  const hit=c.range?c.range.map(n=>number('hit',n)).join('–'):number('hit')
+  text.push((c.area?'Hit all ':'Deal ')+hit+(c.hits>1?' × '+number('hits'):'')+(c.pierce?' through shell':''))
+ }
  if(c.pulse)text.push('Trigger '+(c.area?'all ':'')+'Toxin × '+c.pulse)
  if(c.spendAfter)text.push('Clear Toxin')
  if(c.finish)text.push('Heal '+c.finish+' per kill')
- if(c.block)text.push('Gain '+c.block+' Guard')
- if(c.add)text.push((k===2?'Apply ':'Gain ')+c.add+' '+stat)
+ if(c.block||c.printed?.block)text.push('Gain '+number('block')+' Guard')
+ if(c.add)text.push((k===2?'Apply ':'Gain ')+number('add',c.stackValue)+' '+stat)
  if(c.double)text.push('Double '+stat)
  if(c.doubleAll)text.push('Double all Toxin')
- if(c.mist)text.push('All prey gain '+c.mist+' Toxin')
+ if(c.mist)text.push('All prey gain '+number('mist',c.mistValue)+' Toxin')
  if(c.spreadHost)text.push('Copy target Toxin to all others')
- if(c.draw)text.push('Draw '+c.draw)
- if(c.energy)text.push('+'+c.energy+' energy')
+ if(c.draw)text.push('Draw '+number('draw'))
+ if(c.energy)text.push('+'+number('energy')+' energy')
  if(c.harvest)text.push('Heal '+c.harvest+' per poisoned prey')
  if(c.heal)text.push('Heal '+c.heal)
  if(c.spawn)text.push('Create '+c.spawn+' Spine')
  if(c.clone||c.recover)text.push((c.clone?'Copy':'Return')+' last discard to hand')
- const status=[c.weak?'Weak '+c.weak:'',c.expose?'Expose '+c.expose:'',c.sap?'Sap '+c.sap:''].filter(Boolean)
+ const status=[c.weak?'Weak '+number('weak'):'',c.expose?'Expose '+c.expose:'',c.sap?'Sap '+c.sap:''].filter(Boolean)
  if(status.length)text.push((c.area?'All prey · ':'')+status.join(', '))
- const later=[c.nextGuard?'+'+c.nextGuard+' Guard':'',c.nextDraw?'draw '+c.nextDraw:'',c.nextEnergy?'+'+c.nextEnergy+' energy':'',c.delay?'hit all for '+c.delay:''].filter(Boolean)
+ const later=[c.nextGuard?'+'+c.nextGuard+' Guard':'',c.nextDraw?'draw '+c.nextDraw:'',c.nextEnergy?'+'+c.nextEnergy+' energy':'',c.delay?'hit all for '+number('delay'):''].filter(Boolean)
  if(later.length)text.push('Next turn · '+later.join(', '))
  if(c.rule)text.push(powerTexts[c.rule](c.amount,stat).slice(0,-1))
  if(c.retain)text.push('Retain')
- if(!resolved){
+ if(!resolved&&!c.boosted&&!c.scaled){
   if(bonus)text.push('+'+bonuses[bonus][0])
   if(c.scale)text.push('+'+c.scale+' per '+stat)
   if(c.rays)text.push('+1 hit per 3 Light')

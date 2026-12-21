@@ -4,7 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.5.2 Alpha · 2026-12-21
+## v0.5.3 Alpha · 2026-12-21
+
+- Combat cards show current values. Green numbers are higher than printed and red numbers are lower. Upgraded genes use their upgraded values as the baseline.
+- Active bonuses are included in the total. Preview a different target to see the selected gene update. Area damage displays a range when prey take different amounts per hit.
+- The hand shows damage per hit before shell. Enemy previews show actual HP loss and shell absorbed. Guard previews include triggered gains such as Reactive Gel.
+- The Gene Library, deck and Thermal Spring comparisons retain printed values.
+
+## [v0.5.2 Alpha](https://github.com/exevolution/primordial-drift-play/commit/ed4003a336530c298882fb14af86f580b390a1cc) · 2026-12-21
 
 - Thermal Springs replace campfires. Look for the bubbling vent on the map. Rest and Enhance keep their original effects.
 - Enhance shows only eligible genes in their current form. Compare the original on the left with its upgrade on the right, then confirm or cancel.
