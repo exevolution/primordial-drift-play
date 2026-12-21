@@ -59,13 +59,16 @@ const foes=[
 ]
 // The first three residents are weak, the next three standard and the last two strong.
 const regions=[
- {end:12,name:'Sunlit Shallows',theme:'Shoals and shells',residents:[35,1,2,0,3,4,5,36],elites:[25,26,42],bosses:[30,49,50]},
- {end:24,name:'Kelp Labyrinth',theme:'Healing and symbiosis',residents:[37,8,10,6,9,38,7,39],elites:[43,44,28],bosses:[31,51,52]},
- {end:37,name:'Thermal Vents',theme:'Heat and corrosion',residents:[40,15,12,11,14,17,16,13],elites:[27,45,46],bosses:[32,33,53]},
- {end:50,name:'The Hadal Rift',theme:'Disruption and metamorphosis',residents:[41,18,22,19,20,21,23,24],elites:[29,47,48],bosses:[34,54,55]}
+ {end:13,name:'Sunlit Shallows',theme:'Shoals and shells',residents:[35,1,2,0,3,4,5,36],elites:[25,26,42],bosses:[30,49,50]},
+ {end:26,name:'Kelp Labyrinth',theme:'Healing and symbiosis',residents:[37,8,10,6,9,38,7,39],elites:[43,44,28],bosses:[31,51,52]},
+ {end:39,name:'Thermal Vents',theme:'Heat and corrosion',residents:[40,15,12,11,14,17,16,13],elites:[27,45,46],bosses:[32,33,53]},
+ {end:52,name:'The Hadal Rift',theme:'Disruption and metamorphosis',residents:[41,18,22,19,20,21,23,24],elites:[29,47,48],bosses:[34,54,55]}
 ]
-const regionOf=n=>regions.findIndex(r=>n<=r.end)
-const firstNode=z=>z?regions[z-1].end+1:1
+const legacyEnds=[12,24,37,50]
+const floorEnd=(z,run=S)=>run?.version<9?legacyEnds[z]:regions[z].end
+const regionOf=(n,run=S)=>regions.findIndex((r,z)=>n<=floorEnd(z,run))
+const firstNode=(z,run=S)=>z?floorEnd(z-1,run)+1:1
+const runLength=run=>floorEnd(3,run)
 const encounterRank=id=>regions.some(r=>r.bosses.includes(id))?'Boss':regions.some(r=>r.elites.includes(id))?'Elite':'Hunt'
 const enraged=new Set([4,7,25,40,46,23,29])
 const transforms=new Set([21,47,54])

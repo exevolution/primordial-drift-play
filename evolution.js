@@ -119,7 +119,7 @@ bossPool(53,
  ['cinder','Cinder barb','Attacks costing 2 or more deal +12 per hit. Bank up to 2 energy.',{heavyHit:12,reserve:2}],
  ['ash','Ash blanket','Gain 10 Guard per turn and draw a gene for each Power played.',{armor:10,powerDraw:1,openDraw:-1},'Draw one fewer gene on turn one.'])
 
-// No fight follows node 50. The final trios are lasting cosmetic adaptations.
+// No fight follows the last node. The final trios are lasting cosmetic adaptations.
 // A choice is kept per organism and recorded in the winning drift.
 function imprintPool(id,rows){
  bossPool(id,...rows.map(([key,name,hue,color])=>{
@@ -191,11 +191,12 @@ function adapt(i){
    }
  }
  delete S.mutation;delete S.options;delete S.bossOffer
- if(S.n===50){S.phase='won';sound('win');return render()}
+ if(S.n===runLength(S)){S.phase='won';sound('win');return render()}
  advance()
 }
 function adaptationView(){
- const boss=S.bossOffer,final=boss&&S.n===50
+ const treasure=S.treasureDNA!=null
+ const boss=S.bossOffer,final=boss&&S.n===runLength(S)
  const cards=S.options.map(i=>{
    const [name,desc,cost]=boss?bossAdaptations[i]:traits[i]
    const k=boss?Object.keys(bossAdaptations).indexOf(i):i
@@ -205,8 +206,8 @@ function adaptationView(){
      (cost?'<div class="drawback">'+cost+'</div>':'')+'<small>Take adaptation</small>',
      boss?"adapt('"+i+"')":'adapt('+i+')','specimen adaptation'+(boss?' apex':''))
  }).join('')
- return `<small>${final?'Victory · Choose a cosmetic halo or keep your current one':(boss?'Boss':'Elite')+' reward · Lasts for this drift'}</small>
- <h2 class="big">${final?'A mark of the Rift':boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
+ return `<small>${treasure?'Treasure · '+(S.treasureDNA?'+'+S.treasureDNA+' DNA':'No bonus DNA'):final?'Victory · Choose a cosmetic halo or keep your current one':(boss?'Boss':'Elite')+' reward · Lasts for this drift'}</small>
+ <h2 class="big">${treasure?'Treasure adaptation':final?'A mark of the Rift':boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
  <div class="species">${cards}</div>${btn('Skip adaptation','adapt(-1)')}`
 }
 const stiffGel=traitInfo.findIndex(t=>t.rules.gel)
@@ -214,11 +215,53 @@ function adaptationDetails(i){
  const [name,text]=traits[i]
  return i===8&&S.phase==='fight'?[name,text+' Progress '+(S.chloroplast||0)+'/10.']:traits[i]
 }
+function traitIcon(key){
+ const boss=typeof key==='string'
+   const i=boss?Object.keys(bossAdaptations).indexOf(key):key
+   const lobes=3+i%5
+   const shape=Array.from({length:lobes},(_,j)=>
+     `<ellipse cx="14" cy="7.8" rx="${2+i%3}" ry="5" transform="rotate(${360*j/lobes} 14 14)"/>`).join('')
+ return `<svg viewBox="0 0 28 28" aria-hidden="true">${shape}<circle cx="14" cy="14" r="3.2"/></svg>`
+}
+function traitRow(key,source=''){
+ const boss=typeof key==='string'
+ const [name,desc,down]=boss?bossAdaptations[key]:traits[key]
+ const rules=(boss?bossRules[key]:traitInfo[key].rules)||{}
+ let counter=''
+ if(!source&&S?.phase==='fight'){
+  if(key===8)counter=(S.chloroplast||0)+'/10'
+  else if(key===15||rules.thirdMass)counter=(S.used%3)+'/3'
+  else if(rules.lateDraw)counter=Math.min(3,S.used)+'/3'
+ }
+ return `<article class="trait-row ${boss?'apex':''}"><div>${traitIcon(key)}<b>${counter}</b></div>
+ <section><strong>${name}</strong> · ${boss?'Boss':traitLabel(key)}
+ <div>${desc}</div>${down?'<div class="drawback">'+down+'</div>':''}
+ ${source?'<small>'+source+'</small>':''}</section></article>`
+}
 function passives(){
- const descriptions=[...S.bossTraits.map(k=>bossAdaptations[k]),...S.traits.map(adaptationDetails)]
- return '<div class="passives">'+(S.scars?'<div class="drawback">Borrowed heart · −'+S.scars+' opening energy</div>':'')+descriptions.map(([name,text,down],i)=>
-   '<div><strong>'+(i<S.bossTraits.length?'♛ ':traitLabel(S.traits[i-S.bossTraits.length])+' · ')+name+'</strong>　'+text+
-   (down?' <span class="drawback">'+down+'</span>':'')+'</div>').join('')+'</div>'
+ return '<div class="passives">'+(S.scars?'<div class="drawback">Borrowed heart · −'+S.scars+' opening energy</div>':'')+
+ [...S.bossTraits,...S.traits].map(key=>traitRow(key)).join('')+'</div>'
+}
+function adaptationLibrary(){
+ popup('Adaptation library',`<div class="filters">
+ <select id="organism" aria-label="Organism"><option value="">All organisms</option>${cells.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select>
+ <select id="grade" aria-label="Rarity"><option value="">All rarities</option>${[...tiers.map(t=>t.name),'Boss'].map(t=>'<option>'+t+'</option>').join('')}</select>
+ <input id="trait-search" aria-label="Search adaptations" placeholder="Search by name"></div><div id="trait-results"></div>`)
+ function list(){
+  const grade=$('#grade').value,kind=$('#organism').value,query=$('#trait-search').value.trim().toLowerCase()
+  const rows=[]
+  for(const [key,info] of traitInfo.entries()){
+   if(grade&&grade!==tiers[info.tier].name||kind&&info.kind!=null&&info.kind!==+kind||!traits[key][0].toLowerCase().includes(query))continue
+   const events=Object.values(encounters).filter(e=>e.choices.some(c=>c.trait===info.tier)).map(e=>e.title)
+   rows.push(traitRow(key,(info.kind!=null?'Level '+info.level+' · ':'')+'Elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
+  }
+  if(!grade||grade==='Boss')for(const [id,keys] of Object.entries(bossPools))for(const key of keys){
+   if(bossAdaptations[key][0].toLowerCase().includes(query))rows.push(traitRow(key,'Defeat '+foes[id][0]+' · '+regions.find(r=>r.bosses.includes(+id)).name+(imprints[key]?' · Cosmetic halo':'')))
+  }
+  $('#trait-results').innerHTML='<p>'+rows.length+' adaptations</p>'+rows.join('')
+ }
+ for(const id of ['organism','grade','trait-search'])$('#'+id).oninput=list
+ list()
 }
 function adaptationBar(){
  const owned=[...S.bossTraits,...S.traits]
@@ -228,11 +271,7 @@ function adaptationBar(){
  const icons=owned.slice(0,5).map(key=>{
    const boss=typeof key==='string'
    const text=(boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:adaptationDetails(key)).join(' · ')
-   const i=boss?Object.keys(bossAdaptations).indexOf(key):key
-   const lobes=3+i%5
-   const shape=Array.from({length:lobes},(_,j)=>
-     `<ellipse cx="14" cy="7.8" rx="${2+i%3}" ry="5" transform="rotate(${360*j/lobes} 14 14)"/>`).join('')
-   return `<span title="${text}" class="${boss?'apex':''}"><svg viewBox="0 0 28 28" aria-hidden="true">${shape}<circle cx="14" cy="14" r="3.2"/></svg>${counting&&key===8?'<b class="charge">'+(S.chloroplast||0)+'</b>':''}</span>`
+   return `<span title="${text}" class="${boss?'apex':''}">${traitIcon(key)}${counting&&key===8?'<b class="charge">'+(S.chloroplast||0)+'</b>':''}</span>`
  }).join('')
  return `<button class="adaptations" aria-label="Inspect ${owned.length} adaptations" onclick="popup('Adaptations',passives())">${icons}${owned.length>5?'+'+(owned.length-5):''}</button>`
 }
@@ -263,7 +302,7 @@ function inventory(){
     btn('Discard','discardVesicle('+i+')')+'</div>'
  }).join('')
  popup('Vesicles · '+S.bag.length+' / '+capacity,
-   '<p>Use once during combat without spending energy. Find vesicles after battles, in events or at shops.</p>'+
+   '<p>Use once during combat without spending energy. Find vesicles after battles, in events or at shops. Combat drop chance · '+(S.event===10&&S.phase==='fight'?100:S.vesicleChance??30)+'%.</p>'+
    (slots||'<p>Your vesicle slots are empty.</p>'))
 }
 function discardVesicle(i){
@@ -598,8 +637,7 @@ function tideView(spinning=false){
  <div class="tide-outcome" role="status"><strong>${heading}</strong><p>${spinning?'':message}</p></div></section>`+
  (spinning||!S.hp?'<button disabled class="tide-wait" aria-hidden="true">Continue</button>':pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
 }
-// Pearl archive (8) is a rare map node. Echo (13) owns a fixed slot on
-// the last map. All other discoveries are drawn without replacement.
+// Legacy maps placed Pearl Archive separately. New maps roll the merchant independently.
 const sharedEvents=[2,3,15]
 const localEvents=[[0,4,6,7,17],[5,10,11,16],[1,9,14,18],[12,13,19]]
 const encounters={}

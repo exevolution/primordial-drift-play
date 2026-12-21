@@ -7,7 +7,7 @@ const phaseNames={fight:'Combat',reward:'Gene reward',map:'Map',shop:'Shop',camp
 
 function snapshot(run){
  return {format:1,run,progress:{xp:cells.map((_,k)=>classXP(k)),depth:profile.depth,
-  seen:profile.seen,imprints:profile.imprints||{},credited:profile.lastXP?.run===run.runID?profile.lastXP.node:0}}
+  seen:profile.seen,groups:profile.groups||[],imprints:profile.imprints||{},credited:profile.lastXP?.run===run.runID?profile.lastXP.node:0}}
 }
 function checkSave(data){
  const check=valid=>{if(!valid)throw Error('Invalid save')}
@@ -33,23 +33,27 @@ function checkSave(data){
  }
  inspect(data)
  const {run:r,progress:p}=data
- check(data.format===1&&obj(r)&&obj(p)&&[7,8].includes(r.version))
+ check(data.format===1&&obj(r)&&obj(p)&&[7,8,9].includes(r.version))
+ const total=runLength(r)
+ check(r.vesicleChance==null||int(r.vesicleChance,0,100))
+ if(r.version>=9)check(int(r.floorWins,0,13)&&int(r.streak,0,13))
+ check(!p.groups||list(p.groups,key=>typeof key==='string'&&/^[0-3]_/.test(key)&&groupCatalog(+key[0]).has(key)))
  check(int(r.runID,1,Number.MAX_SAFE_INTEGER)&&int(r.seed)&&int(r.randomState)&&int(r.kind,0,2))
- check(int(r.depth,0,maxDepth)&&int(r.n,1,50)&&int(r.max,1)&&int(r.hp,1,r.max)&&int(r.dna))
+ check(int(r.depth,0,maxDepth)&&int(r.n,1,total)&&int(r.max,1)&&int(r.hp,1,r.max)&&int(r.dna))
  check(typeof r.phase==='string'&&Object.hasOwn(phaseNames,r.phase)&&['Hunt','Elite','Boss'].includes(r.rank))
- check(list(p.xp,n=>int(n,0,milestones.at(-1)),3,3)&&int(p.depth,0,maxDepth)&&int(p.credited,0,50))
+ check(list(p.xp,n=>int(n,0,milestones.at(-1)),3,3)&&int(p.depth,0,maxDepth)&&int(p.credited,0,total))
  check(list(p.seen,prey)&&obj(p.imprints)&&Object.entries(p.imprints).every(([k,v])=>/^[012]$/.test(k)&&boss(v)&&imprints[v]))
  check(list(r.deck,gene,1)&&list(r.traits,trait)&&list(r.bossTraits,boss)&&list(r.bag,fluid,0,capacity))
- check(list(r.path,x=>int(x,0,4),r.n-1,50)&&r.path.length===(r.phase==='map'?r.n-1:r.n))
+ check(list(r.path,x=>int(x,0,4),r.n-1,total)&&r.path.length===(r.phase==='map'?r.n-1:r.n))
  check(list(r.waters,col=>list(col,node=>obj(node)&&int(node.lane,0,4)&&list(node.from,x=>int(x,0,4))&&
   typeof node.x==='number'&&typeof node.y==='number'&&Object.hasOwn(nodeNames,node.type)&&
-  (!['hunt','elite','boss'].includes(node.type)||list(node.ids,prey,1,5))&&
-  (node.type!=='find'||int(node.event,0,19)||Object.hasOwn(encounters,node.event)),1,5),50,50))
+  (!['hunt','elite','boss'].includes(node.type)&&!(r.version>=9&&node.type==='find')||list(node.ids,prey,1,5))&&
+  (node.type!=='find'||r.version>=9||int(node.event,0,19)||Object.hasOwn(encounters,node.event)),1,5),total,total))
  for(const [i,col] of r.waters.entries()){
   check(col.some(node=>(i===0||i>r.path.length||node.from.includes(r.path[i-1]))&&(i>=r.path.length||node.lane===r.path[i])))
  }
- check(regions.every(region=>r.waters[region.end-1][0].type==='boss'))
- check(!r.visits||list(r.visits,v=>int(v.floor,0,3)&&int(v.id)&&int(v.n,1,50)))
+ check(regions.every((region,z)=>r.waters[floorEnd(z,r)-1][0].type==='boss'))
+ check(!r.visits||list(r.visits,v=>int(v.floor,0,3)&&int(v.id)&&int(v.n,1,total)))
  check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5)&&Number.isFinite(r.rareMeter))
  check(['pile','spent','hand','banished'].every(k=>list(r[k],gene))&&list(r.log,v=>typeof v==='string'))
  check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
@@ -71,7 +75,7 @@ function checkSave(data){
 // Regenerate only an exact match to the v8 map. Preserve legacy maps in full.
 async function encodeSave(data){
  const run={...data.run}
- if(run.version===8&&JSON.stringify(run.waters)===JSON.stringify(buildMap(run)))run.waters=null
+ if(run.version>=8&&JSON.stringify(run.waters)===JSON.stringify(buildMap(run)))run.waters=null
  const json=JSON.stringify({...data,run})
  if(json.length>saveLimit)throw Error('Save too large')
  const stream=new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))
@@ -98,11 +102,11 @@ async function decodeSave(text){
   json+=decoder.decode(value,{stream:true})
  }
  const data=JSON.parse(json+decoder.decode())
- if(data.run?.version===8&&data.run.waters===null&&Number.isInteger(data.run.seed))data.run.waters=buildMap(data.run)
+ if(data.run?.version>=8&&data.run.waters===null&&Number.isInteger(data.run.seed))data.run.waters=buildMap(data.run)
  return checkSave(data)
 }
 function runSummary(r){
- return '<strong>'+cells[r.kind][0]+' · '+r.n+'/50 · '+phaseNames[r.phase]+'</strong><br>'+
+ return '<strong>'+cells[r.kind][0]+' · '+r.n+'/'+runLength(r)+' · '+phaseNames[r.phase]+'</strong><br>'+
   r.hp+'/'+r.max+' HP · '+r.dna+' DNA · '+r.deck.length+' genes<br>Depth '+r.depth+' · Seed '+r.seed
 }
 function transferSave(input=''){
@@ -155,7 +159,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.4.8#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.5.0#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}
@@ -179,6 +183,7 @@ function importRun({run,progress},expected,status){
   return
  }
  const next={...profile,depth:Math.max(profile.depth,progress.depth),
+  groups:[...new Set([...(profile.groups||[]),...(progress.groups||[])])],
   seen:[...new Set([...profile.seen,...progress.seen])],
   imprints:{...progress.imprints,...profile.imprints},
   xp:cells.map((_,k)=>Math.max(classXP(k),progress.xp[k]))}

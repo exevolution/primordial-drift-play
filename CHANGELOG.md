@@ -4,7 +4,18 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.8 Alpha · 2026-12-20
+## v0.5.0 Alpha · 2026-12-21
+
+- New runs span four 13-node floors. Each begins with one normal battle, offers treasure at node 6, guarantees a campfire at node 12 and ends with a boss. Older saves keep their 50-node maps.
+- Travel along connected paths over the arena in under a second. See the defeated boss when starting a new floor. Turn Motion off for instant travel.
+- Normal fights use the easy pool for the first three wins on floor one and two on later floors. Elites can appear from node 5 and never advance this count.
+- Node 3 is randomized. Consecutive camps, elites or shops are excluded, as are two shops branching from one node.
+- Event rooms can lead to a normal fight (10% plus 10 points per peaceful step, capped at 95%), a merchant (3%), treasure (2%) or a floor event. Pearl Archive joins the Thermal Vents pool. The Shallows rematch is a possible fourth-floor event.
+- Treasure offers an adaptation and a 50% chance of extra DNA.
+- Vesicle drops start at 30% and reset after each boss. Add 10 percentage points after a miss and subtract 10 after a drop. Check Vesicles for the current chance.
+- Browse adaptation sources and boss rewards in the Adaptation Library. Inspect owned adaptations with icons and counters. Discover encounter groups in the Bestiary and take them along in save transfers.
+
+## [v0.4.8 Alpha](https://github.com/exevolution/primordial-drift-play/commit/0c4722830d4875de5fa3a7fa6ff38b219dbb8e50) · 2026-12-20
 
 - Reactive Gel grants Guard once each time you gain Mass, regardless of the amount. Stiff Gel still grants 1 Guard per Mass.
 - Metabolic Rush is now Rare and still exhausts on play. Fossilize moves to Uncommon to keep the same number of skills at each rarity. Existing decks keep their cards.

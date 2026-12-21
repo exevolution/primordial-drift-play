@@ -19,13 +19,14 @@ const alliances=[
  {name:'Furnace choir',ids:[16,38,40]}, // shell and group healing
  {name:'Last embers',ids:[24,40,23]}   // revivals feed Black Sun
 ]
-function buildMap(run){
+// Retain the exact generator for compact v8 save links.
+function legacyMap(run){
  // Mix neighboring seed values before drawing the first lane.
  const random=rng(Math.imul(run.seed^0x4731bd83,2654435761)),waters=[]
  const pick=list=>list[Math.floor(random()*list.length)]
  const bonusCamps=sample(run.seed+65,[0,1,2,3]).slice(0,2)
  for(const [z,region] of regions.entries()){
-  const start=firstNode(z),length=region.end-start+1
+  const start=firstNode(z,run),length=legacyEnds[z]-start+1
   const lanes=[0,1,2,3,4],isolated=random()<.085?pick([0,4]):-1
   const danger=pick(lanes),safe=(danger+2)%5
   const forms=sample(run.seed+z*977,huntForms)
@@ -38,7 +39,7 @@ function buildMap(run){
   const echoLane=pick(lanes),rareLane=pick(lanes)
   const events=eventPools[z].filter(id=>id!==13)
   for(let j=0;j<length;j++){
-   const n=start+j,last=n===region.end
+   const n=start+j,last=n===legacyEnds[z]
    const column=[]
    for(const lane of (last||n===1?[2]:lanes)){
     let from=n===1?[]:last?lanes.slice():waters.at(-1).length===1?[2]:[lane]
@@ -88,9 +89,88 @@ function buildMap(run){
  }
  return waters
 }
-const floorBoss=()=>S.waters[regions[zone()].end-1][0].ids[0]
-const nodeNames={rare:'Rare discovery',hunt:'Hunt',elite:'Elite combat',find:'Event',camp:'Campfire',shop:'Shop',boss:'Boss'}
+const mapWeights={hunt:53,find:22,camp:12,elite:8,shop:5}
+function eliteGroup(region,id){
+ const escort=({42:1,44:6,48:0,46:2,25:0,29:1})[id]
+ return escort==null?[id]:[id,region.residents[escort]]
+}
+function buildMap(run){
+ if(run.version<9)return legacyMap(run)
+ const random=rng(Math.imul(run.seed^0x4731bd83,2654435761)),waters=[]
+ const pick=list=>list[Math.floor(random()*list.length)]
+ const lanes=[0,1,2,3,4]
+ for(const [z,region] of regions.entries()){
+  const isolated=random()<.085?pick([0,4]):-1
+  const bridges=sample(run.seed+z*613,[3,4,5,6,7,8,9,10,11])
+  const forms=sample(run.seed+z*977,huntForms)
+  const guestStep=pick([5,7,8,9,10,11]),guestLane=pick(lanes)
+  for(let step=1;step<=13;step++){
+   const single=step===1||step===13,previous=waters.at(-1)
+   const column=(single?[2]:lanes).map(lane=>({
+    lane,from:!previous?[]:previous.length===1?[2]:single?lanes.slice():[lane],
+    x:4+(step-1)*92/12,y:single?50:10+20*lane+(random()-.5)*6
+   }))
+   // Complete all links before testing parent and sibling constraints.
+   if(step>=3&&!single)for(let i=0;i<4;i++){
+    if(i===isolated||i+1===isolated||step!==bridges[i]&&random()>.13)continue
+    if(random()<.5)column[i].from.push(i+1)
+    else column[i+1].from.push(i)
+   }
+   const shopParents=new Set()
+   for(const node of sample(Math.floor(random()*4294967296),column)){
+    if(step===1)node.type='hunt'
+    else if(step===6)node.type='treasure'
+    else if(step===12)node.type='camp'
+    else if(step===13)Object.assign(node,{type:'boss',ids:[pick(region.bosses)]})
+    else{
+     const parents=previous.filter(p=>node.from.includes(p.lane))
+     const choices=Object.entries(mapWeights).filter(([type])=>{
+      if(type==='hunt'||type==='find')return true
+      if(type==='elite'&&step<5||type==='camp'&&step===11)return false
+      if(type==='shop'&&node.from.some(i=>shopParents.has(i)))return false
+      return !parents.some(p=>p.type===type)
+     })
+     let ticket=random()*choices.reduce((sum,[,w])=>sum+w,0)
+     node.type=choices.find(([,w])=>(ticket-=w)<0)[0]
+     if(node.type==='shop')node.from.forEach(i=>shopParents.add(i))
+     if(node.type==='elite')node.ids=eliteGroup(region,pick(region.elites))
+    }
+    if(node.type==='hunt'||node.type==='find'){
+     const guest=step===guestStep&&node.lane===guestLane
+     node.ids=guest?alliances[z].ids:forms[2*(step-1)+Math.floor(random()*2)].map(i=>region.residents[i])
+     if(guest)node.link=alliances[z].name
+     if(step===1)Object.assign(node,openingFight(run,z,0))
+    }
+   }
+   waters.push(column)
+  }
+ }
+ return waters
+}
+function openingFight(run,z,wins){
+ const recipe=sample(run.seed+z*317,openingForms)[wins]
+ return {easy:true,ids:recipe.map(i=>regions[z].residents[i])}
+}
+function isOpening(){return S.version>=9&&S.floorWins<(zone()===0?3:2)}
+function hunt(node){
+ const battle=isOpening()?openingFight(S,zone(),S.floorWins):node
+ fight(battle.ids,battle)
+}
+function roomOutcome(streak,roll){
+ if(roll<.03)return 'shop'
+ if(roll<.05)return 'treasure'
+ return roll<Math.min(100,15+10*streak)/100?'hunt':'find'
+}
+function treasure(){
+ S.treasureDNA=rollRun()<.5?5+zone()+Math.floor(rollRun()*(11-zone())):0
+ S.dna+=S.treasureDNA
+ S.rank='Hunt'
+ offerAdaptation()
+}
+const floorBoss=()=>S.waters[floorEnd(zone())-1][0].ids[0]
+const nodeNames={treasure:"Treasure",rare:'Rare discovery',hunt:'Hunt',elite:'Elite combat',find:'Event',camp:'Campfire',shop:'Shop',boss:'Boss'}
 const nodeShapes={
+ treasure:'M2 10l3-6h14l3 6v10H2z M2 10h20 M10 10v4h4v-4',
  rare:'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z',
  hunt:'M3 3l4 1 12 13-2 2L4 7z M4 21l4-4m-5-1 5 5M21 3l-4 1-3 4 2 2 4-3zM10 14l-3 3m14-1-5 5m2-3 3 3',
  elite:'M12 1l3 5 6-2-1 8-8 10-8-10-1-8 6 2z M8 10l4 6 4-6-4 2z',
@@ -109,18 +189,24 @@ function openRoute(node){
 function chart(overlay=false){
  const from=firstNode(zone())
  let lines='',nodes=''
- for(let n=from;n<=regions[zone()].end;n++){
+ const crossing=from>1&&S.version>=9
+ if(crossing){
+  const boss=S.waters[from-2][0].ids[0],label=foes[boss][0]+' · Defeated'
+  nodes+='<button disabled class="node boss fallen" style="left:4%;top:50%" title="'+label+'" aria-label="'+label+'">'+nodeIcon('boss')+'</button>'
+ }
+ const pos=p=>crossing?{x:11+(p.x-4)*85/92,y:p.y}:p
+ for(let n=from;n<=floorEnd(zone());n++){
    for(const node of S.waters[n-1]){
-     const {lane,x,y,type}=node
+     const {lane,type}=node,{x,y}=pos(node)
      const onMap=S.phase==='map'
      const past=n<S.n||n===S.n&&!onMap
      const current=n===S.n&&openRoute(node)&&!past
-     if(n>from)for(const pre of node.from){
-       const a=S.waters[n-2].find(p=>p.lane===pre)
+     if(n>from||crossing)for(const pre of node.from){
+       const a=n===from?{x:4,y:50}:pos(S.waters[n-2].find(p=>p.lane===pre))
        const lit=S.path[n-2]===pre&&(past?S.path[n-1]===lane:current)
        const ahead=!overlay&&n===S.n+1&&pre===preview
        const dx=(x-a.x)*.44
-       lines+=`<path class="${lit?'lit':ahead?'ahead':''}" d="M${a.x} ${a.y} C${a.x+dx} ${a.y} ${x-dx} ${y} ${x} ${y}"/>`
+       lines+=`<path class="${lit?'lit':ahead?'ahead':''} ${current&&lit&&lane===preview?'travel-edge':''}" d="M${a.x} ${a.y} C${a.x+dx} ${a.y} ${x-dx} ${y} ${x} ${y}"/>`
      }
      const selected=current&&preview===lane
      const visited=past&&S.path[n-1]===lane
@@ -131,7 +217,7 @@ function chart(overlay=false){
    }
  }
  return `<div class="map-scroll"><div class="chart"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>
- <div class="legend">${Object.entries(nodeNames).map(([k,name])=>'<span class="'+k+'">'+nodeIcon(k)+name+'</span>').join('')}</div>`
+ <div class="legend">${Object.entries(nodeNames).filter(([k])=>k!==(S.version>=9?'rare':'treasure')).map(([k,name])=>'<span class="'+k+'">'+nodeIcon(k)+name+'</span>').join('')}</div>`
 }
 function selectRoute(lane){
  if(busy||S.phase!=='map')return
@@ -140,10 +226,10 @@ function selectRoute(lane){
 // Commit the encounter actually shown, including a substitution, on entry.
 // The current node stays eligible on resume, even after declining a choice.
 function selectEvent(z,step,preferred,visits=S.visits||[]){
- const pool=eventPools[z]
+ const pool=S.version>=9?eventPools[z].map(id=>id===14?8:id):eventPools[z]
  const seen=id=>visits.some(v=>v.id===id&&(v.floor===z||!sharedEvents.includes(id)))
- const allowed=id=>(id!==13||preferred===13)&&
-  (step>=4||![10,13].includes(id)||S.version<8&&preferred===id)&&!seen(id)&&eventForRun(id)===id
+ const allowed=id=>(S.version>=9||id!==13||preferred===13)&&
+  (step>=(S.version>=9?5:4)||![10,13].includes(id)||S.version<8&&preferred===id)&&!seen(id)&&eventForRun(id)===id
  if(preferred!=null){
   // Old maps can have a discovery that has since moved to another floor.
   const id=eventForRun(preferred)
@@ -162,6 +248,7 @@ function enterEvent(node){
  if(id==null)return advance()
  S.visits.push({floor,id,n:S.n})
  S.event=id
+ if(id===13&&S.version>=9)S.challenger=regions[0].bosses[Math.floor(rollRun()*3)]
  if(id===10)S.challenger=regions[floor].elites[Math.floor(rollRun()*3)]
  if(id===undertow.id)return resolveUndertow()
  if(id===0||id===1)S.sample=randomVesicle()
@@ -171,13 +258,39 @@ function enterRoute(){
  if(busy||S.phase!=='map')return
  const node=S.waters[S.n-1].find(p=>p.lane===preview&&openRoute(p))
  if(!node)return
+ if(motion&&typeof document.createElement==='function'){
+  const chart=root.querySelector('.chart'),edge=chart?.querySelector('.travel-edge')
+  if(edge){
+   const dot=document.createElement('i')
+   dot.className='traveller'
+   const length=edge.getTotalLength()
+   const frames=Array.from({length:41},(_,i)=>{
+    const p=edge.getPointAtLength(length*i/40)
+    return {left:p.x+'%',top:p.y+'%'}
+   })
+   chart.append(dot);busy=true;root.inert=true
+   const finish=()=>{root.inert=false;busy=false;dot.remove();arrive(node)}
+   dot.animate(frames,{duration:fast?240:680,easing:'ease-in-out',fill:'both'}).finished.then(finish,finish)
+   return
+  }
+ }
+ arrive(node)
+}
+function arrive(node){
  S.path[S.n-1]=node.lane
- if(node.ids)return fight(node.ids,node)
+ const room=S.version>=9&&node.type==='find'
+ const type=room?roomOutcome(S.streak,rollRun()):node.type
+ if(type==='hunt')return hunt(node)
+ if(type==='boss'||type==='elite')return fight(node.ids,node)
+ if(type==='treasure')return treasure()
  S.challenger=node.challenger
- S.phase=node.type
- if(node.type==='rare')return rareDiscovery()
- if(node.type==='find')return enterEvent(node)
- if(node.type==='shop')S.shop=newShop()
+ S.phase=type
+ if(type==='rare')return rareDiscovery()
+ if(type==='find')return enterEvent(node)
+ if(type==='shop'){
+  if(room)S.event=14
+  S.shop=newShop()
+ }
  sound('enter');render()
 }
 function mapView(){
@@ -185,11 +298,11 @@ function mapView(){
  const node=options.find(p=>p.lane===preview)||options.find(p=>p.lane===1)||options[0]
  preview=node.lane
  const {type}=node
- const label=({rare:'Discover',find:'Explore',camp:'Make camp',shop:'Visit shop'})[type]||'Enter battle'
- return `<section><small>Floor ${zone()+1} of 4 · ${regions[zone()].theme}</small><h2 class="big">${zones[zone()]}</h2><p class="bossline">Boss · ${foes[floorBoss()][0]}</p></section>
+ const label=({treasure:'Open treasure',rare:'Discover',find:'Explore',camp:'Make camp',shop:'Visit shop'})[type]||'Enter battle'
+ return `<div class="drift-back" inert aria-hidden="true">${cell(S.kind,unit()[1])}</div><div class="travel-map"><section><small>Floor ${zone()+1} of 4 · ${regions[zone()].theme}</small><h2 class="big">${zones[zone()]}</h2><p class="bossline">Boss · ${foes[floorBoss()][0]}</p></section>
  ${chart()}<div class="destination ${type}"><div class="seal">${nodeIcon(type)}</div>
- <section><small>Node ${S.n} · Selected</small><h2>${node.link||nodeNames[type]}</h2><div>${node.easy?'Opening fight':type==='elite'?'Gene choice + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
- ${btn(label+'　›','enterRoute()','gold')}</div>`
+ <section><small>Node ${S.n} · Selected</small><h2>${(type==='hunt'&&!isOpening()&&node.link)||nodeNames[type]}</h2><div>${type==='treasure'?'Adaptation · 50% chance of DNA':type==='hunt'&&(node.easy||isOpening())?'Opening fight':type==='elite'?'Gene choice + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
+ ${btn(label+'　›','enterRoute()','gold')}</div></div>`
 }
 function viewMap(){
  popup(zones[zone()]+' · '+foes[floorBoss()][0],'<canvas class="map-water" aria-hidden="true"></canvas>'+chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at campfires. Prune at shops and select events.</p>')

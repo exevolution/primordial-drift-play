@@ -634,3 +634,22 @@ dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
 .procession svg{position:absolute;width:min(78vw,44vh);left:100%;animation:passage 12s 5s linear both}
 @keyframes passage{0%{transform:translate(0,0)}25%{transform:translate(calc(-25vw - 25%),5%)}50%{transform:translate(calc(-50vw - 50%),-4%)}75%{transform:translate(calc(-75vw - 75%),5%)}100%{transform:translate(calc(-100vw - 100%),0)}}
 @media(prefers-reduced-motion:reduce){.procession svg{animation:none}}
+
+.travel-map{display:flex;flex-direction:column;align-items:center;gap:1.4vh;width:min(98vw,1500px);padding:1em .4em;border:1px solid #78e8dc42;border-radius:1.3em;background:linear-gradient(#061926bc,#02101dc9);box-shadow:0 18px 80px #0005}
+.drift-back{position:fixed;inset:0;pointer-events:none;display:flex;align-items:center;padding-left:3vw}
+.drift-back .cell{width:min(34vw,50vh);opacity:.72;animation:swim 5.5s infinite ease-in-out}
+.travel-map,.travel-map .legend{position:relative}
+.treasure{--tone:#ffe488}
+.node.fallen{opacity:.76;filter:grayscale(1)}
+.node.fallen:after{content:'';position:absolute;width:125%;height:3px;top:47%;left:-12%;background:white;transform:rotate(-45deg)}
+.traveller{position:absolute;pointer-events:none;z-index:8;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:#fffce3;box-shadow:0 0 0 5px #7efed873,0 0 22px 9px #4fffd7}
+.formations,.trait-row,.passives{text-align:left}
+.formations{margin:1em 0;line-height:1.65}
+.formations summary{cursor:pointer;color:var(--gold)}
+.trait-row{display:grid;grid-template-columns:3.2em 1fr;gap:1em;border-bottom:1px solid #89dace33;padding:1em 0;line-height:1.48}
+.trait-row>div{text-align:center;color:#8ef8df;font-variant-numeric:tabular-nums}
+.trait-row.apex>div{color:var(--gold)}
+.trait-row svg{display:block;width:2.6em;margin:auto;stroke:currentColor;fill:#88fff51a;stroke-width:1.4}
+.trait-row small{display:block;text-transform:none;letter-spacing:normal;font-size:.9em;margin-top:.4em;color:#accad1}
+#trait-search{background:#051925;color:white;padding:.65em;border:1px solid #548084;border-radius:.45em;font:inherit;max-width:100%}
+@media(max-width:830px){header .adaptations{display:flex}header .adaptations span:not(:first-child){display:none}.travel-map{padding:.5em 0}}

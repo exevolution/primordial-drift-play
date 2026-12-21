@@ -22,15 +22,33 @@ if(/^\d{1,10}$/.test(params.get('seed'))&&+params.get('seed')<=4294967295){
   else lockedDepth=level
  }
 }
+const groupKey=(z,ids)=>z+'_'+ids.slice().sort((a,b)=>a-b).join('_')
+function groupCatalog(z){
+ const r=regions[z]
+ const groups=[...openingForms,...huntForms].map(form=>form.map(i=>r.residents[i]))
+ groups.push(alliances[z].ids,...r.elites.map(id=>eliteGroup(r,id)),...r.bosses.map(id=>[id]))
+ if(eventPools[z].includes(10))groups.push(...r.elites.map(id=>[id]))
+ if(z===3)groups.push(...regions[0].bosses.map(id=>[id]))
+ return new Map(groups.map(ids=>[groupKey(z,ids),ids]))
+}
+function groupList(z){
+ const groups=groupCatalog(z),seen=[...groups].filter(([key])=>profile.groups?.includes(key))
+ return '<details class="formations"><summary>Encounter groups · '+seen.length+' / '+groups.size+'</summary>'+
+  seen.map(([,ids])=>'<div>'+[...new Set(ids)].map(id=>foes[id][0]+' × '+ids.filter(x=>x===id).length).join(' · ')+'</div>').join('')+
+  '<small>'+(groups.size-seen.length)+' undiscovered</small></details>'
+}
 function discover(ids){
  let changed=false
+ const key=groupKey(zone(),ids)
+ profile.groups??=[]
+ if(!profile.groups.includes(key)&&groupCatalog(zone()).has(key)){profile.groups.push(key);changed=true}
  for(const id of ids)if(!profile.seen.includes(id)){profile.seen.push(id);changed=true}
  if(changed)saveProfile()
 }
 function recordRun(run,result){
  if(run.runID&&profile.history.some(h=>h.runID===run.runID))return
  const {runID,seed,kind,n,deck,traits,bossTraits,depth=0,defeated}=run
- profile.history.unshift({runID,seed,kind,n,deck,traits,bossTraits,depth,defeated,result})
+ profile.history.unshift({length:runLength(run),runID,seed,kind,n,deck,traits,bossTraits,depth,defeated,result})
  profile.history.length=Math.min(30,profile.history.length)
  if(result==='Victory')profile.depth=Math.max(profile.depth,Math.min(maxDepth,depth+1))
  saveProfile()
@@ -62,7 +80,7 @@ function historyView(){
  const items=profile.history.map((h,i)=>{
   const genes=h.deck.map(id=>cardName(id,h.kind))
   const perks=[...(h.traits||[]).map(j=>traits[j][0]),...(h.bossTraits||[]).map(j=>bossAdaptations[j][0])]
-  return '<details><summary>'+h.result+' · '+cells[h.kind][0]+' · '+h.n+'/50 · Depth '+h.depth+'</summary><p>Seed '+h.seed+' · '+(h.defeated||0)+' prey</p><p>'+genes.join(', ')+'</p><p>Adaptations · '+(perks.join(', ')||'None')+'</p>'+btn('Copy run link','shareSeed(profile.history['+i+'])')+'</details>'
+  return '<details><summary>'+h.result+' · '+cells[h.kind][0]+' · '+h.n+'/'+(h.length||50)+' · Depth '+h.depth+'</summary><p>Seed '+h.seed+' · '+(h.defeated||0)+' prey</p><p>'+genes.join(', ')+'</p><p>Adaptations · '+(perks.join(', ')||'None')+'</p>'+btn('Copy run link','shareSeed(profile.history['+i+'])')+'</details>'
  })
  popup('Drift history',items.join('')||'<p>Completed and retired runs will appear here.</p>')
 }
@@ -175,7 +193,7 @@ function annotation(el,id){
  note.textContent=open?'“'+marginalia[id]+'”':foes[id][3]+specialNote(id)
 }
 function bestiary(){
- const sections=regions.map(r=>'<h3>'+r.name+'</h3><div class="catalog">'+
+ const sections=regions.map((r,z)=>'<h3>'+r.name+'</h3>'+groupList(z)+'<div class="catalog">'+
   [...r.residents,...r.elites,...r.bosses].map(id=>profile.seen.includes(id)?
    '<article><button class="plate" aria-label="'+foes[id][0]+'" aria-pressed="false" onclick="annotation(this,'+id+')">'+enemy(id)+'</button><strong>'+foes[id][0]+'</strong><small>'+encounterRank(id)+'</small><p>'+foes[id][3]+specialNote(id)+'</p></article>':
    '<article class="unknown">◇<small>'+encounterRank(id)+'</small></article>').join('')+'</div>')
@@ -184,10 +202,10 @@ function bestiary(){
 function background(){
  const scene=root.dataset.scene,water=$('#water')
  if(!S||scene==='menu'||scene==='won'||scene==='lost')return paintWater(water,'surface')
- const z=zone(),inCombat=scene==='fight'
+ const z=zone(),inCombat=scene==='fight'||scene==='map'
  // Rotate after a win, with a different starting view per floor and seed.
  // No game RNG is consumed and resuming a battle keeps the same view.
- const angle=inCombat?((S.seed>>>(5*z))+S.kills)%perspectives.length:0
+ const angle=inCombat?((S.seed>>>(5*z))+Math.max(0,S.kills-(scene==='map'?1:0)))%perspectives.length:0
  paintWater(water,inCombat?'fight':'map',z,angle)
  const inset=$('#modal[open] .map-water')
  if(inset)paintWater(inset,'map',z)
@@ -264,12 +282,12 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.8 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.0 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
- <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/50','resume()','gold'):''}</footer>
- <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn(progressLabel(i),'progression(selected)','growth-link')}${btn('Gene library','library(selected)')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}${btn('Transfer save','transferSave()')}</nav>`)
+ <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run),'resume()','gold'):''}</footer>
+ <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn(progressLabel(i),'progression(selected)','growth-link')}${btn('Gene library','library(selected)')}${btn('Adaptation library','adaptationLibrary()')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}${btn('Transfer save','transferSave()')}</nav>`)
 }
 function resume(){
  S=cache()
@@ -304,7 +322,7 @@ function begin(confirmed=false){
  specimenTaps=0
  sound('enter')
  const seed=seedChoice??Math.floor(Math.random()*4294967296)
- S={version:8,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
+ S={version:9,vesicleChance:30,streak:0,floorWins:0,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
  S.waters=buildMap(S)
  fight(S.waters[0][0].ids,S.waters[0][0])
 }
@@ -674,21 +692,29 @@ function end(){
  S.hand=retained
  draw(drain,slow)
 }
+// Resolve once at victory. Taking, swapping or leaving the sample cannot reroll it.
+function combatVesicle(){
+ const chance=S.vesicleChance??30
+ const dropped=S.event===10||rollRun()<chance/100
+ S.vesicleChance=S.rank==='Boss'?30:Math.max(0,Math.min(100,chance+(dropped?-10:10)))
+ return dropped?randomVesicle():null
+}
 function check(){
  if(S.hp<=0){S.phase='lost';sound('loss');render();return}
  settle()
  if(alive().length){render();return}
- if(S.rank==='Hunt')S.normal++
+ if(S.rank==='Hunt'){S.normal++;if(S.version>=9)S.floorWins++}
+ if(S.version>=9)S.clearedFight=true
  S.defeated+=S.group.length
  S.kills++
  earnXP()
  S.gain=bossTrait('hunger')?0:(S.rank==='Boss'?25:S.rank!=='Hunt'?15:5+zone())+Math.floor(rollRun()*7)+5*has(12)
- S.sample=(S.event===10||rollRun()<.25)?randomVesicle():null
+ S.sample=combatVesicle()
  const feeding=S.rank==='Boss'?18:S.rank==='Elite'?5:3
  S.dna+=S.gain;S.food=bossTrait('echo')?0:Math.min(S.max-S.hp,feeding+has(5)*4);heal(S.food)
- S.choices=S.n===50?[]:geneChoices(S.rank)
+ S.choices=S.n===runLength(S)?[]:geneChoices(S.rank)
  S.phase='reward'
- if(S.n===50&&S.rank==='Boss'){
+ if(S.n===runLength(S)&&S.rank==='Boss'){
   S.phase='evolve';S.bossOffer=true;S.options=adaptationChoices(true)
  }
  busy=true;save();consume();setTimeout(()=>{
@@ -705,6 +731,11 @@ function next(i){
  advance()
 }
 function advance(){
+ if(S.version>=9){
+  S.streak=S.clearedFight?0:S.streak+1
+  if(S.n===floorEnd(zone()))S.floorWins=0
+  delete S.clearedFight;delete S.treasureDNA
+ }
  preview=null;S.n++;S.phase='map'
  delete S.unlocked;delete S.challenger;delete S.sample;delete S.event;delete S.bargain;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideCurse;delete S.tideTrait
  sound('route');render()
@@ -777,9 +808,9 @@ function tierCounts(ids){
 }
 function hpbar(n,max){return `<div class="bar"><i style="width:${100*Math.max(0,n)/max}%"></i><strong>${n} / ${max}</strong></div>`}
 function sessionMenu(){
- popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Transfer save','transferSave()')+btn('Copy seed link','shareSeed(S)')+btn(progressLabel(S.kind),'progression(S.kind)')+btn('Gene library','library(S.kind)')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+'</div>')
+ popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Transfer save','transferSave()')+btn('Copy seed link','shareSeed(S)')+btn(progressLabel(S.kind),'progression(S.kind)')+btn('Gene library','library(S.kind)')+btn('Adaptation library','adaptationLibrary()')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+'</div>')
 }
-function header(){return `<header><button class="session" onclick="sessionMenu()">☰ Menu</button><small>${zones[zone()]} · ${S.n}/50 <span class="apex-label">· ${foes[floorBoss()][0]}</span></small>${adaptationBar()}<div>${btn('Map','viewMap()')} ${btn('Vesicles · '+S.bag.length+'/'+capacity,'inventory()','bag')}　♥ ${Math.max(0,S.hp)}/${S.max}　◇ ${S.dna} DNA　${btn('Genome · '+S.deck.length,'deck()')}</div></header>`}
+function header(){return `<header><button class="session" onclick="sessionMenu()">☰ Menu</button><small>${zones[zone()]} · ${S.n}/${runLength(S)} <span class="apex-label">· ${foes[floorBoss()][0]}</span></small>${adaptationBar()}<div>${btn('Map','viewMap()')} ${btn('Vesicles · '+S.bag.length+'/'+capacity,'inventory()','bag')}　♥ ${Math.max(0,S.hp)}/${S.max}　◇ ${S.dna} DNA　${btn('Genome · '+S.deck.length,'deck()')}</div></header>`}
 function closeBox(){hideTip();$('#modal').close()}
 function popup(title,body){
  cancelAim();hideTip()
@@ -973,7 +1004,7 @@ function render(){
    try{localStorage.removeItem(key)}catch{}
    let win=S.phase==='won'
    recordRun(S,win?'Victory':'Defeat')
-   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / 50　·　${progressLabel(S.kind)}</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
+   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / ${runLength(S)}　·　${progressLabel(S.kind)}</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
  }
  save()
  let ui=header()
@@ -1003,11 +1034,11 @@ function guide(){
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
  <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Radiate grants 1 Light once per fight. Solar Flare deals 2 more damage per Light.</p>
  <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Secrete applies 1 Toxin once per fight. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
- <p>Swipe across a long hand or a map on mobile. The first two battles on every floor use the easy pool. ${huntRule} The four bosses guard nodes 12, 24, 37 and 50. Each floor has 12 local events and 3 shared ones. A shared event can return once per later floor. A rare discovery grants a choice of rare genes. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
+ <p>Swipe across a long hand or a map on mobile. The first three normal fights on floor one and first two on later floors use the easy pool. Elites do not count. ${huntRule} New runs have four floors of 13 nodes. Node 6 offers treasure and node 12 is a campfire. Event rooms start at 10% combat, rising 10 points per peaceful step to 95%. Shops take 3%, treasure 2%, and the rest are local events. Each floor has 12 local events and 3 shared ones. A shared event can return once per later floor. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Each path has at most six. Shops sell genes and vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
  <p>Symbiotic bloom requires ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${undertow.reward} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP rounded up, heal fully or receive one of ten equally likely curses. The HP loss can kill you. Prune curses at shops or a Salt filter.</p>
  <p><strong>Curse trades</strong> are optional. A named curse is guaranteed. A random curse is drawn only after you accept, with equal odds for each of the ten. For Glass Molt, selecting a gene confirms the trade. Close the picker to reconsider.</p>
- <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. A battle has a 25% chance of offering one. Take it before you leave the gene reward.</p>
+ <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. Combat drop chance starts at 30% and resets after each boss. A miss adds 10 percentage points and a drop subtracts 10, even if you leave it. Take it before you leave the gene reward.</p>
  <p><strong>Adaptations</strong> last for the whole drift. After picking or skipping your gene, an elite offers one adaptation. Each boss has its own trio. The final boss offers a cosmetic halo that stays with your organism. Ordinary rolls are 50% Common, 35% Uncommon and 15% Rare. An empty tier passes its odds to the remaining tiers proportionally. You may decline either reward. Review your adaptations in Genome. The fourth boss ends the drift.</p>
  <p><strong>Common</strong> genes cover your basic needs. <strong>Uncommon</strong> genes reward combinations. <strong>Rare</strong> genes can change how your organism fights. A + improves a card and keeps its rarity.</p>
  ${oddsTable()}
