@@ -4,7 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.5 Alpha · 2026-12-20
+## v0.4.6 Alpha · 2026-12-20
+
+- Upgraded genes now show their full name and + in bright spring green on cards and in drift history.
+
+## [v0.4.5 Alpha](https://github.com/exevolution/primordial-drift-play/commit/46c8bb1a2484024d783eb639ee712c4adf83e69d) · 2026-12-20
 
 - A few secrets are waiting in the drift. Have fun exploring.
 

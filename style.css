@@ -53,6 +53,7 @@ main:has(.arena){padding:9vh 1vw 4.7vh;gap:1.5vh;justify-content:center}
 .rarity i{font-style:normal;font-size:1.32em;line-height:1}
 .card .rarity:after,.card .rarity:before{content:'';width:1.15em;height:1px;background:var(--metal);opacity:.55}
 .card[data-tier="Rare"] .rarity{text-shadow:0 0 10px #ffbe5d99}
+.card strong.enhanced-name,.enhanced-name{color:#95ff89;text-shadow:0 1px 3px #031221,0 0 .6em #76ff652e}
 .card strong{line-height:1.08;font-size:1.15em;color:#f6f1e2}.card small{font-size:.67em;letter-spacing:.12em}
 .card span{min-height:4.2em;line-height:1.32;display:flex;flex-direction:column;justify-content:center;font-size:.96em;text-wrap:pretty}
 .art{width:100%;height:auto}.card .art{height:36%;min-height:0;flex:1 1 36%;object-fit:contain}
