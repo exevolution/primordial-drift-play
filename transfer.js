@@ -41,6 +41,11 @@ function checkSave(data){
  check(!p.groups||list(p.groups,key=>typeof key==='string'&&/^[0-3]_/.test(key)&&groupCatalog(+key[0]).has(key)))
  check(int(r.runID,1,Number.MAX_SAFE_INTEGER)&&int(r.seed)&&int(r.randomState)&&int(r.kind,0,2))
  check(int(r.depth,0,maxDepth)&&int(r.n,1,total)&&int(r.max,1)&&int(r.hp,1,r.max)&&int(r.dna))
+ if(r.runXP!=null){
+  const counts=r.runXP
+  check(obj(counts)&&int(counts.node,0,r.n)&&Object.keys(xpRates).every(rank=>int(counts[rank],0,counts.node)))
+  check(counts.Hunt+counts.Elite+counts.Boss<=counts.node&&counts.Boss<=4)
+ }
  check(typeof r.phase==='string'&&Object.hasOwn(phaseNames,r.phase)&&['Hunt','Elite','Boss'].includes(r.rank))
  check(list(p.xp,n=>int(n,0,milestones.at(-1)),3,3)&&int(p.depth,0,maxDepth)&&int(p.credited,0,total))
  check(list(p.seen,prey)&&obj(p.imprints)&&Object.entries(p.imprints).every(([k,v])=>/^[012]$/.test(k)&&boss(v)&&imprints[v]))
@@ -173,7 +178,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.5.4#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.6.0#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}

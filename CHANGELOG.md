@@ -4,7 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.5.4 Alpha · 2026-12-21
+## v0.6.0 Alpha · 2026-12-21
+
+- Each organism now has 15 levels. Start with 84 genes and unlock a themed trio at each level. Levels 5 and 11 grant three organism-specific adaptations each. The other 12 unlocks each add three genes.
+- Hunts earn 1 XP, elites 2 and bosses 3. Your level stays fixed during a run. Check pending XP in Menu. Victory and defeat both bank your total and show a breakdown, along with any unlocks for future runs. Retiring a run discards pending XP.
+- The first unlock takes 24 XP. Each step costs 6 XP more than the last. Existing saves keep their decks, adaptations and earned XP. The new thresholds put a former level 5 organism with 40 XP at level 2.
+- Hover or tap **Flurries** to learn how repeated hits interact with damage bonuses and Reflect. Tapping the underlined word leaves the card or adaptation unselected.
+
+## [v0.5.4 Alpha](https://github.com/exevolution/primordial-drift-play/commit/1f9a25c880455aa69ca9d12a4f119865eebcce40) · 2026-12-21
 
 - Popup titles and the close button stay visible while you scroll. The × in the top-right corner has a larger touch target.
 - Bubbles follow the travel marker. It rests at the destination for half a second before the node opens. The full transition takes one second or less. Motion off still skips travel.

@@ -5,9 +5,9 @@ const traitInfo=traits.map((_,i)=>{
  return {tier,kind:null,level:1,rules:{}}
 })
 function addTraits(kind,tier,rows){
- for(const [name,text,rules,level=1] of rows){
+ for(const [name,text,rules] of rows){
   traits.push([name,text])
-  traitInfo.push({tier,kind,rules,level})
+  traitInfo.push({tier,kind,rules,level:kind==null?1:unlockLevel(kind,name)})
  }
 }
 addTraits(null,0,[
@@ -49,33 +49,33 @@ addTraits(null,2,[
 addTraits(0,0,[
  ['Sticky foot','Gain 1 Mass on reshuffle.',{reshuffleMass:1}],
  ['Stiff gel','Gain 1 Guard per Mass gained after setup.',{gel:1}],
- ['Scab','Genes that cost HP grant 4 Guard.',{painGuard:4},2]
+ ['Scab','Genes that cost HP grant 4 Guard.',{painGuard:4}]
 ])
 addTraits(0,1,[
- ['Barbed skin','Create a Spine at the start of each turn.',{spawnTurn:1},3],
- ['Clinging film','Preserve up to 2 Mass between turns.',{keepMass:2},4]
+ ['Barbed skin','Create a Spine at the start of each turn.',{spawnTurn:1}],
+ ['Clinging film','Preserve up to 2 Mass between turns.',{keepMass:2}]
 ])
-addTraits(0,2,[['Colony mind','Gain 2 Mass after your first attack each turn.',{firstMass:2},5]])
+addTraits(0,2,[['Colony mind','Gain 2 Mass after your first attack each turn.',{firstMass:2}]])
 addTraits(1,0,[
  ['Sun cup','At 3+ Light gain 4 Guard each turn.',{litGuard:4}],
  ['Sunfleck','Gain 1 Light on reshuffle.',{cycleLight:1}],
- ['Slow lens','Delayed attacks deal 5 more damage.',{delayBoost:5},2]
+ ['Slow lens','Delayed attacks deal 5 more damage.',{delayBoost:5}]
 ])
 addTraits(1,1,[
- ['Green mirror','Draw 1 extra gene per 4 Light each turn.',{prism:1},3],
- ['Dusk prism','At 6+ Light, hits deal 3 more damage.',{rayBoost:3},4]
+ ['Green mirror','Draw 1 extra gene per 4 Light each turn.',{prism:1}],
+ ['Dusk prism','At 6+ Light, hits deal 3 more damage.',{rayBoost:3}]
 ])
-addTraits(1,2,[['Heliostat','Deal 1 damage per Light to all prey each turn.',{lightPulse:1},5]])
+addTraits(1,2,[['Heliostat','Deal 1 damage per Light to all prey each turn.',{lightPulse:1}]])
 addTraits(2,0,[
  ['Bitter coat','Gain 3 Guard when applying Toxin with a gene.',{toxinGuard:3}],
- ['Foul wake','Each reshuffle gives all prey 1 Toxin.',{cycleMist:1},2],
+ ['Foul wake','Each reshuffle gives all prey 1 Toxin.',{cycleMist:1}],
  ['Numbing fringe','Weak effects apply 1 more Weak.',{weakBonus:1}]
 ])
 addTraits(2,1,[
- ['Spore sac','Give each survivor 4 Toxin when prey dies.',{deathMist:4},2],
- ['Paralytic sac','Prey with 8+ Toxin deal 3 less damage per hit.',{venomWeak:3},3]
+ ['Spore sac','Give each survivor 4 Toxin when prey dies.',{deathMist:4}],
+ ['Paralytic sac','Prey with 8+ Toxin deal 3 less damage per hit.',{venomWeak:3}]
 ])
-addTraits(2,2,[['Venom gland','Apply 1 extra Toxin with each application.',{toxinAmp:1},5]])
+addTraits(2,2,[['Venom gland','Apply 1 extra Toxin with each application.',{toxinAmp:1}]])
 
 // Boss keys remain strings, including the original seven. A reward belongs
 // to the defeated boss, even when another species joined its formation.
@@ -202,7 +202,7 @@ function adaptationView(){
    const k=boss?Object.keys(bossAdaptations).indexOf(i):i
    const label=boss?(final?'Permanent halo':foes[S.id][0]):traitLabel(i)
    const badge='<small class="trait-tier" style="color:'+(imprints[i]||(!boss&&['#91e6dd','#a3bfff','#ffd97c'][traitInfo[i].tier])||'#ffd97c')+'">'+label+'</small>'
-   return btn(badge+artwork(k%7,k+41)+'<h2>'+name+'</h2><p>'+desc+'</p>'+
+   return btn(badge+artwork(k%7,k+41)+'<h2>'+name+'</h2><p>'+keywordText(desc)+'</p>'+
      (cost?'<div class="drawback">'+cost+'</div>':'')+'<small>Take adaptation</small>',
      boss?"adapt('"+i+"')":'adapt('+i+')','specimen adaptation'+(boss?' apex':''))
  }).join('')
@@ -235,7 +235,7 @@ function traitRow(key,source=''){
  }
  return `<article class="trait-row ${boss?'apex':''}"><div>${traitIcon(key)}<b>${counter}</b></div>
  <section><strong>${name}</strong> · ${boss?'Boss':traitLabel(key)}
- <div>${desc}</div>${down?'<div class="drawback">'+down+'</div>':''}
+ <div>${keywordText(desc)}</div>${down?'<div class="drawback">'+down+'</div>':''}
  ${source?'<small>'+source+'</small>':''}</section></article>`
 }
 function passives(){
@@ -457,7 +457,7 @@ function shopView(){
  <div class="supplies">
  ${stock.length?'<h3>Adaptations</h3>':''}
  ${stock.map((id,i)=>id==null?sold:
-   '<div class="slot trait-stock">'+traitIcon(id)+'<section><small data-tier="'+tiers[traitInfo[id].tier].name+'">'+traitLabel(id)+'</small><h3>'+traits[id][0]+'</h3><p>'+traits[id][1]+'</p></section>'+buy('traits',i)+'</div>').join('')}
+   '<div class="slot trait-stock">'+traitIcon(id)+'<section><small data-tier="'+tiers[traitInfo[id].tier].name+'">'+traitLabel(id)+'</small><h3>'+traits[id][0]+'</h3><p>'+keywordText(traits[id][1])+'</p></section>'+buy('traits',i)+'</div>').join('')}
  <h3>Vesicles · ${S.bag.length}/${capacity} carried</h3>
  ${fluids.map((id,i)=>id==null?sold:
    '<div class="slot">'+bubble(id)+'<section><small data-tier="'+tiers[vesicles[id][5]].name+'">'+fluidLabel(id)+'</small><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
@@ -605,7 +605,7 @@ function bargainView(offer){
  <h2 class="big">${offer.title}</h2>${artwork(offer.art,S.event)}
  <p role="status">${result?'Trade complete. The curse is now in your deck.':offer.story}</p>
  <div class="exchange">
- <div><small>${offer.trait?'Elite adaptation':result?'Received':'You gain'}</small><strong>${reward}</strong>${detail}</div>
+ <div><small>${offer.trait?'Elite adaptation':result?'Received':'You gain'}</small><strong>${reward}</strong>${keywordText(detail)}</div>
  <div><small>${result?'Curse added':'Curse cost'}</small><strong>${price?price.name:'Random curse'}</strong>${price?price.text:btn('View all 10 · 10% each','curseLibrary()','inspect-curses')}</div>
  </div></section>`+
  (result?btn('Continue','advance()','gold'):action+btn('Leave event','advance()'))
@@ -703,7 +703,7 @@ function tideView(spinning=false){
  const trait=traits[S.tideTrait],affliction=curseOf(S.tideCurse??curse.dead)
  const messages={
   reward:`You surfaced with ${undertow.reward} DNA.`,
-  trait:trait&&`<strong>${trait[0]}</strong> · ${traitLabel(S.tideTrait)} · ${trait[1]}`,
+  trait:trait&&`<strong>${trait[0]}</strong> · ${traitLabel(S.tideTrait)} · ${keywordText(trait[1])}`,
   remove:'The current pulls a gene loose. Choose one to remove.',
   hurt:`The current tore your membrane. You lost ${S.tideDamage??8} HP.`,
   heal:`The warm water restored you to full health. ${S.hp} / ${S.max} HP.`,
@@ -859,7 +859,7 @@ function chooseEvent(index){
 function encounterView({title,story,choices}){
  const actions=choices.map((_,i)=>{
   const {title,detail,blocked}=eventOption(i)
-  return '<button onclick="chooseEvent('+i+')" '+(blocked?'disabled':'')+'><strong>'+title+'</strong><span>'+(blocked||detail)+'</span></button>'
+  return '<button onclick="chooseEvent('+i+')" '+(blocked?'disabled':'')+'><strong>'+title+'</strong><span>'+keywordText(blocked||detail)+'</span></button>'
  }).join('')
  return '<section class="discovery"><small>Event · '+zones[zone()]+'</small><h2 class="big">'+title+'</h2>'+
   artwork(S.event%7,S.event)+'<p>'+story+'</p></section><div class="event-actions">'+actions+'</div>'+btn('Leave event','advance()')

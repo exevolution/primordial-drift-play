@@ -90,7 +90,9 @@ dialog strong,.passives strong{color:var(--gold)}
 .big{font-size:min(3.6vw,5.4vh);margin-top:.3em}
 .flash,#tip{position:fixed;pointer-events:none;background:linear-gradient(145deg,#113446,#081422 65%);border:1px solid #78b5b5;box-shadow:0 8px 24px #0009;border-radius:12px;padding:1em 1.15em;z-index:10}
 .flash{top:16%;left:50%;transform:translateX(-50%);color:var(--gold)}
-#tip{width:min(285px,90vw);font-size:clamp(14px,.98vw,20px);line-height:1.44;text-align:left;color:#d7e5e7}
+[data-keyword]{text-decoration:dotted underline;text-underline-offset:.2em;cursor:help;color:#8ff5e1}
+.card span:has([data-keyword]){display:block;align-content:center}
+#tip{z-index:21;width:min(285px,90vw);font-size:clamp(14px,.98vw,20px);line-height:1.44;text-align:left;color:#d7e5e7}
 #tip div+div{margin-top:.75em;border-top:1px solid #79b6b644;padding-top:.6em}
 #tip strong{display:block;font-size:1.08em;color:var(--gold);margin-bottom:.18em}
 .bit{position:fixed;pointer-events:none;background:#eafff6;width:10px;height:10px;border-radius:50%;box-shadow:0 0 7px 3px #42efc4;z-index:6}
@@ -258,6 +260,7 @@ dialog .bubble{margin-right:.5em}
 .depth-notice{margin:1em auto 0;padding:.6em 1em;width:fit-content;max-width:90vw;color:var(--gold);background:#102735eb;border:1px solid #f8dc9a66;border-radius:.65em;line-height:1.45;text-wrap:balance}
 .journal{display:flex;justify-content:center;align-items:center;gap:.65em;flex-wrap:wrap}
 .journal button,.session{color:#bce5e3;padding:.58em 1em}
+.journal button.gold{color:#201908}
 main:has(.title){gap:2.9vh;padding:7vh 2vw 3vh}
 @media(min-width:981px) and (max-height:850px){
  main:has(.depth-notice){gap:1.5vh;padding-block:5vh 1.5vh}
@@ -572,6 +575,15 @@ dialog:has(.mixer){width:min(94vw,750px);background:radial-gradient(ellipse at t
 
 /* Class progress and final-boss imprints */
 .halo .cell{filter:drop-shadow(0 0 12px var(--imprint)) drop-shadow(0 0 4px var(--imprint))}
+.xp-summary{width:min(100%,32em);margin:0 auto;text-align:center;padding:1em;border-radius:1em;background:#092435dc;border:1px solid #6bc9d952}
+.xp-summary>strong,.unlock strong{color:var(--gold);font-size:1.12em}
+.xp-breakdown{display:flex;justify-content:space-evenly;gap:.4em;margin:.9em 0;color:#bcd3de}
+.xp-breakdown div{flex:1}
+.xp-breakdown div+div{border-left:1px solid #72d3df36}
+.xp-breakdown strong{display:block;color:#7bffda;margin-top:.25em}
+.xp-summary small{margin-top:1em;border-top:1px solid #72d3df36;padding:.9em 0 0}
+.unlock{line-height:1.5;margin-top:.65em}
+.growth .xp-summary{margin:.65em auto}
 .growth{max-width:44em;text-align:left;margin:auto}
 .growth progress{width:100%;accent-color:#72f4da}
 .growth .lesson{padding:.7em .8em;border-bottom:1px solid #72d3df36}

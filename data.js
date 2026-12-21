@@ -505,54 +505,70 @@ function starterDeck(kind){
  const [strikes,defends]=startingCounts[kind]
  return [...Array(strikes).fill(main),...Array(defends).fill(shield),core,special]
 }
-// Unlock whole mechanics together. Each starting pool can fill even a
-// six-Rare shop without changing the rarity roll or duplicating a gene.
-const milestones=[0,3,10,22,40]
+// Cumulative XP. Each step costs 6 more than the previous one.
+// Keep catalog order (and saved IDs) independent of the unlock sequence.
+const milestones=[0,24,54,90,132,180,234,294,360,432,510,594,684,780,882]
 const lessons=[
- [
-  ['Mass','Build Mass to strengthen every hit. Spend it before the turn ends.'],
-  ['Finish','Make the killing blow with a Finish gene to heal.'],
-  ['Spines','Create zero-cost attacks. Each Spine benefits from your Mass.'],
-  ['Retention','Retain genes and preserve or double Mass for a bigger turn.'],
-  ['Fission','Retrieve or copy a discarded gene to repeat a combo.']
- ],[
-  ['Light','Every 3 stored Light adds an energy each turn.'],
-  ['Delay','Store damage that hits all prey at the start of your next turn.'],
-  ['Reserves','Turn unspent energy into Guard or keep it for later. Draw with Prism Eye.'],
-  ['Refraction','Scale multi-hit rays with Light or spend your whole supply at once.'],
-  ['Solar echoes','Repeat delayed damage, double Light or radiate it at turn start.']
- ],[
-  ['Toxin','Poison prey and trigger Toxin early with Bloom.'],
-  ['Mist','Poison the entire formation with one gene.'],
-  ['Paralysis','Build Toxin to weaken prey or supply energy each turn.'],
-  ['Lysis','Consume Toxin for a burst of damage or Guard.'],
-  ['Contagion','Spread, amplify and double Toxin before it ticks.']
+ [ // Amoeba
+  ['Mass','Build Mass to strengthen every hit this turn.',[]],
+  ['Finish','Heal on the killing blow or feed as you strike.',['Hollow Tooth','Abyssal Maw','Scavenge']],
+  ['Guard scaling','Turn high Guard into damage or double your defenses.',['Hard Knuckle','Chitin Hammer','Liquid Armor']],
+  ['Spines','Generate free attacks that benefit from Mass.',['Loose Strand','Swift Bud','Lobe Toss']],
+  ['Mass sustain','Gain Mass on reshuffles and carry it into your next turn.',['Sticky foot','Stiff gel','Clinging film']],
+  ['Retain','Save a gene for the turn when you need it.',['Reserve Fat','Roll Inward','Brine Lash']],
+  ['Flurries','Make every point of Mass count across multiple hits.',['Fang Torrent','Voracity','Many Mouths']],
+  ['HP costs','Trade health for a stronger turn.',['Scar Tissue','Squeeze','Slough']],
+  ['Spine generation','Build a steady supply of free attacks.',['Rapid Budding','Divide Again','Brood Chamber']],
+  ['Mass storage','Double or preserve Mass to set up a bigger attack.',['Mitosis','Stored Pressure','Reassembly']],
+  ['Attack engines','Gain Guard when paying HP, make Spines and gain Mass from attacks.',['Scab','Barbed skin','Colony mind']],
+  ['Discard recovery','Retrieve discarded genes to repeat a combo.',['Pocket','Restitch','Double Take']],
+  ['Wounded','Turn low health into an advantage.',['Gnash','Coil Up','Predation']],
+  ['Kill rewards','Chain kills to heal or defend.',['Colony Collapse','Ravenous Heart','Bone Deposits']],
+  ['Fission','Copy discarded genes or repeat your first reusable attack.',['Body Double','Fission','Endless Fission']]
+ ],
+ [ // Euglena
+  ['Light','Every 3 stored Light grants 1 energy each turn.',[]],
+  ['Delay','Store damage that hits all prey next turn.',['Arc Lamp','Sunburn','Solar Wind']],
+  ['Next-turn energy','Bank energy for a bigger turn.',['Dark Phase','Sundial','Photon Bank']],
+  ['Light thresholds','Unlock stronger effects by building Light.',['Green Flash','Magnetic Storm','Halo']],
+  ['Light generation','Build Light on reshuffles and convert it into Guard and draws.',['Sun cup','Sunfleck','Green mirror']],
+  ['Retain','Wait for enough Light or energy before playing a gene.',['Cold Storage','Glide','Polar Split']],
+  ['Flurries','Turn Light and damage bonuses into stronger repeated hits.',['Refraction','Dawn Spiral','Radiant Spine']],
+  ['Energy reserves','Turn saved energy into damage or Guard.',['Battery','Heat Sink','Bent Beam']],
+  ['Delayed bursts','Store more damage for the start of your next turn.',['Slow Burn','Scattering','Ray Shield']],
+  ['Surplus energy','Scale attacks and Guard with energy you have left when playing a gene.',['Afterglow','Heliosphere','Harvest Noon']],
+  ['Light and Delay','Strengthen delayed attacks and deal more damage with stored Light.',['Slow lens','Dusk prism','Heliostat']],
+  ['Discard recovery','Bring back a gene from your discard pile.',['Capture','Drift Net','Luminous Echo']],
+  ['Gene chains','Build momentum by playing several genes in a turn.',['Late Afternoon','Turbine','Photic Memory']],
+  ['Delay echoes','Make stored damage strike even harder.',['Binary Sun','Time Lapse','Twin Stars']],
+  ['Light bursts','Multiply Light or spend it for a decisive burst.',['Sunspot','Nova Core','Sun Vault']]
+ ],
+ [ // Stentor
+  ['Toxin','Poison prey and trigger Toxin early with Bloom.',[]],
+  ['Mist','Poison the whole formation with one gene.',['Nettle Wave','Brackish Cloud','Toxic Film']],
+  ['Expose','Make prey take more damage per hit.',['Ink Slash','Turn Aside','Bioluminescence']],
+  ['Sap','Strip accumulated Strength from prey.',['Constrict','Baffle','Foul Current']],
+  ['Toxin defenses','Gain Guard and weaken poisoned attackers.',['Bitter coat','Numbing fringe','Paralytic sac']],
+  ['Retain','Keep a gene in hand until the right turn.',['Shrivel','Hide in Silt','Hooked Spores']],
+  ['Flurries','Hit repeatedly to exploit damage bonuses.',['Serrated Edge','Cilia Storm','Plague Wind']],
+  ['Weak','Blunt incoming attacks with Weak.',['Widowmaker','Slime Net','Crippling Bite']],
+  ['Recurring Mist','Poison the formation on turns, reshuffles or kills.',['Spore Vent','Backwash','Carrion Cloud']],
+  ['Toxin spending','Consume accumulated Toxin for an immediate payoff.',['Clean Cut','Vile Reservoir','Liquefy']],
+  ['Toxin amplification','Apply extra Toxin with genes, kills and reshuffles.',['Foul wake','Spore sac','Venom gland']],
+  ['Area attacks','Poison the whole formation and break through enemy defenses.',['Whirlpool','Acid Storm','Cilia Cyclone']],
+  ['Toxin doubling','Multiply the poison already on your prey.',['Virulence','Venom Bloom','Red Tide']],
+  ['Contagion','Spread Toxin from one host to the rest.',['Contagion','Host Exchange','Metastasis']],
+  ['Toxin finishers','Amplify Toxin across the formation or consume it to strike all prey.',['Lysis','Red Mist','Fever Cycle']]
  ]
 ]
-function geneLevel({kind,name,effects:e}){
- const r=e.rule
- if(e.starter)return 1
- if(kind===0){
-  if(e.clone||e.recover||r==='firstClone')return 5
-  if(e.retain||e.double||r==='keepMass')return 4
-  if(name==='Spine'||e.spawn||r==='spawnTurn')return 3
-  if(e.finish||['killHeal','killGuard'].includes(r))return 2
- }else if(kind===1){
-  if(e.double||['echoDelay','lightPulse'].includes(r))return 5
-  if(e.rays||e.spend||r==='rayBoost')return 4
-  if(['reserve','bankGuard','prism'].includes(r)||['surplus','energy'].includes(e.by))return 3
-  if(e.delay||r==='delayBoost')return 2
- }else{
-  if(e.double||e.doubleAll||e.spreadHost||['spread','toxinAmp'].includes(r))return 5
-  if(e.spend||e.spendAfter)return 4
-  if(['poisonEnergy','venomWeak'].includes(r))return 3
-  if(e.mist||['cycleMist','deathMist','mistTurn'].includes(r))return 2
- }
- return 1
+function unlockLevel(kind,name){
+ const index=lessons[kind].findIndex(([,,names])=>names.includes(name))
+ return index<0?1:index+1
 }
-for(const g of genes)g.level=geneLevel(g)
+for(const gene of genes)gene.level=unlockLevel(gene.kind,gene.name)
 const classXP=kind=>profile.xp?.[kind]||0
-const classLevel=kind=>milestones.filter(n=>classXP(kind)>=n).length
+const levelAt=xp=>milestones.filter(n=>xp>=n).length
+const classLevel=kind=>levelAt(classXP(kind))
 // Existing v0.3 saves keep access to their full catalogs through this run.
 const runLevel=()=>S.version<8?milestones.length:classLevel(S.kind)
 const stack=()=>unit()[3],has=i=>Number(S.traits.includes(i))

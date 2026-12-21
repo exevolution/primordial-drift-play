@@ -46,12 +46,29 @@ function discover(ids){
  if(changed)saveProfile()
 }
 function recordRun(run,result){
- if(run.runID&&profile.history.some(h=>h.runID===run.runID))return
  const {runID,seed,kind,n,deck,traits,bossTraits,depth=0,defeated}=run
- profile.history.unshift({length:runLength(run),runID,seed,kind,n,deck,traits,bossTraits,depth,defeated,result})
+ const previous=runID&&profile.history.find(h=>h.runID===runID)
+ if(previous&&(result==='Retired'||previous.result!=='Retired'))return previous
+ const entry={length:runLength(run),runID,seed,kind,n,deck,traits,bossTraits,depth,defeated,result}
+ if(result==='Victory'||result==='Defeat'){
+  // History only shows the last 30 runs. Keep payment IDs even after a
+  // result rolls off, since a portable save can be restored much later.
+  profile.settledRuns??=[]
+  if(!profile.settledRuns.includes(runID)){
+   const counts=run.runXP||emptyRunXP(),before=classXP(kind)
+   const after=Math.min(milestones.at(-1),before+earnedXP(counts))
+   entry.xp={counts,before,after}
+   profile.xp??=[0,0,0]
+   profile.xp[kind]=after
+   profile.settledRuns.push(runID)
+  }
+ }
+ if(previous)profile.history.splice(profile.history.indexOf(previous),1)
+ profile.history.unshift(entry)
  profile.history.length=Math.min(30,profile.history.length)
  if(result==='Victory')profile.depth=Math.max(profile.depth,Math.min(maxDepth,depth+1))
  saveProfile()
+ return entry
 }
 function seedLink(run){
  const url=new URL(location.href)
@@ -80,7 +97,7 @@ function historyView(){
  const items=profile.history.map((h,i)=>{
   const genes=h.deck.map(id=>cardName(id,h.kind))
   const perks=[...(h.traits||[]).map(j=>traits[j][0]),...(h.bossTraits||[]).map(j=>bossAdaptations[j][0])]
-  return '<details><summary>'+h.result+' · '+cells[h.kind][0]+' · '+h.n+'/'+(h.length||50)+' · Depth '+h.depth+'</summary><p>Seed '+h.seed+' · '+(h.defeated||0)+' prey</p><p>'+genes.join(', ')+'</p><p>Adaptations · '+(perks.join(', ')||'None')+'</p>'+btn('Copy run link','shareSeed(profile.history['+i+'])')+'</details>'
+  return '<details><summary>'+h.result+' · '+cells[h.kind][0]+' · '+h.n+'/'+(h.length||50)+' · Depth '+h.depth+'</summary><p>Seed '+h.seed+' · '+(h.defeated||0)+' prey</p>'+xpSummary(h)+'<p>'+genes.join(', ')+'</p><p>Adaptations · '+(perks.join(', ')||'None')+'</p>'+btn('Copy run link','shareSeed(profile.history['+i+'])')+'</details>'
  })
  popup('Drift history',items.join('')||'<p>Completed and retired runs will appear here.</p>')
 }
@@ -226,35 +243,54 @@ const panel=html=>{
 const cell=(i,h)=>`<canvas class="cell" data-id="${i}" data-color="${h}"></canvas>`
 const btn=(t,fn,cls='')=>`<button class="${cls}" onclick="${fn}">${t}</button>`
 const unit=()=>cells[S.kind],zone=()=>regionOf(S.n)
+const xpRates={Hunt:1,Elite:2,Boss:3}
+const emptyRunXP=()=>({Hunt:0,Elite:0,Boss:0,node:0})
+const earnedXP=counts=>Object.entries(xpRates).reduce((sum,[rank,rate])=>sum+counts[rank]*rate,0)
 function earnXP(){
- // Award once per cleared fight, even if the browser closes during a reward.
+ // A pre-0.6 save already banked its earlier fights.
  if(profile.lastXP?.run===S.runID&&profile.lastXP.node>=S.n)return
- const before=classLevel(S.kind)
- if(before===milestones.length)return
- profile.xp??=[0,0,0]
- const xp=S.rank==='Boss'?3:S.rank==='Elite'?2:1
- profile.xp[S.kind]=Math.min(milestones.at(-1),classXP(S.kind)+xp)
- profile.lastXP={run:S.runID,node:S.n}
- if(classLevel(S.kind)>before)S.unlocked=classLevel(S.kind)
- saveProfile()
+ const counts=S.runXP??=emptyRunXP()
+ if(counts.node>=S.n)return
+ counts[S.rank]++
+ counts.node=S.n
+}
+function xpBreakdown(counts){
+ return '<div class="xp-breakdown">'+Object.entries(xpRates).map(([rank,rate])=>
+  '<div>'+rank+' × '+counts[rank]+'<strong>'+counts[rank]*rate+' XP</strong></div>').join('')+'</div>'
+}
+function xpSummary({xp,kind}){
+ if(!xp)return ''
+ const {counts,before,after}=xp
+ const start=levelAt(before),end=levelAt(after)
+ const unlocks=lessons[kind].slice(start,end).map(([title,,names],i)=>{
+  const level=start+i+1
+  const type=libraries[kind].some(g=>g.level===level)?'Genes':'Adaptations'
+  return '<div class="unlock"><strong>Level '+level+' · '+keywordText(title)+'</strong><br>'+type+' · '+names.join(' · ')+'</div>'
+ }).join('')
+ return '<section class="xp-summary"><strong>'+earnedXP(counts)+' XP earned</strong>'+xpBreakdown(counts)+
+  '<div>Level '+end+' · '+(milestones[end]?after+' / '+milestones[end]+' XP':'Complete')+'</div>'+
+  (unlocks?'<small>Unlocked for future runs</small>'+unlocks:'')+'</section>'
 }
 function progressLabel(kind){
  const level=classLevel(kind),next=milestones[level]
  return 'Level '+level+(next?' · '+classXP(kind)+'/'+next+' XP':' · Complete')
 }
 function progression(kind){
- const level=classLevel(kind)
- const rows=lessons[kind].map(([title,desc],i)=>{
+ const level=classLevel(kind),xp=classXP(kind),start=milestones[level-1],next=milestones[level]
+ const run=cache(),pending=run?.kind===kind&&run.runXP
+ const rows=lessons[kind].map(([title,desc,names],i)=>{
   const genes=libraries[kind].filter(g=>g.level===i+1)
-  const perks=traitInfo.flatMap((t,j)=>t.kind===kind&&t.level===i+1?[traits[j][0]]:[])
-  return '<details class="lesson '+(level>i?'earned':'')+'" '+(i===Math.min(level,4)?'open':'')+'>'+
-   '<summary>'+(i+1)+' · '+title+'　'+(level>i?'✓':milestones[i]+' XP')+'</summary><p>'+desc+'</p>'+
-   '<p><strong>'+genes.length+' genes</strong> · '+genes.map(g=>g.name).join(', ')+'</p>'+
-   (perks.length?'<p><strong>Adaptations</strong> · '+perks.join(', ')+'</p>':'')+'</details>'
+  const type=genes.length?'genes':'adaptations'
+  return '<details class="lesson '+(level>i?'earned':'')+'" '+(i===Math.min(level,milestones.length-1)?'open':'')+'>'+
+   '<summary>'+(i+1)+' · '+keywordText(title)+'　'+(level>i?'✓':milestones[i]+' XP')+'</summary><p>'+desc+'</p>'+
+   (i?'<p><strong>'+names.length+' '+type+'</strong> · '+names.join(', ')+'</p>':
+    '<p><strong>'+genes.length+' starting genes</strong> · '+genes.map(g=>g.name).join(', ')+'</p>')+'</details>'
  }).join('')
- popup(cells[kind][0]+' · Level '+level,
-  '<div class="growth"><strong>'+classXP(kind)+' / '+(milestones[level]||milestones.at(-1))+' XP</strong><progress value="'+classXP(kind)+'" max="'+(milestones[level]||milestones.at(-1))+'"></progress>'+
-  '<p>Earn 1 XP for a hunt, 2 for an elite and 3 for a boss. Unlocks enter future offers immediately. Each organism progresses separately on this device.</p>'+
+ popup(cells[kind][0]+' · Level '+level+' / '+milestones.length,
+  '<div class="growth"><strong>'+xp+' XP · '+(next?(next-xp)+' to level '+(level+1):'Complete')+'</strong>'+
+  '<progress aria-label="Level progress" value="'+(next?xp-start:1)+'" max="'+(next?next-start:1)+'"></progress>'+
+  (pending?'<section class="xp-summary"><strong>This run · '+earnedXP(pending)+' XP pending</strong>'+xpBreakdown(pending)+'</section>':'')+
+  '<p>Earn 1 XP per hunt, 2 per elite and 3 per boss defeated. XP counts at victory or defeat. Unlocks enter future runs for this organism.</p>'+
   (profile.imprints?.[kind]?'<p>Victory halo · '+bossAdaptations[profile.imprints[kind]][0]+'</p>':'')+rows+'</div>')
 }
 let lastSpecimen=-1,specimenTaps=0
@@ -282,7 +318,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.4 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.6.0 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -316,13 +352,13 @@ function resume(){
 function shuffle(cards){let a=cards.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(rollRun()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function begin(confirmed=false){
  if(busy)return
- if(cache()&&!confirmed)return popup('Start a new drift?',`<p>Your saved run will be replaced.</p>${btn('Keep run','closeBox()')}${btn('Start new run','closeBox();begin(true)','gold')}`)
+ if(cache()&&!confirmed)return popup('Start a new drift?',`<p>Starting over retires your saved run and discards its pending XP.</p>${btn('Keep run','closeBox()')}${btn('Start new run','closeBox();begin(true)','gold')}`)
  if(cache())recordRun(cache(),'Retired')
  lockedDepth=null
  specimenTaps=0
  sound('enter')
  const seed=seedChoice??Math.floor(Math.random()*4294967296)
- S={version:9,vesicleChance:30,streak:0,floorWins:0,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
+ S={version:9,runXP:emptyRunXP(),vesicleChance:30,streak:0,floorWins:0,depth:depthChoice,randomState:seed,runID:Date.now(),bag:[],bossTraits:[],rareMeter:rareStart,normal:0,defeated:0,path:[2],seed,kind:selected,n:1,hp:80,max:80,dna:0,deck:starterDeck(selected),traits:[],kills:0}
  S.waters=buildMap(S)
  fight(S.waters[0][0].ids,S.waters[0][0])
 }
@@ -832,7 +868,7 @@ function face(id,fn='',locked=0,handIndex=-1){
  return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
  <b>${c.cost}</b><em class="rarity"><i aria-hidden="true">${c.tier.symbol}</i> ${c.tier.name}</em>
  <strong${upgraded(id)?' class="enhanced-name"':''}>${c.name}</strong>${artwork(c.model,id)}
- <small>${locked?'Lv '+locked+' · ':''}${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${live?handText(handIndex,c):c.description??c.text}</span></button>`
+ <small>${locked?'Lv '+locked+' · ':''}${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${keywordText(live?handText(handIndex,c):c.description??c.text)}</span></button>`
 }
 function tierCounts(ids){
  const visible=ids.some(curseOf)?[...tiers,curseTier]:tiers
@@ -1047,10 +1083,9 @@ function render(){
  cancelAim();hideTip()
  if(S.phase!=='fight')clearEffects()
  if(['lost','won'].includes(S.phase)){
+   const win=S.phase==='won',entry=recordRun(S,win?'Victory':'Defeat')
    try{localStorage.removeItem(key)}catch{}
-   let win=S.phase==='won'
-   recordRun(S,win?'Victory':'Defeat')
-   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / ${runLength(S)}　·　${progressLabel(S.kind)}</p>`+btn('New drift','choose()','gold')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)'));return
+   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / ${runLength(S)}</p>`+xpSummary(entry)+`<nav class="journal">`+btn('New drift','choose()','gold')+btn('Level details','progression(S.kind)','growth-link')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)')+'</nav>');return
  }
  save()
  let ui=header()
@@ -1059,7 +1094,7 @@ function render(){
  if(S.phase==='find')ui+=eventView()
  if(S.phase==='camp')ui+=campView()
  if(S.phase==='shop')ui+=shopView()
- if(S.phase==='reward')ui+=`${S.unlocked?btn('Level '+S.unlocked+' · '+lessons[S.kind][S.unlocked-1][0]+' unlocked','progression(S.kind)','growth-link'):''}<small>${S.group?.length>1?S.group.length+" prey":foes[S.id][0]} consumed　·　+${S.gain} DNA　·　+${S.food} HP</small><h2 class="big">Choose a gene</h2>${sampleReward()}<div class="hand loot">${S.choices.map((id,i)=>face(id,'next('+i+')')).join('')}</div>`+btn('Skip gene and heal '+(4+(traitRules().skip||0)),'next(-1)')+(S.rank!=='Hunt'?'<small>Next · '+(S.rank==='Boss'?'Boss':'Elite')+' adaptation</small>':'')
+ if(S.phase==='reward')ui+=`<small>${S.group?.length>1?S.group.length+" prey":foes[S.id][0]} consumed　·　+${S.gain} DNA　·　+${S.food} HP</small><h2 class="big">Choose a gene</h2>${sampleReward()}<div class="hand loot">${S.choices.map((id,i)=>face(id,'next('+i+')')).join('')}</div>`+btn('Skip gene and heal '+(4+(traitRules().skip||0)),'next(-1)')+(S.rank!=='Hunt'?'<small>Next · '+(S.rank==='Boss'?'Boss':'Elite')+' adaptation</small>':'')
  if(S.phase==='ancestral')ui+=`<small>Rare discovery　·　Ancestral Pool</small><h2 class="big">Recover a starter gene</h2><div class="hand">${S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')}</div>`+btn('Leave the pool','reclaim(-1)')
  if(S.phase==='archive')ui+='<small>Rare discovery</small><h2 class="big">Choose a rare gene</h2><div class="hand loot">'+S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')+'</div>'+btn('Leave','reclaim(-1)')
  if(S.phase==='evolve')ui+=adaptationView()
@@ -1090,6 +1125,7 @@ function guide(){
  ${oddsTable()}
  <p>The Rare meter starts at ${rareStart}% and gains ${rareStep} points per gene in a reward or shop. If you see any Rare, it resets after the whole set, even when you skip it. Uncommon stays at 20% until Rare exceeds 80%. Then only the remainder is Uncommon.</p>
  <p>A hunt or elite can offer at most one Power. Boss offers have no Power limit. Shops roll three Attacks, two Skills and one Power in that order. The Power slot turns Common odds into Uncommon. Only the first generation of a shop affects the meter. Discoveries and starter recoveries are separate.</p>
+ <p><strong>Flurries</strong> · ${glossary.Flurries} Tap an underlined keyword to see its meaning.</p>
  <p>Powers last until combat ends. Retain keeps an unplayed gene in your hand. Weak reduces each incoming hit this turn. Expose adds damage per hit this turn. Sap removes Strength. Pierce bypasses shell. Created and copied cards stay in this fight only.</p>
  <p>Elites add ${eliteRareBonus} points before the chance is limited to 0–100%. Boss rewards always offer three distinct Rares. Each gene offered after combat has its own ${rewardUpgradePercent}% chance to be upgraded. Shops never roll for upgrades.</p>
  <p>Three elite adaptations guarantee upgrades for new genes. Barbed flagella upgrades Attacks, Neural mesh upgrades Skills and Signal cascade upgrades Powers. This includes purchases and event rewards. Genes already in your deck stay as they are.</p>
@@ -1174,7 +1210,11 @@ document.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='g')deck()
 })
 
+function keywordText(text){
+ return text.replace(/\bFlurries\b/g,'<u data-keyword="Flurries" tabindex="0">Flurries</u>')
+}
 const glossary={
+ Flurries:'Attacks that hit the same prey at least twice before bonuses, like 3 × 2. Each hit gets damage bonuses and can trigger Reflect.',
  Retain:'Stays in your hand between turns until played.',
  Weak:'Reduces each hit from this enemy for this turn.',
  Expose:'Hits deal extra damage to this enemy this turn.',
@@ -1193,15 +1233,18 @@ function hideTip(){
  clearTimeout(timer);$('#tip')?.remove()
  owner?.removeAttribute('aria-describedby');owner=null
 }
-function showTip(el){
- if(!el||owner===el||picked||matchMedia("(pointer: coarse)").matches)return
- hideTip();owner=el
- let c=card(+el.dataset.gene),words=c.text+(c.once?' Once':'')
+function showTip(el,tapped=false){
+ if(!el||owner===el||picked||!tapped&&matchMedia("(pointer: coarse)").matches)return
+ hideTip()
+ const keyword=el.dataset.keyword,c=keyword?{}:card(+el.dataset.gene)
+ let words=keyword||c.text+(c.once?' Once':'')
+ if(c.hits>1)words+=' Flurries'
  if(c.hit&&c.kind===0)words+=' Mass'
  const terms=Object.keys(glossary).filter(k=>new RegExp('\\b'+k+'\\b','i').test(words))
  const current=el.querySelector('.live-text')
  const changed=current&&current.textContent!==c.text&&c.type!=='Curse'
  if(!changed&&!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
+ owner=el
  timer=setTimeout(()=>{
    if(!el.isConnected)return hideTip()
    let tip=document.createElement('div');tip.id='tip';tip.role='tooltip'
@@ -1209,17 +1252,29 @@ function showTip(el){
    if(changed)tip.innerHTML='<div><strong>Printed</strong>'+c.text+'</div>'+tip.innerHTML
    if(c.rule)tip.innerHTML+='<div><strong>Ongoing effect</strong>Lasts until combat ends. Playing another copy stacks the effect.</div>'
    if(c.spend||c.spendAfter)tip.innerHTML+='<div><strong>Spend all</strong>Requires at least one stack. Consumes '+(c.kind===2?'the selected prey’s Toxin':'your '+cells[c.kind][3])+'.</div>'
-   if(c.hits>1)tip.innerHTML+='<div><strong>Flurry</strong>Each hit gets its own damage bonus and can trigger Reflect.</div>'
    el.setAttribute('aria-describedby','tip')
    ;(el.closest('dialog')||document.body).append(tip)
    let r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight
    let left=r.left+(r.width-w)/2,top=r.top-h-16
-   if(top<8){top=r.top;left=r.right+16;if(left+w>innerWidth)left=r.left-w-16}
+   const header=el.closest('dialog')?.querySelector('.popup-title')?.getBoundingClientRect()
+   if(top<(header?.bottom||0)+8&&r.bottom+h+24<=innerHeight)top=r.bottom+16
+   else if(top<8){top=r.top;left=r.right+16;if(left+w>innerWidth)left=r.left-w-16}
    tip.style.left=Math.max(8,Math.min(innerWidth-w-8,left))+'px'
    tip.style.top=Math.max(8,Math.min(innerHeight-h-8,top))+'px'
- },170)
+ },tapped?0:170)
 }
-for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>showTip(e.target.closest?.('[data-gene]')))
+for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>showTip(e.target.closest?.('[data-keyword],[data-gene]')))
+// Reading a keyword inside an offer must never take it or play the card.
+document.addEventListener('click',e=>{
+ const word=e.target.closest('[data-keyword]')
+ if(word){
+  e.preventDefault();e.stopPropagation()
+  showTip(word,true)
+ }else{
+  const card=e.target.closest('[data-gene][onclick=""]')
+  if(card)showTip(card,true)
+ }
+},true)
 for(let evt of ['pointerout','focusout'])document.addEventListener(evt,e=>{if(owner&&owner.contains(e.target)&&!owner.contains(e.relatedTarget))hideTip()})
 document.addEventListener('scroll',hideTip,true)
 document.addEventListener('pointerdown',hideTip,true)
