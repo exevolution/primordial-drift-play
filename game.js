@@ -144,7 +144,7 @@ const marginalia=[
  'I season myself. Saves time.',
  'I do my best thinking in the dark.',
  'Sorry. Could you wind me up again?',
- 'I used to work at the campfire.',
+ 'I used to work at the Thermal Spring.',
  'The magnet was a mistake.',
  'One sneeze and the whole reef evacuates.',
  'I still check my reflection every morning.',
@@ -282,7 +282,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.1 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.2 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -740,6 +740,7 @@ function advance(){
  delete S.unlocked;delete S.challenger;delete S.sample;delete S.event;delete S.bargain;delete S.shop;delete S.tideResult;delete S.tideDamage;delete S.tideCurse;delete S.tideTrait
  sound('route');render()
 }
+const prunePrice=()=>50+15*(S.paidPrunes||0)
 function serviceAllowed(mode,price){
  if(busy||S.dna<price)return false
  if(mode==='shed')return S.phase==='find'&&S.event===undertow.id&&S.tideResult==='remove'&&S.deck.length>1&&price===0
@@ -747,7 +748,7 @@ function serviceAllowed(mode,price){
  if(mode==='copy')return S.phase==='find'&&S.event===4&&price===bloomPrice
  if(mode==='sacrifice')return S.phase==='find'&&S.event===11&&S.deck.length>6&&price===0
  return mode==='cut'&&S.deck.length>6&&(
-   S.phase==='shop'&&!S.shop.pruned&&price===10||
+   S.phase==='shop'&&!S.shop.pruned&&price===prunePrice()||
    S.phase==='find'&&S.event===5&&price===0)
 }
 function refine(mode,price){
@@ -755,13 +756,27 @@ function refine(mode,price){
  const [title,desc]={
    shed:['Undertow','Choose one gene to remove permanently.'],
    sacrifice:['Sacrifice one gene','Two other random genes will be enhanced.'],
-   up:['Choose a mutation','Cards show their upgraded values.'],
+   up:['Enhance a gene','Choose a gene to preview its upgrade.'],
    cut:['Prune one gene','This gene leaves your deck for the rest of the run.'],
    copy:['Copy one gene','Add another copy to your deck.']
  }[mode]
  popup(title,'<p>'+desc+(price?'　◇ '+price+' DNA':'')+'</p><div class="grid">'+
-   S.deck.map((id,i)=>(mode==='up'&&!canUpgrade(id)||mode==='sacrifice'&&canUpgrade(id)&&S.deck.filter(canUpgrade).length<3)?'':face(mode==='copy'?adaptedGene(id):id+(mode==='up'?upgradeOffset:0),
-     "modify("+i+",'"+mode+"',"+price+")")).join('')+'</div>')
+   S.deck.map((id,i)=>(mode==='up'&&!canUpgrade(id)||mode==='sacrifice'&&canUpgrade(id)&&S.deck.filter(canUpgrade).length<3)?'':face(mode==='copy'?adaptedGene(id):id,
+     mode==='up'?'previewUpgrade('+i+')':"modify("+i+",'"+mode+"',"+price+")")).join('')+'</div>')
+}
+function previewUpgrade(i){
+ const id=S.deck[i]
+ if(!serviceAllowed('up',0)||id==null||!canUpgrade(id))return
+ popup('Enhance this gene?',`<div class="upgrade-preview">
+  <div class="upgrade-pair">
+   <section><small>Current</small>${face(id)}</section>
+   <svg viewBox="0 0 72 48" aria-hidden="true"><path d="M6 24H63M43 5L63 24 43 43" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <section><small>Upgraded</small>${face(id+upgradeOffset)}</section>
+  </div>
+  <div class="upgrade-actions">
+   ${btn('Cancel',"refine('up',0)")}
+   ${btn('Confirm',"modify("+i+",'up',0)",'gold')}
+  </div></div>`)
 }
 function modify(i,mode,price){
  if(!serviceAllowed(mode,price)||S.deck[i]==null||mode==='up'&&!canUpgrade(S.deck[i]))return
@@ -775,7 +790,11 @@ function modify(i,mode,price){
    for(const k of shuffle(eligible).slice(0,2))S.deck[k]+=upgradeOffset
   }
  }
- if(S.phase==='shop'){S.shop.pruned=true;render()}else advance()
+ if(S.phase==='shop'){
+  S.shop.pruned=true
+  S.paidPrunes=(S.paidPrunes||0)+1
+  render()
+ }else advance()
 }
 function ancestralPool(){
  S.phase='ancestral'
@@ -1034,8 +1053,8 @@ function guide(){
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
  <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Radiate grants 1 Light once per fight. Solar Flare deals 2 more damage per Light.</p>
  <p><strong>Stentor</strong> deals Toxin damage through shell before the enemy moves. Secrete applies 1 Toxin once per fight. Trigger Toxin with Bloom or double it with Red Tide. Light and Toxin reset after each fight.</p>
- <p>Swipe across a long hand or a map on mobile. The first three normal fights on floor one and first two on later floors use the easy pool. Elites do not count. ${huntRule} New runs have four floors of 13 nodes. Node 6 offers treasure and node 12 is a campfire. Event rooms start at 10% combat, rising 10 points per peaceful step to 95%. Shops take 3%, treasure 2%, and the rest are local events. Each floor has 12 local events and 3 shared ones. A shared event can return once per later floor. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
- <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At campfires, rest or enhance a card. Shops offer six genes, three non-boss adaptations and three vesicles for DNA. Prune at a shop or a Salt Filter. Ancestral Pools let you recover starter cards.</p>
+ <p>Swipe across a long hand or a map on mobile. The first three normal fights on floor one and first two on later floors use the easy pool. Elites do not count. ${huntRule} New runs have four floors of 13 nodes. Node 6 offers treasure and node 12 is a Thermal Spring. Event rooms start at 10% combat, rising 10 points per peaceful step to 95%. Shops take 3%, treasure 2%, and the rest are local events. Each floor has 12 local events and 3 shared ones. A shared event can return once per later floor. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
+ <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At Thermal Springs, rest or enhance a card. Shops offer six genes, three non-boss adaptations and three vesicles for DNA. Shop pruning costs 50 DNA, rising by 15 after each paid prune this run. Salt Filter removes a gene for free. Ancestral Pools let you recover starter cards.</p>
  <p>Symbiotic bloom requires ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${undertow.reward} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP rounded up, heal fully or receive one of ten equally likely curses. The HP loss can kill you. Prune curses at shops or a Salt filter.</p>
  <p><strong>Curse trades</strong> are optional. A named curse is guaranteed. A random curse is drawn only after you accept, with equal odds for each of the ten. For Glass Molt, selecting a gene confirms the trade. Close the picker to reconsider.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three and use them in battle for no energy. Combat drop chance starts at 30% and resets after each boss. A miss adds 10 percentage points and a drop subtracts 10, even if you leave it. Random vesicles are 65% Common, 25% Uncommon and 10% Rare. Each organism has one exclusive at every rarity. Take it before you leave the gene reward.</p>

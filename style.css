@@ -186,7 +186,7 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
  .discovery+button+button{justify-self:start}
  .discovery+button:last-child{grid-column:1/-1;justify-self:center}
 }
-.campfire{color:var(--tone);font-size:11vh;background:radial-gradient(closest-side,#ffac5544,transparent);padding:.1em 0 .3em;filter:drop-shadow(0 0 .16em #ff914a88);animation:breathe 3s ease-in-out infinite}
+.spring-emblem{color:var(--tone);font-size:11vh;background:radial-gradient(closest-side,#ffac5544,transparent);padding:.1em 0 .3em;filter:drop-shadow(0 0 .16em #ff914a88);animation:breathe 3s ease-in-out infinite}
 .camp small{color:var(--tone)}
 .services,.market,.slot,.sample{display:flex;align-items:center;justify-content:center;gap:1.2em}
 .services button{border-color:#ffd69677;padding:2em 1em;width:min(22em,42vw)}
@@ -672,3 +672,30 @@ dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
  .slot:has(.bubble) section{min-width:9em}
 }
 body:has(.market) #tools{position:static;justify-content:center;flex-wrap:wrap;margin:0;padding:0 .5em 1em}
+
+dialog:has(.upgrade-preview){width:min(96vw,660px);padding:2.3em 1.2em;text-align:center;background:radial-gradient(ellipse at 80% 45%,#11453966,transparent 54%),#061725}
+dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px);margin:0 1.3em}
+.upgrade-pair{display:grid;grid-template-columns:minmax(0,1fr) 13% minmax(0,1fr);align-items:center;max-width:540px;margin:1.65em auto}
+.upgrade-pair section{display:grid;grid-template-rows:auto 1fr;height:100%;gap:1em;min-width:0}
+.upgrade-pair section:last-child>small{color:#95ff89}
+.upgrade-pair .card{width:100%;height:auto;min-height:clamp(200px,32vh,298px);font-size:clamp(12px,2.7vw,17px);transform:none;cursor:default;white-space:normal;overflow-wrap:anywhere}
+.upgrade-pair .card .art{height:clamp(56px,12vh,114px);flex:none}
+.upgrade-pair svg{width:76%;margin:1.5em auto 0;color:#beffae;filter:drop-shadow(0 0 4px #79ffba) drop-shadow(0 0 10px #60f597ac)}
+.upgrade-actions{display:flex;justify-content:center;gap:1em}
+.upgrade-actions button{min-width:0;width:40%;max-width:12em;padding:.8em .4em}
+@media(max-width:560px),(max-height:520px){
+ dialog:has(.upgrade-preview){padding:1.5em .65em;max-height:96vh}
+ dialog:has(.upgrade-preview) .close{right:.4em;top:.5em}
+ .upgrade-pair{margin:1.1em auto}
+ .upgrade-pair section>small{font-size:11px}
+ .upgrade-pair .card{padding:.8em .44em}
+ .upgrade-pair .rarity{letter-spacing:.07em}
+ .upgrade-pair .card strong{font-size:1.06em}
+}
+@media(max-height:520px){
+ dialog:has(.upgrade-preview){padding:.6em 1em}
+ .upgrade-pair{margin:.5em auto;max-width:460px}
+ .upgrade-pair section{gap:.45em}
+ .upgrade-pair .card{min-height:140px;font-size:12px}
+ .upgrade-pair .card .art{height:38px}
+}

@@ -4,7 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.5.1 Alpha · 2026-12-21
+## v0.5.2 Alpha · 2026-12-21
+
+- Thermal Springs replace campfires. Look for the bubbling vent on the map. Rest and Enhance keep their original effects.
+- Enhance shows only eligible genes in their current form. Compare the original on the left with its upgrade on the right, then confirm or cancel.
+- Pruning starts at 50 DNA and rises by 15 after each paid prune this run. Free removals do not raise the price. Existing saves start at 50 because earlier builds did not track paid prunes.
+
+## [v0.5.1 Alpha](https://github.com/exevolution/primordial-drift-play/commit/549330254cac7040fe11aa2cc2c0bef49bb6245b) · 2026-12-21
 
 - The floating market now sells three non-boss adaptations and three vesicles alongside the six genes. Prices and stock persist on resume and transfer. A shop already open in an older save keeps its original stock.
 - Prune a gene directly below the market title for 10 DNA, once per shop. The button explains when pruning is unavailable.

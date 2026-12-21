@@ -168,14 +168,14 @@ function treasure(){
  offerAdaptation()
 }
 const floorBoss=()=>S.waters[floorEnd(zone())-1][0].ids[0]
-const nodeNames={treasure:"Treasure",rare:'Rare discovery',hunt:'Hunt',elite:'Elite combat',find:'Event',camp:'Campfire',shop:'Shop',boss:'Boss'}
+const nodeNames={treasure:"Treasure",rare:'Rare discovery',hunt:'Hunt',elite:'Elite combat',find:'Event',camp:'Thermal Spring',shop:'Shop',boss:'Boss'}
 const nodeShapes={
  treasure:'M2 10l3-6h14l3 6v10H2z M2 10h20 M10 10v4h4v-4',
  rare:'M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z',
  hunt:'M3 3l4 1 12 13-2 2L4 7z M4 21l4-4m-5-1 5 5M21 3l-4 1-3 4 2 2 4-3zM10 14l-3 3m14-1-5 5m2-3 3 3',
  elite:'M12 1l3 5 6-2-1 8-8 10-8-10-1-8 6 2z M8 10l4 6 4-6-4 2z',
  find:'M7 8a5 5 0 1 1 8 4q-3 1.5-3 4 M12 20v.5',
- camp:'M3 22l18-5M3 17l18 5 M12 15C3 15 5 9 8 7l1 3c3-3 4-6 3-9 9 7 9 14 0 14Z',
+ camp:'M2 21h20M3 21l4-4 2-5h6l2 5 4 4M8 16q4 2 8 0M11 8a1.6 1.6 0 1 0-3.2 0 1.6 1.6 0 1 0 3.2 0M17 4a2.3 2.3 0 1 0-4.6 0 2.3 2.3 0 1 0 4.6 0M17 9h.1',
  shop:'M3 10l2-7h14l2 7q-2 4-6 1-3 3-6 0-4 3-6-1z M5 13v8h14v-8M10 21v-6h4v6 M9 4l-1 6m7-6 1 6',
  boss:'M3 6l5 5 4-8 4 8 5-5-2 11H5z M6 21h12M12 12v1'
 }
@@ -298,14 +298,14 @@ function mapView(){
  const node=options.find(p=>p.lane===preview)||options.find(p=>p.lane===1)||options[0]
  preview=node.lane
  const {type}=node
- const label=({treasure:'Open treasure',rare:'Discover',find:'Explore',camp:'Make camp',shop:'Visit shop'})[type]||'Enter battle'
+ const label=({treasure:'Open treasure',rare:'Discover',find:'Explore',camp:'Visit spring',shop:'Visit shop'})[type]||'Enter battle'
  return `<div class="drift-back" inert aria-hidden="true">${cell(S.kind,unit()[1])}</div><div class="travel-map"><section><small>Floor ${zone()+1} of 4 · ${regions[zone()].theme}</small><h2 class="big">${zones[zone()]}</h2><p class="bossline">Boss · ${foes[floorBoss()][0]}</p></section>
  ${chart()}<div class="destination ${type}"><div class="seal">${nodeIcon(type)}</div>
  <section><small>Node ${S.n} · Selected</small><h2>${(type==='hunt'&&!isOpening()&&node.link)||nodeNames[type]}</h2><div>${type==='treasure'?'Adaptation · 50% chance of DNA':type==='hunt'&&(node.easy||isOpening())?'Opening fight':type==='elite'?'Gene choice + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
  ${btn(label+'　›','enterRoute()','gold')}</div></div>`
 }
 function viewMap(){
- popup(zones[zone()]+' · '+foes[floorBoss()][0],'<canvas class="map-water" aria-hidden="true"></canvas>'+chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at campfires. Prune at shops and select events.</p>')
+ popup(zones[zone()]+' · '+foes[floorBoss()][0],'<canvas class="map-water" aria-hidden="true"></canvas>'+chart(true)+'<p>Follow the currents to the right. Only glowing nodes are reachable this step. Encounters are revealed on entry. Rest or enhance at Thermal Springs. Prune at shops and select events.</p>')
  background()
 }
 

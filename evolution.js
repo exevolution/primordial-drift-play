@@ -24,7 +24,7 @@ addTraits(null,0,[
  ['Mineral pores','Gain 2 Guard per zero-cost gene played.',{zeroGuard:2}],
  ['Feeding groove','Gain 4 Guard when you play a Power.',{powerGuard:4}],
  ['Shell ridges','Genes that grant Guard directly grant 1 more.',{blockBonus:1}],
- ['Thermal blanket','Resting at a camp heals 9 extra HP.',{camp:9}],
+ ['Thermal blanket','Resting at a Thermal Spring heals 9 extra HP.',{camp:9}],
  ['Sugar capsule','Skipping a combat gene heals 3 extra HP.',{skip:3}]
 ])
 addTraits(null,1,[
@@ -443,15 +443,15 @@ function emptyShelf(type,index){
  </svg><em>“${quip[type]}”</em></div>`
 }
 function shopView(){
- const {genes,fluids,traits:stock=[],pruned}=S.shop
+ const {genes,fluids,traits:stock=[],pruned}=S.shop,fee=prunePrice()
  const buy=(kind,i)=>{
    const price=priceOf(kind,i)
    return '<button onclick="purchase(\''+kind+'\','+i+')" '+(S.dna<price?'disabled':'')+'>Buy · '+price+' DNA</button>'
  }
  const sold='<div class="sold">Sold</div>'
  return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><div class="prune-service">
-   <button onclick="refine('cut',10)" ${serviceAllowed('cut',10)?'':'disabled'}>Prune a gene · 10 DNA</button>
-   <span>${pruned?'Already used at this shop':S.deck.length<=6?'Keep at least six genes':S.dna<10?'Need '+(10-S.dna)+' more DNA':'Once per shop'}</span>
+   <button onclick="refine('cut',${fee})" ${serviceAllowed('cut',fee)?'':'disabled'}>Prune a gene · ${fee} DNA</button>
+   <span>${pruned?'Used · Next shop '+fee+' DNA':S.deck.length<=6?'Keep at least six genes':S.dna<fee?'Need '+(fee-S.dna)+' more DNA':'Once per shop · Next prune '+(fee+15)+' DNA'}</span>
   </div></section>
  <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?emptyShelf(shopSlots[i],i):face(adaptedGene(id))+buy('genes',i))+'</div>').join('')}</div>
  <div class="supplies">
@@ -486,12 +486,12 @@ function procession(){
 function campView(){
  const amount=Math.ceil(S.max*.25)+(traitRules().camp||0)
  const rest=S.hp<S.max,upgrade=S.deck.some(canUpgrade)
- return `${procession()}<section class="camp"><div class="campfire">${nodeIcon('camp')}</div>
- <small>Campfire　·　Choose one</small><h2 class="big">Thermal shelter</h2></section>
+ return `${procession()}<section class="camp"><div class="spring-emblem">${nodeIcon('camp')}</div>
+ <small>Rest site　·　Choose one</small><h2 class="big">Thermal Spring</h2></section>
  <div class="services">
  <button onclick="restAtCamp()" ${rest?'':'disabled'}><h2>Rest</h2><p>${rest?'Heal '+amount+' HP':'Already at full health'}</p></button>
- <button onclick="refine('up',0)" ${upgrade?'':'disabled'}><h2>Enhance</h2><p>${upgrade?'Upgrade one card for free':'All genes upgraded'}</p></button>
- </div>${btn('Leave camp','advance()')}`
+ <button onclick="refine('up',0)" ${upgrade?'':'disabled'}><h2>Enhance</h2><p>${upgrade?'Upgrade one card for free':'No eligible genes'}</p></button>
+ </div>${btn('Leave spring','advance()')}`
 }
 function restAtCamp(){
  if(S.phase!=='camp'||S.hp===S.max)return

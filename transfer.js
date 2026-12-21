@@ -2,7 +2,7 @@
 // consumed locally. No history, audio preferences or account data travel.
 const backupKey=key+'-previous'
 const saveLimit=262144
-const phaseNames={fight:'Combat',reward:'Gene reward',map:'Map',shop:'Shop',camp:'Campfire',
+const phaseNames={fight:'Combat',reward:'Gene reward',map:'Map',shop:'Shop',camp:'Thermal Spring',
  find:'Event',evolve:'Adaptation',archive:'Archive',ancestral:'Ancestral pool'}
 
 function snapshot(run){
@@ -35,6 +35,7 @@ function checkSave(data){
  const {run:r,progress:p}=data
  check(data.format===1&&obj(r)&&obj(p)&&[7,8,9].includes(r.version))
  const total=runLength(r)
+ check(r.paidPrunes==null||int(r.paidPrunes,0,r.n))
  check(r.vesicleChance==null||int(r.vesicleChance,0,100))
  if(r.version>=9)check(int(r.floorWins,0,13)&&int(r.streak,0,13))
  check(!p.groups||list(p.groups,key=>typeof key==='string'&&/^[0-3]_/.test(key)&&groupCatalog(+key[0]).has(key)))
@@ -172,7 +173,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.5.1#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.5.2#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}
