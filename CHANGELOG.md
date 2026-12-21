@@ -4,7 +4,12 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.6.3 Alpha · 2026-12-21
+## v0.6.4 Alpha · 2026-12-21
+
+- Amber cyst still grants 18 extra Guard at the start of combat. After enemies act, it now carries up to 10 unused Guard into the next turn. Fresh Guard from turn-start effects is added afterward.
+- The cap also applies when you have Magnetite. Magnetite alone still keeps half of unused Guard.
+
+## [v0.6.3 Alpha](https://github.com/exevolution/primordial-drift-play/commit/6bdeab5c86ee231a68b9f8dc46cb718855ec33ea) · 2026-12-21
 
 - Starting at node 6 on each floor, eligible rooms now roll an exact 8% elite chance at Depth 0 and 12% at Depth 1 and higher. A blocked shop or Thermal Spring no longer increases that chance.
 - Fixed rooms and the rule against consecutive elites still apply. Existing saves and transfer links keep their original maps.

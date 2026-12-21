@@ -338,7 +338,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.6.3 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.6.4 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -771,7 +771,7 @@ function end(){
  support(moves);settle(true)
  logEntry([hp>S.hp?'Lost '+(hp-S.hp)+' HP':'No HP lost',drain?'-1 energy':'',slow?'-1 draw':''].filter(Boolean).join(' · '))
  if(!alive().length||S.hp<=0)return check()
- if(!bossTrait('amber'))S.guard=has(7)?Math.floor(S.guard/2):0
+ S.guard=bossTrait('amber')?Math.min(10,S.guard):has(7)?Math.floor(S.guard/2):0
  const retained=[]
  for(const id of S.hand){
   if(id===curse.brittle)S.brittleTurn=S.turn+1
@@ -1268,7 +1268,7 @@ const glossary={
  Expose:'Hits deal extra damage to this enemy this turn.',
  Sap:'Permanently reduces accumulated enemy Strength, down to zero.',
  Mass:'Each stack adds 1 damage to every hit this turn. Mass vanishes at End Turn unless preserved.',
- Guard:'Absorbs 1 incoming damage per point, including reflected hits. Unused Guard expires after the enemy acts unless you have Magnetite.',
+ Guard:'Absorbs 1 incoming damage per point, including reflected hits. Unused Guard expires after enemies act. Magnetite keeps half. Amber cyst keeps up to 10 instead, even with Magnetite.',
  Light:'Every 3 Light grants 1 additional energy at the start of each turn. Stored Light lasts until this fight ends.',
  Toxin:'Deals its full stack count as damage before the enemy acts, ignoring shell. It lasts until this fight ends.',
  Once:'Removed from your draw cycle after use. Returns next fight.',

@@ -39,7 +39,7 @@ const bossAdaptations={
  tide:['Tidal mantle','Double all Guard granted directly by cards.','Draw 1 fewer card each turn.'],
  fusion:['Nuclear fusion','Gain 4 stacks at the start of every turn.','Lose 1 energy each turn.'],
  echo:['Echo chamber','Draw 1 extra card and gain 1 energy each turn.','Feeding after combat no longer heals you.'],
- amber:['Amber cyst','Start each fight with 18 extra Guard. Keep all unused Guard between turns.'],
+ amber:['Amber cyst','Start each fight with 18 extra Guard. Carry up to 10 unused Guard into your next turn.'],
  hunger:['Devouring vacuole','Gain 1 energy each turn and deal 3 more damage per direct hit.','Earn no DNA from combat.']
 }
 const bossTrait=name=>Number(S.bossTraits.includes(name))
