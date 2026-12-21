@@ -151,9 +151,9 @@ function availableTraits(rarity){
 }
 // Roll rarity separately from catalog size. Redistribute only when a tier
 // is completely exhausted. A forced tier can never fall through to another.
-function adaptationChoices(boss,rarity,random=rollRun){
+function adaptationChoices(boss,rarity,random=rollRun,exclude=[]){
  if(boss)return (bossPools[S.id]||[]).filter(k=>!bossTrait(k))
- const eligible=availableTraits(rarity)
+ const eligible=availableTraits(rarity).filter(id=>!exclude.includes(id))
  if(!eligible.length)return rarity==null||rarity===0?[polyploidy]:[]
  const pools=tiers.map((_,t)=>eligible.filter(i=>traitInfo[i].tier===t))
  const weights=pools.map((pool,t)=>pool.length?adaptationWeights[t]:0)
@@ -253,7 +253,7 @@ function adaptationLibrary(){
   for(const [key,info] of traitInfo.entries()){
    if(grade&&grade!==tiers[info.tier].name||kind&&info.kind!=null&&info.kind!==+kind||!traits[key][0].toLowerCase().includes(query))continue
    const events=Object.values(encounters).filter(e=>e.choices.some(c=>c.trait===info.tier)).map(e=>e.title)
-   rows.push(traitRow(key,(info.kind!=null?'Level '+info.level+' · ':'')+'Elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
+   rows.push(traitRow(key,(info.kind!=null?'Level '+info.level+' · ':'')+'Shops, elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
   }
   if(!grade||grade==='Boss')for(const [id,keys] of Object.entries(bossPools))for(const key of keys){
    if(bossAdaptations[key][0].toLowerCase().includes(query))rows.push(traitRow(key,'Defeat '+foes[id][0]+' · '+regions.find(r=>r.bosses.includes(+id)).name+(imprints[key]?' · Cosmetic halo':'')))
@@ -279,25 +279,78 @@ function adaptationBar(){
 // Single-use vesicles are carried between encounters. The player decides
 // which one to replace if a new specimen arrives when all slots are full.
 const capacity=3
+// Keep the first six IDs stable for bags, event rewards and portable saves.
+// Each row gives name, description, tint, effect art, action, tier, optional organism.
+function weaken(foe,n){foe.weak=(foe.weak||0)+n}
+function expose(foe,n){foe.exposed=(foe.exposed||0)+n}
+function splash(n){for(const foe of alive())foe.eh-=outgoing(n)}
 const vesicles=[
- ['Saline','Heal 16 HP.','#71ffd3',5,()=>heal(16)],
- ['Silicate','Gain 22 Guard.','#86ceff',1,()=>{gainGuard(22)}],
- ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2}],
- ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3)],
- ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5)],
- ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=outgoing(28)}]
+ ['Saline','Heal 16 HP.','#71ffd3',5,()=>heal(16),1],
+ ['Silicate','Gain 22 Guard.','#86ceff',1,()=>gainGuard(22),1],
+ ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2},1],
+ ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3),0],
+ ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5),1],
+ ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=outgoing(28)},1],
+ // Common
+ ['Brine','Heal 7 HP.','#64ecbe',5,()=>heal(7),0],
+ ['Chalk','Gain 11 Guard.','#bbdeed',1,()=>gainGuard(11),0],
+ ['Spark','Gain 1 energy.','#ffe083',2,()=>{S.energy++},0],
+ ['Cytosol','Gain 2 stacks of your class effect.','#ef9aba',4,()=>gainStacks(2),0],
+ ['Bile','Deal 13 damage to selected prey through shell.','#d4e673',0,()=>{target().eh-=outgoing(13)},0],
+ ['Salt spray','Deal 6 damage to all prey through shell.','#a4f0f8',0,()=>splash(6),0],
+ ['Solvent','Remove all shell and Reflect from every prey.','#bcf5cf',4,()=>{for(const f of alive())f.shell=f.reflect=0},0],
+ ['Sedative','Selected prey deals 5 less damage per hit this turn.','#bcacff',4,()=>weaken(target(),5),0],
+ ['Tracer','Each card hit on selected prey deals 3 extra damage this turn.','#ffad71',0,()=>expose(target(),3),0],
+ ['Reserve','Gain 2 extra energy next turn.','#f2c950',2,()=>{S.nextEnergy+=2},0],
+ ['Sediment','Gain 15 Guard next turn.','#c5a5ff',1,()=>{S.nextGuard+=15},0],
+ ['Relay','Draw 1 card now and 2 extra next turn.','#e1bbfd',6,()=>{take(1);S.nextDraw+=2},0],
+ ['Flotation','Gain 6 Guard and draw 1 card.','#87bffd',1,()=>{gainGuard(6);take(1)},0],
+ ['Coagulant','Heal 4 HP and gain 5 Guard.','#f48794',5,()=>{heal(4);gainGuard(5)},0],
+ ['Plankton','Gain 4 Guard per living prey.','#7eda9f',1,()=>gainGuard(4*alive().length),0],
+ ['Thermal vent','Deal 16 damage to all prey at the start of your next turn.','#ff9976',0,()=>{S.delay+=16},0],
+ ['Pseudogel','Gain 3 Mass and 4 Guard.','#56f5d3',1,()=>{gainStacks(3);gainGuard(4)},0,0],
+ ['Sun drop','Gain 2 Light and draw 1 card.','#ffd273',2,()=>{gainStacks(2);take(1)},0,1],
+ ['Spore sac','Apply 2 Toxin to all prey.','#ed92fc',4,()=>mist(2),0,2],
+ // Uncommon
+ ['Riptide','Deal 14 damage through shell to all prey and gain 6 Guard.','#7cc2fc',0,()=>{splash(14);gainGuard(6)},1],
+ ['Synapse','Gain 1 energy and draw 2 cards.','#ae98ff',6,()=>{S.energy++;take(2)},1],
+ ['Stillwater','All prey deal 6 less damage per hit this turn.','#a9dada',1,()=>alive().forEach(f=>weaken(f,6)),1],
+ ['Dense core','Gain 4 Mass, then gain Guard equal to your Mass.','#56f5d3',1,()=>{gainStacks(4);gainGuard(S.power)},1,0],
+ ['Solar lens','Gain 3 Light, then deal twice your Light to selected prey through shell.','#ffd273',2,()=>{gainStacks(3);target().eh-=outgoing(2*S.power)},1,1],
+ ['Toxic film','Apply 4 Toxin to selected prey, then gain Guard equal to its Toxin.','#ed92fc',4,()=>{gainStacks(4);gainGuard(target().toxin)},1,2],
+ // Rare
+ ['Deep spring','Heal 35% of maximum HP, rounded up.','#63ffd1',5,()=>heal(Math.ceil(S.max*.35)),2],
+ ['Diamond bloom','Gain 24 Guard now and 18 Guard next turn.','#97caff',1,()=>{gainGuard(24);S.nextGuard+=18},2],
+ ['Ion cascade','Gain 2 energy and draw 3 cards.','#fff277',2,()=>{S.energy+=2;take(3)},2],
+ ['Abyssal shock','Deal 32 damage to all prey through shell.','#ff907c',0,()=>splash(32),2],
+ ['Pearl dust','Gain 4 additional Guard each turn starting next turn this combat.','#f9d6ff',1,()=>{S.rules.armor=(S.rules.armor||0)+4},2],
+ ['Fault line','All prey lose shell and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.shell=f.reflect=0;expose(f,5)}},2],
+ ['Colony burst','Gain 8 Mass and 1 energy. Draw 2 cards.','#56f5d3',4,()=>{gainStacks(8);S.energy++;take(2)},2,0],
+ ['Helios','Gain 6 Light and deal your Light to all prey through shell.','#ffd273',2,()=>{gainStacks(6);splash(S.power)},2,1],
+ ['Black tide','Apply 6 Toxin to all prey. Each immediately takes damage equal to its Toxin through shell.','#ed92fc',4,()=>{mist(6);for(const f of alive())f.eh-=outgoing(f.toxin)},2,2]
 ]
-const randomVesicle=()=>Math.floor(rollRun()*vesicles.length)
+function fluidLabel(id){
+ const [,,,,,tier,kind]=vesicles[id]
+ return tiers[tier].name+(kind==null?'':' · '+cells[kind][0])
+}
+function randomVesicle(exclude=[]){
+ const ticket=rollRun(),tier=ticket<.65?0:ticket<.90?1:2
+ const pool=vesicles.flatMap((v,i)=>v[5]===tier&&(v[6]==null||v[6]===S.kind)&&!exclude.includes(i)?[i]:[])
+ return pool[Math.floor(rollRun()*pool.length)]
+}
 function bubble(id){
  return '<i class="bubble" style="--fluid:'+vesicles[id][2]+'" aria-hidden="true"></i>'
+}
+function fluidLocked(id){
+ return [0,6,31].includes(id)&&S.hp===S.max||id===3&&(S.hand.length>=9||!S.pile.length&&!S.spent.length)
 }
 function inventory(){
  const canUse=S.phase==='fight'&&!busy
  const slots=S.bag.map((id,i)=>{
    const [name,baseText]=vesicles[id]
    const text=!canUse?baseText:id===1?'Gain '+guardGain(22)+' Guard.':id===5?baseText.replace('28',outgoing(28)):baseText
-   const locked=id===0&&S.hp===S.max||id===3&&(S.hand.length>=9||!S.pile.length&&!S.spent.length)
-   return '<div class="slot">'+bubble(id)+'<section><h3>'+name+'</h3><p>'+text+'</p></section>'+
+   const locked=fluidLocked(id)
+   return '<div class="slot">'+bubble(id)+'<section><small>'+fluidLabel(id)+'</small><h3>'+name+'</h3><p>'+text+'</p></section>'+
     (canUse?'<button class="gold" onclick="useVesicle('+i+')" '+(locked?'disabled':'')+'>Use</button>':'')+
     btn('Discard','discardVesicle('+i+')')+'</div>'
  }).join('')
@@ -310,7 +363,7 @@ function discardVesicle(i){
  closeBox();S.bag.splice(i,1);render();inventory()
 }
 function useVesicle(i){
- if(S.phase!=='fight'||busy||S.bag[i]==null)return
+ if(S.phase!=='fight'||busy||S.bag[i]==null||fluidLocked(S.bag[i]))return
  const id=S.bag[i],[name,,,model,apply]=vesicles[id]
  closeBox()
  S.bag.splice(i,1)
@@ -333,15 +386,33 @@ function collectVesicle(replace=-1){
 function sampleReward(){
  if(S.sample==null)return ''
  const [name,text]=vesicles[S.sample]
- return btn(bubble(S.sample)+name+' vesicle　·　'+text+'　<strong>'+(S.bag.length>=capacity?'Swap':'Take')+'</strong>','collectVesicle()','sample')
+ return btn(bubble(S.sample)+fluidLabel(S.sample)+' · '+name+' vesicle　·　'+text+'　<strong>'+(S.bag.length>=capacity?'Swap':'Take')+'</strong>','collectVesicle()','sample')
 }
 
-function newShop(){
- return {genes:geneChoices('Shop'),fluids:shuffle(vesicles.map((_,i)=>i)).slice(0,2),pruned:false}
+const stockRanges={
+ traits:[[98,134],[157,182],[216,254]],
+ fluids:[[24,41],[48,62],[71,86]]
 }
-const vesiclePrice=8
+function stockRange(kind,id){
+ return stockRanges[kind][kind==='traits'?traitInfo[id].tier:vesicles[id][5]]
+}
+function stockPrice(kind,id){
+ const [low,high]=stockRange(kind,id)
+ return low+Math.floor(rollRun()*(high-low+1))
+}
+function newShop(){
+ const genes=geneChoices('Shop'),fluids=[],traits=[]
+ for(let i=0;i<3;i++){
+  fluids.push(randomVesicle(fluids))
+  traits.push(adaptationChoices(false,null,rollRun,traits)[0])
+ }
+ const prices={traits:traits.map(id=>stockPrice('traits',id)),fluids:fluids.map(id=>stockPrice('fluids',id))}
+ return {genes,fluids,traits,prices,pruned:false}
+}
+// Previously visited shops keep the original two vesicles and their price.
+const legacyVesiclePrice=8
 function priceOf(kind,index){
- if(kind==='fluids')return vesiclePrice
+ if(kind!=='genes')return S.shop.prices?.[kind][index]??legacyVesiclePrice
  const id=S.shop.genes[index]
  return id==null?0:[12,20,32][tiers.indexOf(genes[base(id)].tier)]-(traitRules().discount||0)
 }
@@ -352,12 +423,14 @@ function purchase(kind,index){
  if(kind==='fluids'&&S.bag.length>=capacity)return inventory()
  S.dna-=price
  S.shop[kind][index]=null
- if(kind==='genes')S.deck.push(adaptedGene(id));else S.bag.push(id)
+ if(kind==='genes')S.deck.push(adaptedGene(id))
+ else if(kind==='traits')gainTrait(id)
+ else S.bag.push(id)
  sound('buy');render()
 }
 function emptyShelf(type,index){
  const sold=type+' · Sold'
- if(S.dna>=vesiclePrice||index!==S.shop.genes.indexOf(null))return '<div class="sold">'+sold+'</div>'
+ if(S.dna>=legacyVesiclePrice||index!==S.shop.genes.indexOf(null))return '<div class="sold">'+sold+'</div>'
  const quip={Attack:'I only pinch the prices.',Skill:'No refunds after mitosis.',Power:'Mind the current.'}
  return `<div class="sold ledger"><span>${sold}</span>
  <svg viewBox="0 0 112 74" aria-hidden="true" stroke="#fcb28b" stroke-width="3" stroke-linecap="round">
@@ -370,18 +443,25 @@ function emptyShelf(type,index){
  </svg><em>“${quip[type]}”</em></div>`
 }
 function shopView(){
- const {genes,fluids,pruned}=S.shop
+ const {genes,fluids,traits:stock=[],pruned}=S.shop
  const buy=(kind,i)=>{
    const price=priceOf(kind,i)
    return '<button onclick="purchase(\''+kind+'\','+i+')" '+(S.dna<price?'disabled':'')+'>Buy · '+price+' DNA</button>'
  }
  const sold='<div class="sold">Sold</div>'
- return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><p class="stock-caption">3 Attacks · 2 Skills · 1 Power</p></section>
+ return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><div class="prune-service">
+   <button onclick="refine('cut',10)" ${serviceAllowed('cut',10)?'':'disabled'}>Prune a gene · 10 DNA</button>
+   <span>${pruned?'Already used at this shop':S.deck.length<=6?'Keep at least six genes':S.dna<10?'Need '+(10-S.dna)+' more DNA':'Once per shop'}</span>
+  </div></section>
  <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?emptyShelf(shopSlots[i],i):face(adaptedGene(id))+buy('genes',i))+'</div>').join('')}</div>
- <div class="supplies">${fluids.map((id,i)=>id==null?sold:
-   '<div class="slot">'+bubble(id)+'<section><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
- <div class="slot"><section><h3>Prune a gene</h3><p>Once per shop. Keep at least six cards.</p></section>
- <button onclick="refine('cut',10)" ${pruned||S.dna<10||S.deck.length<=6?'disabled':''}>${pruned?'Used':'Prune · 10 DNA'}</button></div></div></div>
+ <div class="supplies">
+ ${stock.length?'<h3>Adaptations</h3>':''}
+ ${stock.map((id,i)=>id==null?sold:
+   '<div class="slot trait-stock">'+traitIcon(id)+'<section><small data-tier="'+tiers[traitInfo[id].tier].name+'">'+traitLabel(id)+'</small><h3>'+traits[id][0]+'</h3><p>'+traits[id][1]+'</p></section>'+buy('traits',i)+'</div>').join('')}
+ <h3>Vesicles · ${S.bag.length}/${capacity} carried</h3>
+ ${fluids.map((id,i)=>id==null?sold:
+   '<div class="slot">'+bubble(id)+'<section><small data-tier="'+tiers[vesicles[id][5]].name+'">'+fluidLabel(id)+'</small><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
+ </div></div>
  ${btn('Leave shop　›','advance()','gold')}`
 }
 
@@ -418,7 +498,7 @@ function restAtCamp(){
  heal(Math.ceil(S.max*.25)+(traitRules().camp||0));advance()
 }
 const bloomPrice=18,membraneCost=8
-const minimumDNA={4:bloomPrice,14:vesiclePrice}
+const minimumDNA={4:bloomPrice,14:legacyVesiclePrice}
 const undertow={id:15,reward:28,outcomes:['reward','trait','remove','hurt','heal','curse']}
 // The map is seeded before the player earns any DNA. Resolve the hidden
 // event on entry, using free alternatives that need no extra random rolls.
@@ -744,7 +824,7 @@ function eventOption(index,event=S.event){
  }
  if(guard||energy||draw)parts.push('Next fight · '+[guard&&'+'+guard+' Guard',energy&&'+'+energy+' energy',draw&&'Draw '+draw+' extra'].filter(Boolean).join(', '))
  if(restore)parts.push('Heal '+restore)
- if(fluid!=null){parts.push(vesicles[fluid][0]+' vesicle');detail=vesicles[fluid][1]}
+ if(fluid!=null){parts.push(fluidLabel(fluid)+' · '+vesicles[fluid][0]+' vesicle');detail=vesicles[fluid][1]}
  if(cleanse)parts.push('Remove first curse'+(blocked?'':' · '+curseOf(S.deck.find(curseOf)).name))
  if(max)parts.push((max>0?'+':'')+max+' max HP'+(max>0?' and HP':''))
  if(dna)parts.push((dna>0?'+':'')+dna+' DNA')

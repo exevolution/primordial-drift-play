@@ -4,7 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.5.0 Alpha · 2026-12-21
+## v0.5.1 Alpha · 2026-12-21
+
+- The floating market now sells three non-boss adaptations and three vesicles alongside the six genes. Prices and stock persist on resume and transfer. A shop already open in an older save keeps its original stock.
+- Prune a gene directly below the market title for 10 DNA, once per shop. The button explains when pruning is unavailable.
+- Common adaptations cost 98–134 DNA, Uncommon 157–182 and Rare 216–254. Vesicles cost 24–41, 48–62 and 71–86 DNA respectively.
+- The 40 vesicles include 20 Common, 11 Uncommon and 9 Rare. Each organism has one exclusive at every rarity. The other 31 are shared.
+- Random vesicles roll 65% Common, 25% Uncommon and 10% Rare. The chance of getting a combat drop still starts at 30%. Named event rewards keep their specified vesicles.
+
+## [v0.5.0 Alpha](https://github.com/exevolution/primordial-drift-play/commit/336bf334d658eeacb6a577e95f58ec913b2574a5) · 2026-12-21
 
 - New runs span four 13-node floors. Each begins with one normal battle, offers treasure at node 6, guarantees a campfire at node 12 and ends with a boss. Older saves keep their 50-node maps.
 - Travel along connected paths over the arena in under a second. See the defeated boss when starting a new floor. Turn Motion off for instant travel.

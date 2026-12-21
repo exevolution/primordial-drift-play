@@ -18,7 +18,7 @@ function checkSave(data){
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
  const prey=id=>int(id,0,foes.length-1)
- const fluid=id=>int(id,0,vesicles.length-1)
+ const fluid=id=>int(id,0,vesicles.length-1)&&(vesicles[id][6]==null||vesicles[id][6]===r.kind)
  // Save strings include combat log entries and move names displayed in HTML.
  function inspect(value,depth=0){
   check(depth<=12)
@@ -63,7 +63,20 @@ function checkSave(data){
  if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,1,4))
  if(r.phase==='evolve')check(list(r.options,r.bossOffer?boss:trait,1,3))
- if(r.phase==='shop')check(list(r.shop.genes,id=>id===null||gene(id),6,6)&&list(r.shop.fluids,id=>id===null||fluid(id),2,2))
+ if(r.phase==='shop'){
+  check(list(r.shop.genes,id=>id===null||gene(id),6,6))
+  if(!r.shop.prices)check(!r.shop.traits&&list(r.shop.fluids,id=>id===null||int(id,0,5),2,2))
+  else for(const kind of ['fluids','traits']){
+   const stock=r.shop[kind],prices=r.shop.prices[kind]
+   check(list(prices,n=>int(n,24,254),3,3))
+   check(list(stock,id=>id===null||(kind==='fluids'?fluid(id):trait(id)&&(traitInfo[id].kind==null||traitInfo[id].kind===r.kind)),3,3))
+   stock.forEach((id,i)=>{
+    if(id==null)return
+    const [lo,hi]=stockRange(kind,id)
+    check(int(prices[i],lo,hi))
+   })
+  }
+ }
  if(r.phase==='find'){
   check(int(r.event)&&(discoveries[r.event]||bargains[r.event]||encounters[r.event]))
   if([10,13].includes(r.event))check(prey(r.challenger))
@@ -159,7 +172,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.5.0#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.5.1#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}

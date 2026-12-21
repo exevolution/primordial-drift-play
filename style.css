@@ -470,7 +470,9 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
 .card span{overflow-wrap:anywhere}
 .card .art{min-height:0}
 #game[data-scene=shop]{gap:1.4em;padding-bottom:65px}
-.stock-caption{margin:.6em auto 0;color:#bcdbdf}
+.prune-service{display:flex;justify-content:center;align-items:center;gap:.65em;flex-wrap:wrap;margin:.8em auto 0;color:#bcdbdf}
+.prune-service button{color:var(--gold);border-color:#ffe79985;padding:.6em 1em}
+.prune-service span{font-size:.9em}
 .market{width:min(96vw,1180px);align-items:center;gap:2vw}
 .shelves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6em 1em;width:min(52vw,660px)}
 .shelves .stock{width:auto;align-content:start;gap:.62em}
@@ -653,3 +655,20 @@ dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
 .trait-row small{display:block;text-transform:none;letter-spacing:normal;font-size:.9em;margin-top:.4em;color:#accad1}
 #trait-search{background:#051925;color:white;padding:.65em;border:1px solid #548084;border-radius:.45em;font:inherit;max-width:100%}
 @media(max-width:830px){header .adaptations{display:flex}header .adaptations span:not(:first-child){display:none}.travel-map{padding:.5em 0}}
+
+.market .supplies{gap:.65em}
+.market .supplies>h3{width:100%;color:var(--gold);font-size:1.1em;margin:.4em 0 0}
+.market .supplies .slot{padding:.7em .8em;gap:.8em}
+.trait-stock svg{width:2.2em;stroke:#82ecd8;stroke-width:1.4;fill:#88fff51a;flex:none}
+.market .slot small{font-size:.72em;letter-spacing:.08em}
+.market .slot small[data-tier="Uncommon"]{color:#bfcaff}
+.market .slot small[data-tier="Rare"]{color:var(--gold)}
+.market .slot button{flex:none;font-size:.9em;padding:.7em}
+.market .slot h3{font-size:1.08em}
+@media(max-width:520px){
+ .market .supplies .slot{font-size:13px}
+ .market .slot button{width:6.8em;min-height:42px}
+ .slot:has(.bubble){flex-wrap:wrap;gap:.65em}
+ .slot:has(.bubble) section{min-width:9em}
+}
+body:has(.market) #tools{position:static;justify-content:center;flex-wrap:wrap;margin:0;padding:0 .5em 1em}
