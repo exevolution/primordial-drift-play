@@ -264,7 +264,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.7 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.4.8 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -308,7 +308,7 @@ function begin(confirmed=false){
  S.waters=buildMap(S)
  fight(S.waters[0][0].ids,S.waters[0][0])
 }
-const battleDefaults=()=>({reserved:0,nextEnergy:0,nextDraw:0,nextGuard:0,delay:0,
+const battleDefaults=()=>({chloroplast:0,reserved:0,nextEnergy:0,nextDraw:0,nextGuard:0,delay:0,
  log:[],fray:0,brittleTurn:0,lethargyTurn:0,used:0,struck:false,banished:[],rules:{},note:''})
 const alive=()=>S.group.filter(e=>e.eh>0),target=()=>S.group[S.target]
 // Keep formation scaling fixed after a kill. A returning boss fights at elite strength.
@@ -399,7 +399,8 @@ function gainStacks(n){
   }
  }else{
   S.power+=n
-  if(S.kind===0)gainGuard(n*(S.rules.gel||0))
+  // Saved gel totals include Stiff Gel. Only its bonus scales with quantity.
+  if(S.kind===0)gainGuard((S.rules.gel||0)+(n-1)*has(stiffGel))
  }
 }
 function draw(energyLoss=0,drawLoss=0){
@@ -417,7 +418,7 @@ function draw(energyLoss=0,drawLoss=0){
  }
  const energy=2*bossTrait('furnace')+bossTrait('echo')+bossTrait('hunger')-bossTrait('fusion')-(r.energyTax||0)+
   (S.turn===2?r.secondEnergy||0:S.turn===3?r.thirdEnergy||0:0)
- const cards=2*bossTrait('echo')-bossTrait('tide')+(alive().length>1?r.crowdDraw||0:0)+
+ const cards=bossTrait('echo')-bossTrait('tide')+(alive().length>1?r.crowdDraw||0:0)+
   (first?r.openDraw||0:S.turn===2?r.secondDraw||0:S.turn===3?r.thirdDraw||0:0)
  const light=S.kind===1?Math.floor(S.power/3):0
  const venom=alive().some(e=>e.toxin>=6)?r.poisonEnergy||0:0
@@ -524,7 +525,11 @@ function resolveGene(i){
   if(!c.cost)gainGuard(r.zeroGuard||0)
   S.guard+=c.block
   gainGuard((c.once?5*has(17):0)+(third?5*has(15):0))
-  S.energy+=c.energy+(third?has(8):0)
+  S.energy+=c.energy
+  if(has(8)){
+   S.chloroplast=((S.chloroplast||0)+1)%10
+   if(!S.chloroplast)S.energy++
+  }
   S.nextEnergy+=c.nextEnergy||0
   S.nextDraw+=c.nextDraw||0
   S.nextGuard+=c.nextGuard||0

@@ -209,23 +209,30 @@ function adaptationView(){
  <h2 class="big">${final?'A mark of the Rift':boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
  <div class="species">${cards}</div>${btn('Skip adaptation','adapt(-1)')}`
 }
+const stiffGel=traitInfo.findIndex(t=>t.rules.gel)
+function adaptationDetails(i){
+ const [name,text]=traits[i]
+ return i===8&&S.phase==='fight'?[name,text+' Progress '+(S.chloroplast||0)+'/10.']:traits[i]
+}
 function passives(){
- const descriptions=[...S.bossTraits.map(k=>bossAdaptations[k]),...S.traits.map(i=>traits[i])]
+ const descriptions=[...S.bossTraits.map(k=>bossAdaptations[k]),...S.traits.map(adaptationDetails)]
  return '<div class="passives">'+(S.scars?'<div class="drawback">Borrowed heart · −'+S.scars+' opening energy</div>':'')+descriptions.map(([name,text,down],i)=>
    '<div><strong>'+(i<S.bossTraits.length?'♛ ':traitLabel(S.traits[i-S.bossTraits.length])+' · ')+name+'</strong>　'+text+
    (down?' <span class="drawback">'+down+'</span>':'')+'</div>').join('')+'</div>'
 }
 function adaptationBar(){
  const owned=[...S.bossTraits,...S.traits]
+ const counting=S.phase==='fight'&&owned.includes(8)
+ if(counting)owned.unshift(...owned.splice(owned.indexOf(8),1))
  if(!owned.length)return ''
  const icons=owned.slice(0,5).map(key=>{
    const boss=typeof key==='string'
-   const text=(boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:traits[key]).join(' · ')
+   const text=(boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:adaptationDetails(key)).join(' · ')
    const i=boss?Object.keys(bossAdaptations).indexOf(key):key
    const lobes=3+i%5
    const shape=Array.from({length:lobes},(_,j)=>
      `<ellipse cx="14" cy="7.8" rx="${2+i%3}" ry="5" transform="rotate(${360*j/lobes} 14 14)"/>`).join('')
-   return `<span title="${text}" class="${boss?'apex':''}"><svg viewBox="0 0 28 28" aria-hidden="true">${shape}<circle cx="14" cy="14" r="3.2"/></svg></span>`
+   return `<span title="${text}" class="${boss?'apex':''}"><svg viewBox="0 0 28 28" aria-hidden="true">${shape}<circle cx="14" cy="14" r="3.2"/></svg>${counting&&key===8?'<b class="charge">'+(S.chloroplast||0)+'</b>':''}</span>`
  }).join('')
  return `<button class="adaptations" aria-label="Inspect ${owned.length} adaptations" onclick="popup('Adaptations',passives())">${icons}${owned.length>5?'+'+(owned.length-5):''}</button>`
 }

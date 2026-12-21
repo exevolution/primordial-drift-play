@@ -14,7 +14,7 @@ const traits=[
  ['Symbiosis','Heal 4 extra after feeding.'],
  ['Double helix','Gain another stack whenever a card adds stacks.'],
  ['Magnetite','Keep half your unused Guard.'],
- ['Chloroplast','Every third card each turn restores 1 energy.'],
+ ['Chloroplast','Restore 1 energy every 10 cards played in combat. Progress carries across turns.'],
  ['Nucleus','Start combat with 12 extra Guard.'],
  ['Strong genome','Gain 18 maximum health and heal 18.'],
  ['Catalyst','Your first attack each turn strikes twice.'],
@@ -38,7 +38,7 @@ const bossAdaptations={
  glass:['Glass cilia','Each direct hit deals 5 more damage.','Every enemy hit deals 3 more damage.'],
  tide:['Tidal mantle','Double all Guard granted directly by cards.','Draw 1 fewer card each turn.'],
  fusion:['Nuclear fusion','Gain 4 stacks at the start of every turn.','Lose 1 energy each turn.'],
- echo:['Echo chamber','Draw 2 extra cards and gain 1 energy each turn.','Feeding after combat no longer heals you.'],
+ echo:['Echo chamber','Draw 1 extra card and gain 1 energy each turn.','Feeding after combat no longer heals you.'],
  amber:['Amber cyst','Start each fight with 18 extra Guard. Keep all unused Guard between turns.'],
  hunger:['Devouring vacuole','Gain 1 energy each turn and deal 3 more damage per direct hit.','Earn no DNA from combat.']
 }
@@ -74,9 +74,10 @@ const canUpgrade=id=>!curseOf(id)&&!upgraded(id)
 const geneOf=id=>curseOf(id)??genes[base(id)]
 const genes=[],libraries=cells.map(()=>[]),starters=cells.map(()=>({}))
 function pool(kind,rarity,type,rows){
- for(const [name,cost,effects] of rows){
+ // Override rarity in place to preserve numeric gene IDs in existing saves.
+ for(const [name,cost,effects,tier=rarity] of rows){
   const id=genes.length
-  const gene={id,kind,name,cost,type,tier:tiers[rarity],effects}
+  const gene={id,kind,name,cost,type,tier:tiers[tier],effects}
   genes.push(gene)
   libraries[kind].push(gene)
   if(effects.starter)starters[kind][effects.starter]=id
@@ -181,7 +182,7 @@ pool(0, 1, 'Skill', [
  ['Mitosis', [1,0], {add:1,double:true,once:true}],
  ['Thick Skin', 1, {block:[3,6],guardBy:'hide'}],
  ['Budding', 1, {draw:2,add:[3,5]}],
- ['Metabolic Rush', 0, {energy:[1,2],draw:1,once:true}],
+ ['Metabolic Rush', 0, {energy:[1,2],draw:1,once:true},2],
  ['Fission', [1,0], {clone:true,spawn:1,once:true}],
  ['Choke', 1, {weak:[3,4],area:true}],
  ['Slough', 1, {block:[13,17],draw:2,life:3}],
@@ -211,7 +212,7 @@ pool(0, 2, 'Attack', [
 pool(0, 2, 'Skill', [
  ['Body Double', [1,0], {clone:true,draw:2,energy:1,once:true}],
  ['Red Harvest', 0, {life:6,add:[9,12],draw:2,once:true}],
- ['Fossilize', 1, {block:[10,15],guardBy:'feast',spend:true}],
+ ['Fossilize', 1, {block:[10,15],guardBy:'feast',spend:true},1],
  ['Brood Chamber', 1, {spawn:4,add:[4,6],once:true}]
 ])
 pool(0, 2, 'Power', [
@@ -608,7 +609,7 @@ const powerTexts={
  zeroGuard:n=>'Zero-cost genes grant '+n+' Guard.',
  reshuffleMass:n=>'Gain '+n+' Mass on reshuffle.',
  keepMass:n=>'Keep up to '+n+' Mass each turn.',
- gel:n=>'Gain '+n+' Guard per Mass gained.',
+ gel:n=>'Whenever you gain Mass, gain '+n+' Guard.',
  mouths:n=>'Flurries hit '+n+' more time.',
  killHeal:n=>'Heal '+n+' HP per kill.',
  firstClone:n=>'Copy the first reusable attack each turn.',

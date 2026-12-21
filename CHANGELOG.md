@@ -4,7 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.4.7 Alpha · 2026-12-20
+## v0.4.8 Alpha · 2026-12-20
+
+- Reactive Gel grants Guard once each time you gain Mass, regardless of the amount. Stiff Gel still grants 1 Guard per Mass.
+- Metabolic Rush is now Rare and still exhausts on play. Fossilize moves to Uncommon to keep the same number of skills at each rarity. Existing decks keep their cards.
+- Chloroplast restores 1 energy every 10 cards played. Progress carries across turns and resets each combat. Check Adaptations for the count.
+- Echo Chamber grants 1 extra draw and 1 energy each turn. Feeding still cannot heal you.
+
+## [v0.4.7 Alpha](https://github.com/exevolution/primordial-drift-play/commit/e6797ced2e34590bb1ae4625e6a06bfb2599c1b4) · 2026-12-20
 
 - **Transfer save** in Menu or on the title screen lets you move the current run by private link, code or file. Preview the incoming run before replacing a save. The displaced run stays available under **Previous save**.
 - The receiving browser keeps the higher XP and depth, merges discovered species and keeps its own settings and history. This is a snapshot, so transfer again after playing on another device.
