@@ -95,6 +95,19 @@ function eliteGroup(region,id){
  return escort==null?[id]:[id,region.residents[escort]]
 }
 const firstEliteStep=version=>version<9?4:version===9?5:6
+function eliteChance(depth){return depth>=1 ? 0.12 : 0.08}
+function rollRoomType(choices,run,roll){
+ // Older save links need the original weighted roll and random stream.
+ if((run.version??11)>=11&&choices.some(([type])=>type==='elite')){
+  const chance=eliteChance(run.depth)
+  if(roll<chance)return 'elite'
+  // Reuse the remainder of this roll for the other legal room types.
+  roll=(roll-chance)/(1-chance)
+  choices=choices.filter(([type])=>type!=='elite')
+ }
+ let ticket=roll*choices.reduce((sum,[,w])=>sum+w,0)
+ return choices.find(([,w])=>(ticket-=w)<0)[0]
+}
 function buildMap(run){
  if(run.version<9)return legacyMap(run)
  // Compact saves reconstruct the original map, including its random rolls.
@@ -134,8 +147,7 @@ function buildMap(run){
       if(type==='shop'&&node.from.some(i=>shopParents.has(i)))return false
       return !parents.some(p=>p.type===type)
      })
-     let ticket=random()*choices.reduce((sum,[,w])=>sum+w,0)
-     node.type=choices.find(([,w])=>(ticket-=w)<0)[0]
+     node.type=rollRoomType(choices,run,random())
      if(node.type==='shop')node.from.forEach(i=>shopParents.add(i))
      if(node.type==='elite')node.ids=eliteGroup(region,pick(region.elites))
     }

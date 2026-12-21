@@ -4,7 +4,12 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.6.2 Alpha · 2026-12-21
+## v0.6.3 Alpha · 2026-12-21
+
+- Starting at node 6 on each floor, eligible rooms now roll an exact 8% elite chance at Depth 0 and 12% at Depth 1 and higher. A blocked shop or Thermal Spring no longer increases that chance.
+- Fixed rooms and the rule against consecutive elites still apply. Existing saves and transfer links keep their original maps.
+
+## [v0.6.2 Alpha](https://github.com/exevolution/primordial-drift-play/commit/a1b452f64459fb9fe5c4f3d74730b52ad33c8105) · 2026-12-21
 
 - On every floor, elites and Thermal Springs can first appear at node 6. Elite fights offered by events follow the same rule.
 - All routes lead to treasure at node 7. The guaranteed Thermal Spring stays at node 12 before the boss.
