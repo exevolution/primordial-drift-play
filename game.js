@@ -48,20 +48,18 @@ function discover(ids){
 function recordRun(run,result){
  const {runID,seed,kind,n,deck,traits,bossTraits,depth=0,defeated}=run
  const previous=runID&&profile.history.find(h=>h.runID===runID)
- if(previous&&(result==='Retired'||previous.result!=='Retired'))return previous
+ if(previous&&(previous.xp||previous.result!=='Retired'))return previous
  const entry={length:runLength(run),runID,seed,kind,n,deck,traits,bossTraits,depth,defeated,result}
- if(result==='Victory'||result==='Defeat'){
-  // History only shows the last 30 runs. Keep payment IDs even after a
-  // result rolls off, since a portable save can be restored much later.
-  profile.settledRuns??=[]
-  if(!profile.settledRuns.includes(runID)){
-   const counts=run.runXP||emptyRunXP(),before=classXP(kind)
-   const after=Math.min(milestones.at(-1),before+earnedXP(counts))
-   entry.xp={counts,before,after}
-   profile.xp??=[0,0,0]
-   profile.xp[kind]=after
-   profile.settledRuns.push(runID)
-  }
+ // History only shows the last 30 runs. Keep payment IDs even after a
+ // result rolls off, since a portable save can be restored much later.
+ profile.settledRuns??=[]
+ if(!profile.settledRuns.includes(runID)){
+  const counts={...(run.runXP||emptyRunXP())},before=classXP(kind)
+  const after=Math.min(milestones.at(-1),before+earnedXP(counts))
+  entry.xp={counts,before,after}
+  profile.xp??=[0,0,0]
+  profile.xp[kind]=after
+  profile.settledRuns.push(runID)
  }
  if(previous)profile.history.splice(profile.history.indexOf(previous),1)
  profile.history.unshift(entry)
@@ -218,7 +216,7 @@ function bestiary(){
 }
 function background(){
  const scene=root.dataset.scene,water=$('#water')
- if(!S||scene==='menu'||scene==='won'||scene==='lost')return paintWater(water,'surface')
+ if(!S||scene==='menu'||scene==='won'||scene==='lost'||scene==='retired')return paintWater(water,'surface')
  const z=zone(),inCombat=scene==='fight'||scene==='map'
  // Rotate after a win, with a different starting view per floor and seed.
  // No game RNG is consumed and resuming a battle keeps the same view.
@@ -258,18 +256,40 @@ function xpBreakdown(counts){
  return '<div class="xp-breakdown">'+Object.entries(xpRates).map(([rank,rate])=>
   '<div>'+rank+' × '+counts[rank]+'<strong>'+counts[rank]*rate+' XP</strong></div>').join('')+'</div>'
 }
-function xpSummary({xp,kind}){
+function xpSummary({xp,kind},mode='history'){
  if(!xp)return ''
  const {counts,before,after}=xp
  const start=levelAt(before),end=levelAt(after)
  const unlocks=lessons[kind].slice(start,end).map(([title,,names],i)=>{
   const level=start+i+1
   const type=libraries[kind].some(g=>g.level===level)?'Genes':'Adaptations'
-  return '<div class="unlock"><strong>Level '+level+' · '+keywordText(title)+'</strong><br>'+type+' · '+names.join(' · ')+'</div>'
+  return '<div class="unlock" data-level="'+level+'"><strong>Level '+level+' · '+keywordText(title)+'</strong><br>'+type+' · '+names.join(' · ')+'</div>'
  }).join('')
- return '<section class="xp-summary"><strong>'+earnedXP(counts)+' XP earned</strong>'+xpBreakdown(counts)+
-  '<div>Level '+end+' · '+(milestones[end]?after+' / '+milestones[end]+' XP':'Complete')+'</div>'+
+ const meter='<div class="xp-meter"><div class="xp-label"></div><div class="xp-track"><i></i></div></div>'
+ return '<section class="xp-summary"><strong>'+earnedXP(counts)+' XP earned</strong>'+(mode==='quick'?'':xpBreakdown(counts))+
+  (mode==='results'?meter:'<div>Level '+end+' · '+after+' XP</div>')+
   (unlocks?'<small>Unlocked for future runs</small>'+unlocks:'')+'</section>'
+}
+// XP is saved before the first frame. Leaving the screen only stops playback.
+function animateXP({before,after}){
+ const meter=root.querySelector('.xp-meter')
+ const label=meter.querySelector('.xp-label'),fill=meter.querySelector('i')
+ const rewards=root.querySelectorAll('.unlock')
+ const duration=900+Math.min(750,(after-before)*18)
+ let elapsed=0,last=performance.now()
+ function frame(now){
+  if(!meter.isConnected)return
+  elapsed+=(now-last)*(fast?2:1)
+  last=now
+  const t=motion&&after>before?Math.min(1,elapsed/duration):1
+  const xp=before+Math.floor((after-before)*t)
+  const level=levelAt(xp),floor=milestones[level-1],next=milestones[level]
+  label.textContent='Level '+level+' · '+xp+(next?' / '+next+' XP':' XP · Complete')
+  fill.style.transform='scaleX('+(next?(xp-floor)/(next-floor):1)+')'
+  for(const reward of rewards)reward.classList.toggle('pending',level<+reward.dataset.level)
+  if(t<1)requestAnimationFrame(frame)
+ }
+ frame(last)
 }
 function progressLabel(kind){
  const level=classLevel(kind),next=milestones[level]
@@ -290,7 +310,7 @@ function progression(kind){
   '<div class="growth"><strong>'+xp+' XP · '+(next?(next-xp)+' to level '+(level+1):'Complete')+'</strong>'+
   '<progress aria-label="Level progress" value="'+(next?xp-start:1)+'" max="'+(next?next-start:1)+'"></progress>'+
   (pending?'<section class="xp-summary"><strong>This run · '+earnedXP(pending)+' XP pending</strong>'+xpBreakdown(pending)+'</section>':'')+
-  '<p>Earn 1 XP per hunt, 2 per elite and 3 per boss defeated. XP counts at victory or defeat. Unlocks enter future runs for this organism.</p>'+
+  '<p>Earn 1 XP per hunt, 2 per elite and 3 per boss defeated. XP counts when you win, lose or abandon a run. Unlocks enter future runs for this organism.</p>'+
   (profile.imprints?.[kind]?'<p>Victory halo · '+bossAdaptations[profile.imprints[kind]][0]+'</p>':'')+rows+'</div>')
 }
 let lastSpecimen=-1,specimenTaps=0
@@ -318,12 +338,12 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.6.0 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.6.1 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
  <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn('Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run),'resume()','gold'):''}</footer>
- <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn(progressLabel(i),'progression(selected)','growth-link')}${btn('Gene library','library(selected)')}${btn('Adaptation library','adaptationLibrary()')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}${btn('Transfer save','transferSave()')}</nav>`)
+ <nav class="journal">${btn((seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${btn(progressLabel(i),'progression(selected)','growth-link')}${btn('Gene library','library(selected)')}${btn('Adaptation library','adaptationLibrary()')}${btn('Bestiary','bestiary()')}${btn('History','historyView()')}${btn('Transfer save','transferSave()')}${run?btn('Abandon run',"confirmRetirement('abandon')",'retire'):''}</nav>`)
 }
 function resume(){
  S=cache()
@@ -350,9 +370,34 @@ function resume(){
  preview=null;render()
 }
 function shuffle(cards){let a=cards.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(rollRun()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function confirmRetirement(action){
+ if(busy)return
+ const run=cache()
+ if(!run)return
+ const replace=action==='replace'
+ const title=replace?'Start a new drift?':'Abandon this run?'
+ const confirm=replace?'Start new run':'Abandon run'
+ popup(title,'<p>'+cells[run.kind][0]+' · Node '+run.n+' · '+earnedXP(run.runXP||emptyRunXP())+' XP earned</p>'+
+  '<p>This ends the run and keeps XP from completed fights. You won’t be able to resume it.</p>'+
+  '<div class="journal">'+btn('Keep run','closeBox()')+btn(confirm,"retireRun('"+action+"',"+run.runID+")",'retire')+'</div>')
+}
+function retireRun(action,id){
+ const run=cache()
+ if(busy||!run||run.runID!==id)return
+ closeBox()
+ if(action==='quit'){
+  S=run;S.phase='retired';render()
+  return
+ }
+ const entry=recordRun(run,'Retired')
+ localStorage.removeItem(key)
+ if(action==='replace')begin(true)
+ else choose(selected)
+ popup(cells[run.kind][0]+' · Run abandoned',xpSummary(entry,'quick')+btn('Continue','closeBox()','gold'))
+}
 function begin(confirmed=false){
  if(busy)return
- if(cache()&&!confirmed)return popup('Start a new drift?',`<p>Starting over retires your saved run and discards its pending XP.</p>${btn('Keep run','closeBox()')}${btn('Start new run','closeBox();begin(true)','gold')}`)
+ if(cache()&&!confirmed)return confirmRetirement('replace')
  if(cache())recordRun(cache(),'Retired')
  lockedDepth=null
  specimenTaps=0
@@ -879,7 +924,7 @@ function tierCounts(ids){
 }
 function hpbar(n,max){return `<div class="bar"><i style="width:${100*Math.max(0,n)/max}%"></i><strong>${n} / ${max}</strong></div>`}
 function sessionMenu(){
- popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Transfer save','transferSave()')+btn('Copy seed link','shareSeed(S)')+btn(progressLabel(S.kind),'progression(S.kind)')+btn('Gene library','library(S.kind)')+btn('Adaptation library','adaptationLibrary()')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+'</div>')
+ popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Transfer save','transferSave()')+btn('Copy seed link','shareSeed(S)')+btn(progressLabel(S.kind),'progression(S.kind)')+btn('Gene library','library(S.kind)')+btn('Adaptation library','adaptationLibrary()')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+btn('Abandon run',"confirmRetirement('quit')",'retire')+'</div>')
 }
 function header(){return `<header><button class="session" onclick="sessionMenu()">☰ Menu</button><small>${zones[zone()]} · ${S.n}/${runLength(S)} <span class="apex-label">· ${foes[floorBoss()][0]}</span></small>${adaptationBar()}<div>${btn('Map','viewMap()')} ${btn('Vesicles · '+S.bag.length+'/'+capacity,'inventory()','bag')}　♥ ${Math.max(0,S.hp)}/${S.max}　◇ ${S.dna} DNA　${btn('Genome · '+S.deck.length,'deck()')}</div></header>`}
 function closeBox(){hideTip();$('#modal').close()}
@@ -1082,10 +1127,13 @@ function info(){
 function render(){
  cancelAim();hideTip()
  if(S.phase!=='fight')clearEffects()
- if(['lost','won'].includes(S.phase)){
-   const win=S.phase==='won',entry=recordRun(S,win?'Victory':'Defeat')
+ if(['lost','won','retired'].includes(S.phase)){
+   const win=S.phase==='won',quit=S.phase==='retired'
+   const entry=recordRun(S,win?'Victory':quit?'Retired':'Defeat')
    try{localStorage.removeItem(key)}catch{}
-   panel(`<small>${win?'The Rift is still':'The current takes you'}</small><h1>${win?'Life prevails':'Dissolved'}</h1>${S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / ${runLength(S)}</p>`+xpSummary(entry)+`<nav class="journal">`+btn('New drift','choose()','gold')+btn('Level details','progression(S.kind)','growth-link')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)')+'</nav>');return
+   panel(`<small>${win?'The Rift is still':quit?'The drift ends':'The current takes you'}</small><h1>${win?'Life prevails':quit?'Run abandoned':'Dissolved'}</h1>${!quit&&S.tideResult==='hurt'?'<p>The undertow swept you away. You lost '+S.tideDamage+' HP.</p>':''}<p>${unit()[0]}　·　${S.defeated} prey consumed　·　Node ${S.n} / ${runLength(S)}</p>`+xpSummary(entry,'results')+`<nav class="journal">`+btn('New drift','choose()','gold')+btn('Level details','progression(S.kind)','growth-link')+btn('Drift history','historyView()')+btn('Copy seed '+S.seed,'shareSeed(S)')+'</nav>')
+   if(entry.xp)animateXP(entry.xp)
+   return
  }
  save()
  let ui=header()

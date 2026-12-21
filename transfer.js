@@ -178,7 +178,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.6.0#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.6.1#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}

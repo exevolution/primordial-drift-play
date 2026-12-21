@@ -583,6 +583,15 @@ dialog:has(.mixer){width:min(94vw,750px);background:radial-gradient(ellipse at t
 .xp-breakdown strong{display:block;color:#7bffda;margin-top:.25em}
 .xp-summary small{margin-top:1em;border-top:1px solid #72d3df36;padding:.9em 0 0}
 .unlock{line-height:1.5;margin-top:.65em}
+.journal button.retire{color:#ffb6a1;border-color:#ffab8a66}
+.xp-meter{margin:.75em auto .3em}
+.xp-label{font-variant-numeric:tabular-nums}
+.xp-track{height:.82em;margin:.6em 0 0;border:1px solid #609fa6;background:#03111c;border-radius:1em;overflow:hidden}
+.xp-track i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#159aab,#72f4da 80%,#fff4b5);box-shadow:0 0 .9em #72f4da}
+.unlock.pending{visibility:hidden}
+body:not(.still) .xp-meter~.unlock:not(.pending){animation:reveal-unlock .35s ease-out}
+@keyframes reveal-unlock{from{opacity:0;transform:translateY(.4em)}}
+dialog>.xp-summary{margin:1em auto}
 .growth .xp-summary{margin:.65em auto}
 .growth{max-width:44em;text-align:left;margin:auto}
 .growth progress{width:100%;accent-color:#72f4da}

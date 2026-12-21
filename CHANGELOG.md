@@ -4,7 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.6.0 Alpha · 2026-12-21
+## v0.6.1 Alpha · 2026-12-21
+
+- **Abandon run** keeps XP from every completed fight. Choose **Save and exit** to resume later with XP still pending.
+- Win, lose or abandon from the in-game menu to see the XP bar fill and reveal each new unlock. Motion off shows the final totals immediately.
+- Abandon or replace a saved run from the main menu for a quick summary of XP and unlocks without the animation.
+
+## [v0.6.0 Alpha](https://github.com/exevolution/primordial-drift-play/commit/5b5087bf810782be0c71cef99d9b16695dabe7a9) · 2026-12-21
 
 - Each organism now has 15 levels. Start with 84 genes and unlock a themed trio at each level. Levels 5 and 11 grant three organism-specific adaptations each. The other 12 unlocks each add three genes.
 - Hunts earn 1 XP, elites 2 and bosses 3. Your level stays fixed during a run. Check pending XP in Menu. Victory and defeat both bank your total and show a breakdown, along with any unlocks for future runs. Retiring a run discards pending XP.
