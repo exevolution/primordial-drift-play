@@ -282,7 +282,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.3 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.5.4 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -849,7 +849,9 @@ function header(){return `<header><button class="session" onclick="sessionMenu()
 function closeBox(){hideTip();$('#modal').close()}
 function popup(title,body){
  cancelAim();hideTip()
- let m=$('#modal');m.innerHTML=btn('×','closeBox()','close')+'<h2>'+title+'</h2>'+body
+ const m=$('#modal')
+ m.innerHTML=`<div class="popup-title"><h2 id="popup-heading">${title}</h2>
+  <button class="close" aria-label="Close" onclick="closeBox()">×</button></div>`+body
  m.showModal();m.scrollTop=0;paint();centerMap(m)
 }
 function deck(mode='deck'){
@@ -1138,6 +1140,7 @@ document.addEventListener('click',unlockAudio,true)
 document.addEventListener('keydown',unlockAudio,true)
 document.addEventListener('click',e=>{
  const button=e.target.closest('button')
+ if(motion&&button?.matches('.destination .gold'))return
  if(!button||button.disabled||button.matches('.card,.foe,.node,.stock button,.tracks button,[data-audio]'))return
  sound(button.matches('.close')?'back':'tap')
 },true)

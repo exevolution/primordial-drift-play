@@ -23,8 +23,8 @@ dialog{background:#081928;border:1px solid #81edd677;color:inherit;width:85%;bor
 .transfer textarea{display:block;width:100%;box-sizing:border-box;color:#dbeeed;font:inherit;border:1px solid #54858f;background:#081321;border-radius:.6em;padding:.6em;margin:.45em 0}
 .transfer .gold{margin-top:.8em}
 .transfer [hidden]{display:none}
-dialog:has(.transfer)>h2{margin-inline:1.8em}
-@media(max-width:620px){dialog:has(.transfer){padding:1.5em 1em}dialog:has(.transfer) .close{right:.6em;top:.7em}}
+
+@media(max-width:620px){dialog:has(.transfer){padding:1.5em 1em}}
 #tools{position:fixed;top:1.4em;right:1.5em;display:flex;gap:.4em;z-index:4}
 #tools button,.rail div button{padding:.6em .85em;font-size:.83em}
 #tools .info{border-radius:50%;width:2.7em}
@@ -79,8 +79,13 @@ main:has(.arena){padding:9vh 1vw 4.7vh;gap:1.5vh;justify-content:center}
 .arena~.hand .card{width:min(calc(88vw / var(--count)),20.5vh);font-size:min(calc(6.3vw / var(--count)),1.64vh)}
 .loot .card{margin:0 .7em}
 dialog{max-height:85vh;max-width:1300px;padding:3em}
+#modal{--gutter:min(3em,3vw);padding:0 var(--gutter) 1.5em;scroll-padding-top:5em}
+.popup-title{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;padding:8px 10px;margin:0 calc(-1 * var(--gutter)) 1em;background:#081928;border-bottom:1px solid #81edd633}
+.popup-title h2{grid-column:2;text-wrap:balance;overflow-wrap:anywhere}
+.popup-title .close{grid-column:3;width:44px;height:44px;padding:0;font-size:24px;line-height:1}
+@media(max-width:620px),(max-height:520px){.popup-title{padding:5px 6px;margin-bottom:.6em}.popup-title h2{font-size:1.35em}}
 dialog p{max-width:58ch;margin:1.25em auto;line-height:1.55;text-align:left}
-dialog strong,.passives strong{color:var(--gold)}dialog .close{position:absolute;right:1em;top:1em;font-size:1.5em;padding:.1em .5em}
+dialog strong,.passives strong{color:var(--gold)}
 .passives{line-height:1.65;margin:1em 0}
 .big{font-size:min(3.6vw,5.4vh);margin-top:.3em}
 .flash,#tip{position:fixed;pointer-events:none;background:linear-gradient(145deg,#113446,#081422 65%);border:1px solid #78b5b5;box-shadow:0 8px 24px #0009;border-radius:12px;padding:1em 1.15em;z-index:10}
@@ -95,9 +100,9 @@ main:has(.chart){padding:11vh 2vw 6vh;gap:2.8vh}
 .chart{width:min(92vw,158vh);height:36vh;position:relative;margin:0 auto;isolation:isolate;container-type:size}
 dialog .chart{width:100%;margin:2em 0}
 .map-water{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-dialog:has(.map-water)>h2{margin-inline:2.1em;text-wrap:balance}
+
 @media(max-width:600px){
- dialog:has(.map-water)>h2{font-size:1.4em;margin-inline:2.6em}
+ dialog:has(.map-water) .popup-title h2{font-size:1.4em}
 }
 .chart .links{position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible}
 .links path{fill:none;stroke:#96cfdd99;stroke-width:1.7;stroke-linecap:round;stroke-dasharray:2 5;vector-effect:non-scaling-stroke}
@@ -488,14 +493,14 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
 .starters>div>small{color:var(--gold)}
 dialog:has(.starters){text-align:center}
 dialog:has(.starters) p{text-align:center}
-dialog:has(.starters)>h2{margin-inline:2.1em;text-wrap:balance}
+
 @media(max-width:600px){
- dialog:has(.starters)>h2{font-size:1.35em}
- dialog:has(.starters) .close{right:.45em;top:.65em}
+ dialog:has(.starters) .popup-title h2{font-size:1.35em}
+
 }
 @media(max-height:520px){
  dialog:has(.starters){width:96%;padding:1em;max-height:96vh}
- dialog:has(.starters) .close{right:.5em;top:.5em}
+
  dialog:has(.starters) p,.grid.starters{margin:.65em auto}
  .starters>div{gap:.4em}
  .grid.starters .card{min-height:145px;width:min(20vw,144px);padding:.6em}
@@ -556,7 +561,7 @@ dialog:has(.mixer){width:min(94vw,750px);background:radial-gradient(ellipse at t
 }
 @media(min-width:601px) and (max-height:520px){
  dialog:has(.mixer){padding:1em;max-height:95vh}
- dialog:has(.mixer) .close{top:.45em;right:.6em}
+
  .mixer{display:grid;grid-template-columns:35% 1fr;align-items:center;column-gap:1.2em;margin-top:.6em;max-width:700px}
  .mixer h3{display:none}
  .mixer>button{justify-self:center}
@@ -582,10 +587,10 @@ dialog:has(.mixer){width:min(94vw,750px);background:radial-gradient(ellipse at t
 .event-actions span:empty{display:none}
 @media(max-width:620px){.event-actions{grid-template-columns:1fr;gap:.5em}.event-actions button{padding:.65em}}
 
-dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
+
 @media(max-width:620px){
- dialog:has(.growth)>h2{font-size:1.32em}
- dialog:has(.growth) .close{top:.65em;right:.5em}
+ dialog:has(.growth) .popup-title h2{font-size:1.32em}
+
  main:has(.adaptation.apex){gap:1.35vh}
  .adaptation.apex{display:grid;grid-template-columns:24% 1fr;padding:.95em;column-gap:.6em;row-gap:.35em}
  .adaptation.apex .art{grid-area:1/1/5/2;width:100%;height:10vh}
@@ -674,7 +679,7 @@ dialog:has(.growth)>h2{margin-inline:1.75em;text-wrap:balance}
 body:has(.market) #tools{position:static;justify-content:center;flex-wrap:wrap;margin:0;padding:0 .5em 1em}
 
 dialog:has(.upgrade-preview){width:min(96vw,660px);padding:2.3em 1.2em;text-align:center;background:radial-gradient(ellipse at 80% 45%,#11453966,transparent 54%),#061725}
-dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px);margin:0 1.3em}
+dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 .upgrade-pair{display:grid;grid-template-columns:minmax(0,1fr) 13% minmax(0,1fr);align-items:center;max-width:540px;margin:1.65em auto}
 .upgrade-pair section{display:grid;grid-template-rows:auto 1fr;height:100%;gap:1em;min-width:0}
 .upgrade-pair section:last-child>small{color:#95ff89}
@@ -685,7 +690,7 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px);margin:0 1.3em}
 .upgrade-actions button{min-width:0;width:40%;max-width:12em;padding:.8em .4em}
 @media(max-width:560px),(max-height:520px){
  dialog:has(.upgrade-preview){padding:1.5em .65em;max-height:96vh}
- dialog:has(.upgrade-preview) .close{right:.4em;top:.5em}
+
  .upgrade-pair{margin:1.1em auto}
  .upgrade-pair section>small{font-size:11px}
  .upgrade-pair .card{padding:.8em .44em}

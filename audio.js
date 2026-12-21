@@ -340,6 +340,21 @@ function createMixer(ac){
    case 'select':tone(315,712,.132,.154);note(effects,'harp',t+.02,72,.22,.12);air(.114,.086,2600,910);break
    case 'target':tone(710,536,.095,.107);tone(1090,1100,.145,.058);break
    case 'route':ripple([67,74],.133);tone(240,600,.19,.093);break
+   case 'travel':{
+    const travel=param/1000
+    // Rising pitch sweeps trace small air bubbles. A larger pair surfaces on arrival.
+    const bubble=(at,hz,size,level,pan)=>{
+     tone(hz,hz*2.25,size,level,at,pan)
+     tone(hz*1.95,hz*3.9,size*.58,level*.18,at+.006,pan)
+    }
+    bubble(0,245,.105,.12,-.22)
+    bubble(travel*.31,350,.083,.10,-.1)
+    bubble(travel*.63,465,.075,.09,.06)
+    if(travel>.3)bubble(travel*.82,560,.064,.075,.15)
+    bubble(travel,185,.185,.17,.21)
+    bubble(travel+.115,380,.12,.085,.24)
+    break
+   }
    case 'enter':air(.51,.19,1500,260);tone(192,80,.55,.19);ripple([62,69,72],.095);break
    case 'buy':ripple([76,83,88],.12,.054);tone(560,1300,.13,.076,.065);break
    case 'turn':air(.33,.23,2400,340);tone(240,110,.32,.17);break

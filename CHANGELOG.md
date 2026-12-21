@@ -4,7 +4,12 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
-## v0.5.3 Alpha · 2026-12-21
+## v0.5.4 Alpha · 2026-12-21
+
+- Popup titles and the close button stay visible while you scroll. The × in the top-right corner has a larger touch target.
+- Bubbles follow the travel marker. It rests at the destination for half a second before the node opens. The full transition takes one second or less. Motion off still skips travel.
+
+## [v0.5.3 Alpha](https://github.com/exevolution/primordial-drift-play/commit/86db518d6639925c44142891ba6c18ef8e5db394) · 2026-12-21
 
 - Combat cards show current values. Green numbers are higher than printed and red numbers are lower. Upgraded genes use their upgraded values as the baseline.
 - Active bonuses are included in the total. Preview a different target to see the selected gene update. Area damage displays a range when prey take different amounts per hit.

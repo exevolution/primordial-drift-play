@@ -270,7 +270,9 @@ function enterRoute(){
    })
    chart.append(dot);busy=true;root.inert=true
    const finish=()=>{root.inert=false;busy=false;dot.remove();arrive(node)}
-   dot.animate(frames,{duration:fast?240:680,easing:'ease-in-out',fill:'both'}).finished.then(finish,finish)
+   const duration=fast?240:500
+   dot.animate(frames,{duration,endDelay:500,easing:'ease-in-out',fill:'both'}).finished.then(finish,finish)
+   sound('travel',duration)
    return
   }
  }
