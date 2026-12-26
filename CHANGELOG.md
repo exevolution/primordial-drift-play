@@ -4,6 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.1 Alpha · 2026-12-26
+
+- The combat queue floats over the arena with larger cards in a numbered fan. Tap through it to target prey. It fades while you aim and keeps your hand in place.
+- Selecting a gene or tapping a target as an animation ends now preserves your input. Existing v0.7.0 runs and save links remain compatible.
+
 ## v0.7.0 Alpha · 2026-12-26
 
 - Start a new drift for this build. Older run saves and links are incompatible. Your profile keeps its XP, unlocks and history.

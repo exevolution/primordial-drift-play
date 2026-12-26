@@ -344,7 +344,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.0 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.1 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -636,7 +636,13 @@ function blocked(c,ignoreEnergy=false){
  return ''
 }
 // Also runs inside trial() for targeting. No effects, storage or DOM calls here.
+// An aim can span multiple queued plays. Track the hand slot, even for duplicate genes.
+let carryAim=null
 function removeHand(i){
+ if(!previewing&&carryAim!=null){
+  if(i===carryAim)carryAim=null
+  else if(i<carryAim)carryAim--
+ }
  if(!previewing)manual=manual.filter(q=>{
    if(q.i===i)return false
    if(q.i>i)q.i--
@@ -783,7 +789,15 @@ function phaseBanner(name){
 function queueView(){
  if(!document.createElement)return
  const label=$('#pending')
- if(label)label.textContent=manual.map((q,i)=>(i+1)+'. '+card(S.hand[q.i]).name+(q.target==null?'':' → '+foes[S.group[q.target].id][0])).join('   ')
+ if(label){
+  const gap=Math.min(21,74/Math.max(1,manual.length-1))
+  label.innerHTML=manual.map(({i,target},n)=>{
+   const angle=Math.min(6,20/Math.max(1,manual.length-1))*(n-(manual.length-1)/2)
+   const title=card(S.hand[i]).name+(target==null?'':' → '+foes[S.group[target].id][0])
+   return '<div class="waiting" style="left:'+gap*n+'%;rotate:'+angle+'deg;z-index:'+(manual.length-n)+'" aria-label="'+(n+1)+'. '+title+'">'+face(S.hand[i])+'<i>'+(n+1)+'</i></div>'
+  }).join('')
+  paintCards()
+ }
  document.querySelectorAll('.hand .card').forEach((el,i)=>el.classList.toggle('queued',manual.some(q=>q.i===i)))
 }
 function describe(batch){
@@ -853,9 +867,29 @@ function play(i){
  if(resolving)return queueView()
  drainPlays()
 }
+// Keep the clicked DOM node alive until the browser dispatches the tap.
+let combatPointer=null,afterTap=null
+document.addEventListener('pointerdown',e=>{
+ if(resolving&&e.target.closest('.hand,.arena'))combatPointer=e.pointerId
+},true)
+function finishTap(e){
+ if(combatPointer!==e.pointerId)return
+ combatPointer=null
+ if(afterTap){
+  const finish=afterTap;afterTap=null
+  setTimeout(finish,0)
+ }
+}
+for(const event of ['pointerup','pointercancel'])document.addEventListener(event,finishTap,true)
+window.addEventListener('blur',()=>finishTap({pointerId:combatPointer}))
+function restoreAim(){
+ const i=carryAim
+ carryAim=null
+ if(i!=null&&S.phase==='fight'&&S.hp&&alive().length&&S.hand[i]!=null&&!blocked(card(S.hand[i],true)))selectGene(i,true)
+}
 function drainPlays(){
  const q=manual.shift()
- if(!q)return
+ if(!q)return restoreAim()
  const {i,target:index}=q
  if(index!=null&&S.group[index]?.eh>0)aim(index)
  if(S.hand[i]==null||index!=null&&!(S.group[index]?.eh>0)||blocked(card(S.hand[i],true))){
@@ -868,7 +902,7 @@ function drainPlays(){
  const source=document.querySelectorAll?.('.hand .card')[i]?.getBoundingClientRect()
  const steps=resolveSteps(i,c)
  function abort(){
-   steps.return()
+   steps.return();carryAim=null
    S=checkpoint.run;manual=checkpoint.manual
    journal=playing=null;resolving=false
    render();drainPlays()
@@ -886,14 +920,9 @@ function drainPlays(){
      root.classList.add('resolving')
      const row=$('.hand')
      row.innerHTML=S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')
-     row.insertAdjacentHTML('beforebegin','<div class="play-strip"><div id="resolving"></div><div id="pending"></div></div>')
-     const rail=$('.rail').getBoundingClientRect(),strip=$('.play-strip')
-     if(innerWidth>=1000&&rail.left>142){
-       strip.classList.add('side')
-       const top=Math.max(rail.top-14,$('.arena').getBoundingClientRect().bottom+3)
-       strip.style.top=(top-root.getBoundingClientRect().top)+'px'
-     }
-     paintCards();queueView()
+     $('.arena').insertAdjacentHTML('beforeend','<section class="play-strip" inert><div id="resolving"></div><div id="pending"></div></section>')
+     queueView()
+     restoreAim()
      if(motion&&source){
       const slot=$('#resolving');slot.innerHTML=face(batch[0].source);slot.inert=true
       const to=slot.getBoundingClientRect()
@@ -901,12 +930,18 @@ function drainPlays(){
       slot.animate([{translate:dx+'px '+dy+'px',scale:Math.min(1.8,source.width/to.width)},{}],{duration:fast?130:260,easing:'ease-out'})
      }
    }
-   present(batch,()=>{
+   function finish(){
+     carryAim=picked?.i??null
      resolving=false
      if(document.createElement)root.classList.remove('resolving')
      if(!S.hp||!alive().length)manual=[]
      check()
      if(manual.length)drainPlays()
+     else restoreAim()
+   }
+   present(batch,()=>{
+     if(combatPointer==null)finish()
+     else afterTap=finish
    })
  }
  resumeStep()
@@ -1267,7 +1302,7 @@ function cancelAim(){
 function drawBranches(path,x,y){
  // Only living prey have a portrait. Measure in viewport coordinates so
  // the fork follows both the scrolling hand and the responsive lineup.
- const targets=Array.from(root.querySelectorAll('.lineup .foe .cell'),el=>{
+ const targets=Array.from(root.querySelectorAll('.lineup .foe .cell')).filter(el=>S.group[+el.closest('.foe').dataset.foe].eh>0).map(el=>{
   const r=el.getBoundingClientRect()
   return [r.left+r.width/2,r.top+r.height*.7]
  })
@@ -1308,7 +1343,7 @@ function suggestTarget(i){
  note.innerHTML=p.c.name+' · '+geneText(p.c,true,true)+' · '+(picked.type==='enemy'?'Choose prey':!S.kills&&picked.type==='self'?'Tap your organism or the arena to confirm':'Tap arena to cast')+
   ' · Guard '+p.guard+(p.cost?' · '+(p.cost>0?'−':'+')+Math.abs(p.cost)+' HP':'')+' · Next volley −'+p.loss+' HP'
 }
-function selectGene(i){
+function selectGene(i,restored=false){
  if(busy||S.phase!=='fight'||S.hand[i]==null||S.hp<=0||!alive().length||manual.some(q=>q.i===i))return
  const same=picked?.i===i
  cancelAim();hideTip()
@@ -1316,7 +1351,7 @@ function selectGene(i){
  const c=card(S.hand[i],true),error=blocked(c)
  const canRetarget=c.target==='enemy'&&(c.spend||c.spendAfter)&&!S.power&&S.energy>=c.cost&&!playLimit()&&alive().some(e=>e.toxin)
  if(error&&!canRetarget){sound('error');return flash(error)}
- sound('select')
+ if(!restored)sound('select')
  const targeted=c.target==='enemy',el=document.querySelectorAll('.hand .card')[i]
  const plans={}
  const count=c.target==='all'?alive().length:0
@@ -1341,7 +1376,7 @@ function selectGene(i){
   foe.querySelector('.prediction').textContent=(plans[j]||plans[S.target]).changes[j]||(targeted?'Target':'')
  }
  suggestTarget(S.target)
- if(targeted&&matchMedia('(pointer: coarse), (max-height: 520px)').matches){
+ if(!restored&&targeted&&matchMedia('(pointer: coarse), (max-height: 520px)').matches){
   const bounds=$('.lineup').getBoundingClientRect()
   if(bounds.top<75||bounds.bottom>innerHeight)window.scrollBy(0,bounds.top-80)
  }
