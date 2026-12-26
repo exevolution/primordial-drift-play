@@ -70,13 +70,31 @@ const curses=[
 }))
 const curse=Object.fromEntries(curses.map(c=>[c.key,c.id]))
 const curseOf=id=>curses[id-990]
-const canUpgrade=id=>!curseOf(id)&&!upgraded(id)
-const geneOf=id=>curseOf(id)??genes[base(id)]
+const pollutants=[
+ ['Foam','Unplayable. Exhaust at turn end.'],
+ ['Silt','Unplayable. Stays in circulation.'],
+ ['Shards','Unplayable. Take 2 damage at turn end.'],
+ ['Haze','3 Weak next turn'],['Breach','3 Expose this enemy turn'],
+ ['Biofilm','33% less Guard next turn'],['Leech','Lose 5 DNA'],['Acid','Take 5 damage']
+].map(([name,label],i)=>{
+ const text=i<3?label:'Exhaust. If held at turn end · '+label+', then Exhaust.'
+ return {...curses[0],id:970+i,name,text,description:text,type:'Contamination',cost:i<3?'–':1,
+  once:i>=3,tier:{name:'Contamination',symbol:'!'},pollution:i+1}
+})
+const contaminant=id=>pollutants[id-970]
+const canUpgrade=id=>!curseOf(id)&&!contaminant(id)&&!upgraded(id)
+const geneOf=id=>contaminant(id)??curseOf(id)??genes[base(id)]
 const genes=[],libraries=cells.map(()=>[]),starters=cells.map(()=>({}))
 function pool(kind,rarity,type,rows){
- // Override rarity in place to preserve numeric gene IDs in existing saves.
+ // Keep the order stable within the current save format.
  for(const [name,cost,effects,tier=rarity] of rows){
   const id=genes.length
+  if(name==='Spine')effects.generated=true
+  if(effects.starter)effects.basic=true
+  if([0,1].some(u=>{
+   const value=x=>Array.isArray(x)?x[u]:x||0
+   return value(cost)<=value(effects.energy)&&value(effects.draw)>value(effects.discard)
+  }))effects.once=true
   const gene={id,kind,name,cost,type,tier:tiers[tier],effects}
   genes.push(gene)
   libraries[kind].push(gene)
@@ -84,420 +102,295 @@ function pool(kind,rarity,type,rows){
  }
 }
 
-// Amoeba
-pool(0, 0, 'Attack', [
- ['Pseudopod', 1, {hit:[7,10],starter:'main'}],
- ['Spine', 0, {hit:[4,6]}],
- ['Split Fang', 1, {hit:[3,4],hits:2,starter:'special'}],
- ['Tidal Slap', 1, {hit:[6,8],area:true}],
- ['Digest', 1, {hit:[6,9],add:1}],
- ['Bite', 1, {hit:[10,14]}],
- ['Wet Whip', 1, {hit:3,hits:[3,4]}],
- ['Gristle Saw', 2, {hit:[6,8],hits:3}],
- ['Feeding Frenzy', 2, {hit:[4,5],hits:2,area:true}],
- ['Plunge', 2, {hit:[18,24]}],
- ['Cell Rupture', 1, {hit:[14,18],life:3}],
- ['Hooked Arm', 1, {hit:[5,7],weak:2}],
- ['Razor Fold', 0, {hit:[3,5],pierce:true}],
- ['Clasp', 1, {hit:[5,7],block:[5,7]}],
- ['Hard Knuckle', 1, {hit:[4,7],by:'guard'}],
- ['Hollow Tooth', 1, {hit:[7,10],finish:5,once:true}],
- ['Cytoplasm Jet', 2, {hit:[10,13],area:true,life:2}],
- ['Gulp', 1, {hit:[7,9],draw:1}],
- ['Skewer', 1, {hit:[8,11],pierce:true}],
- ['Rolling Pin', 2, {hit:[11,15],strip:true}],
- ['Brine Lash', 1, {hit:[7,10],retain:true}],
- ['Brood Rush', 1, {hit:[4,6],by:'crowd'}],
- ['Bone Picker', 1, {hit:[4,7],by:'discard'}],
- ['Osmotic Blow', 1, {hit:[6,9],by:'lightDeck'}],
- ['Serrated Lip', 1, {hit:[4,6],expose:2}],
- ['Drag Under', 2, {hit:[13,16],weak:4}],
- ['Crush', 2, {hit:[8,13],by:'bulk'}],
- ['Needle Spray', 0, {hit:[3,5],area:true,once:true}],
- ['Squeeze', 1, {hit:[4,7],hits:2,life:2}],
- ['Scavenge', 1, {hit:[7,10],heal:[3,4],once:true}],
- ['Battering Ram', 2, {hit:[13,17],block:6}],
- ['Second Wind', 1, {hit:[5,8],by:'follow'}],
- ['Splashback', 1, {hit:[4,6],area:true,block:4}],
- ['Gnash', 1, {hit:[5,8],by:'wound'}],
- ['Rake', 1, {hit:[3,4],hits:2,strip:true}],
- ['Lobe Toss', 1, {hit:[6,8],spawn:1}],
- ['Heavy Meal', 2, {hit:[12,16],add:4}],
- ['Last Lunge', 1, {hit:[6,10],by:'spent'}]
+pool(0, 0, "Attack", [
+ ["Pseudopod",1,{hit:[7,10],starter:"main"}],
+ ["Spine",0,{hit:[4,6]}],
+ ["Split Fang",1,{hit:[3,4],hits:2,starter:"special"}],
+ ["Tidal Slap",1,{hit:[6,8],area:true}],
+ ["Digest",1,{hit:[6,9],add:1}],
+ ["Bite",1,{hit:[10,14]}],
+ ["Wet Whip",1,{hit:3,hits:[3,4]}],
+ ["Plunge",2,{hit:[18,24]}],
+ ["Hooked Arm",1,{hit:[5,7],weak:2}],
+ ["Razor Fold",0,{hit:[3,5],pierce:true}],
+ ["Clasp",1,{hit:[5,7],block:[5,7]}],
+ ["Gulp",1,{hit:[7,9],draw:1}],
+ ["Skewer",1,{hit:[8,11],pierce:true}],
+ ["Rolling Pin",2,{hit:[11,15],strip:true}],
+ ["Serrated Lip",1,{hit:[4,6],expose:2}]
 ])
-pool(0, 0, 'Skill', [
- ['Membrane', 1, {block:[6,9],starter:'shield'}],
- ['Absorb', 1, {block:[4,7],add:2,starter:'core'}],
- ['Engulf', 1, {block:[4,6],add:[2,3]}],
- ['Cell Wall', 2, {block:[17,23]}],
- ['Brace', 1, {block:[9,13]}],
- ['Osmosis', 0, {draw:[2,3],once:true}],
- ['Polymorph', 1, {block:6,draw:[1,2]}],
- ['Reclaim', 1, {block:[4,7],guardBy:'discard'}],
- ['Stretch', 0, {block:[4,6]}],
- ['Harden', 1, {block:[3,6],guardBy:'bulk'}],
- ['Thicken', 1, {add:[4,6]}],
- ['Shed Skin', 0, {life:2,block:[8,10]}],
- ['Reserve Fat', 1, {add:[3,5],retain:true}],
- ['Feed the Fold', 0, {add:[2,3],once:true,draw:1}],
- ['Wrap', 1, {block:[6,8],weak:2}],
- ['Full Belly', 2, {heal:[6,9],block:10,once:true}],
- ['Swift Bud', 1, {spawn:[2,3]}],
- ['Roll Inward', 1, {block:[8,11],retain:true}],
- ['Cavity', 1, {block:[4,6],nextGuard:6}],
- ['Loose Strand', 0, {spawn:[1,2],once:true}],
- ['Elastic Hide', 1, {block:[6,9],guardBy:'crowd'}],
- ['Soft Landing', 0, {nextGuard:[6,9]}],
- ['Leach', 1, {weak:[4,6],draw:1}],
- ['Calcium Sink', 1, {block:[5,8],strip:true}],
- ['Molten Core', 1, {add:[6,8],life:3}],
- ['Sacrificial Lobe', 0, {life:3,energy:1,draw:[1,2],once:true}],
- ['Envelop', 2, {block:[12,16],add:4}],
- ['Anchor', 1, {block:[5,8],nextEnergy:1}],
- ['Flexible Shell', 1, {block:[5,7],guardBy:'follow'}],
- ['Reform', 1, {heal:[4,6],add:2,once:true}],
- ['Pin Down', 1, {expose:[3,5],draw:1}],
- ['Swallow Air', 0, {nextEnergy:[1,2],once:true}],
- ['Growth Ring', 1, {add:[2,4],draw:1}],
- ['Spare Limbs', 1, {spawn:[1,2],block:5}],
- ['Pocket', 1, {recover:true,block:[4,7]}],
- ['Coil Up', 1, {block:[5,8],guardBy:'wound'}],
- ['Deep Breath', 1, {draw:[2,3],nextDraw:1}],
- ['Divide', 0, {add:[3,5],spawn:1,once:true}]
+pool(0, 0, "Skill", [
+ ["Membrane",1,{block:[6,9],starter:"shield"}],
+ ["Absorb",1,{block:[4,7],add:2,starter:"core"}],
+ ["Cell Wall",2,{block:[17,23]}],
+ ["Brace",1,{block:[9,13]}],
+ ["Polymorph",1,{block:6,draw:[1,2]}],
+ ["Stretch",0,{block:[4,6]}],
+ ["Shed Skin",0,{life:2,block:[8,10]}],
+ ["Wrap",1,{block:[6,8],weak:2}],
+ ["Cavity",1,{block:[4,6],nextGuard:6}],
+ ["Calcium Sink",1,{block:[5,8],strip:true}]
 ])
-pool(0, 1, 'Attack', [
- ['Fang Torrent', 2, {hit:[4,6],hits:4}],
- ['Voracity', 2, {hit:[4,6],hits:3,add:3}],
- ['Cytokinesis', 2, {hit:[5,7],hits:2,area:true}],
- ['Tearing Edge', 1, {hit:[5,7],hits:2,pierce:true}],
- ['Chitin Hammer', 2, {hit:[6,11],by:'chitin'}],
- ['Spore Cloud', 1, {hit:[2,3],hits:4}],
- ['Abyssal Maw', 2, {hit:[21,28],finish:9,once:true}],
- ['Forked Tongue', 1, {hit:[5,7],hits:2,weak:3}],
- ['Blooming Wound', 1, {hit:[7,9],area:true,add:3,life:3}],
- ['Double Take', 1, {hit:[8,11],clone:true,once:true}],
- ['Predation', 1, {hit:[7,10],by:'blood'}]
+pool(0, 1, "Attack", [
+ ["Hard Knuckle",1,{hit:[4,7],by:"guard"}],
+ ["Hollow Tooth",1,{hit:[7,10],finish:5,once:true}],
+ ["Brine Lash",1,{hit:[7,10],retain:true}],
+ ["Squeeze",1,{hit:[4,7],hits:2,life:2}],
+ ["Scavenge",1,{hit:[7,10],heal:[3,4],once:true}],
+ ["Gnash",1,{hit:[5,8],by:"wound"}],
+ ["Lobe Toss",1,{hit:[6,8],spawn:1}],
+ ["Abyssal Maw",2,{hit:[21,28],finish:9,once:true}],
+ ["Predation",1,{hit:[7,10],by:"blood"}]
 ])
-pool(0, 1, 'Skill', [
- ['Mitosis', [1,0], {add:1,double:true,once:true}],
- ['Thick Skin', 1, {block:[3,6],guardBy:'hide'}],
- ['Budding', 1, {draw:2,add:[3,5]}],
- ['Metabolic Rush', 0, {energy:[1,2],draw:1,once:true},2],
- ['Fission', [1,0], {clone:true,spawn:1,once:true}],
- ['Choke', 1, {weak:[3,4],area:true}],
- ['Slough', 1, {block:[13,17],draw:2,life:3}],
- ['Liquid Armor', 1, {block:[6,9],guardBy:'wall',once:true}],
- ['Engorgement', 1, {add:[5,8],energy:1,once:true}],
- ['Divide Again', 1, {spawn:[3,4],add:2}],
- ['Restitch', 1, {heal:[6,9],recover:true,once:true}]
+pool(0, 1, "Skill", [
+ ["Reserve Fat",1,{add:[3,5],retain:true}],
+ ["Swift Bud",1,{spawn:[2,3]}],
+ ["Roll Inward",1,{block:[8,11],retain:true}],
+ ["Loose Strand",0,{spawn:[1,2],once:true}],
+ ["Pocket",1,{recover:true,block:[4,7]}],
+ ["Coil Up",1,{block:[5,8],guardBy:"wound"}],
+ ["Slough",1,{block:[13,17],draw:2,life:3}],
+ ["Divide Again",1,{spawn:[3,4],add:2}],
+ ["Restitch",1,{heal:[6,9],recover:true,once:true}],
+ ["Engulf",1,{block:[4,6],add:[2,3]}],
+ ["Thicken",1,{add:[4,6]}],
+ ["Sacrificial Lobe",0,{life:3,energy:1,draw:[1,2],once:true}],
+ ["Spare Limbs",1,{spawn:[1,2],block:5}],
+ ["Divide",0,{add:[3,5],spawn:1,once:true}],
+ ["Fossilize",1,{block:[10,15],guardBy:"feast",spend:true}],
+ ["Reabsorb",1,{purgeHand:1,spawn:[2,3]}],
+ ["Moult",1,{sweep:true,per:[6,8]}],
+ ["Rind",1,{block:[7,10],randomBurn:[true,false],purgeHand:1}],
+ ["Recycle",1,{purgeHand:1,draw:[2,3]}]
 ])
-pool(0, 1, 'Power', [
- ['Graft', 1, {rule:'regen',amount:[1,2]}],
- ['Carapace', 1, {block:[10,14],rule:'armor',amount:[2,3]}],
- ['Scar Tissue', 1, {rule:'painGuard',amount:[4,6]}],
- ['Rapid Budding', 1, {rule:'spawnTurn',amount:[1,2]}],
- ['Jaw Hinge', 1, {rule:'firstMass',amount:[2,3]}],
- ['Bone Deposits', 1, {rule:'killGuard',amount:[6,10]}],
- ['Pulse Feeding', 1, {rule:'thirdMass',amount:[2,4]}],
- ['Slime Trail', 1, {rule:'zeroGuard',amount:[2,3]}],
- ['Reassembly', 1, {rule:'reshuffleMass',amount:[4,6]}],
- ['Stored Pressure', 1, {rule:'keepMass',amount:[2,4]}]
+pool(0, 1, "Power", [
+ ["Scar Tissue",1,{rule:"painGuard",amount:[4,6]}],
+ ["Rapid Budding",1,{rule:"spawnTurn",amount:[1,2]}],
+ ["Bone Deposits",1,{rule:"killGuard",amount:[6,10]}],
+ ["Reassembly",1,{rule:"reshuffleMass",amount:[4,6]}],
+ ["Stored Pressure",1,{rule:"keepMass",amount:[2,4]}],
+ ["Graft",1,{rule:"regen",amount:[1,2]}],
+ ["Jaw Hinge",1,{rule:"firstMass",amount:[2,3]}],
+ ["Slime Trail",1,{rule:"zeroGuard",amount:[2,3]}]
 ])
-pool(0, 2, 'Attack', [
- ['Cell Fusion', 2, {hit:[7,12],by:'doubleWall'}],
- ['Rupture', 2, {hit:1,area:true,spend:true,scale:[5,7]}],
- ['Hundred Teeth', 3, {hit:[3,4],hits:6,pierce:true}],
- ['Colony Collapse', 2, {hit:[12,17],area:true,by:'wound',finish:3,once:true}]
+pool(0, 2, "Attack", [
+ ["Cell Fusion",2,{hit:[7,12],by:"doubleWall"}],
+ ["Rupture",2,{hit:1,area:true,spend:true,scale:[5,7]}],
+ ["Hundred Teeth",3,{hit:[3,4],hits:6,pierce:true}],
+ ["Colony Collapse",2,{hit:[12,17],area:true,by:"wound",finish:3,once:true}],
+ ["Fang Torrent",2,{hit:[4,6],hits:4}],
+ ["Voracity",2,{hit:[4,6],hits:3,add:3}],
+ ["Chitin Hammer",2,{hit:[6,11],by:"chitin"}],
+ ["Double Take",1,{hit:[8,11],clone:true,once:true}]
 ])
-pool(0, 2, 'Skill', [
- ['Body Double', [1,0], {clone:true,draw:2,energy:1,once:true}],
- ['Red Harvest', 0, {life:6,add:[9,12],draw:2,once:true}],
- ['Fossilize', 1, {block:[10,15],guardBy:'feast',spend:true},1],
- ['Brood Chamber', 1, {spawn:4,add:[4,6],once:true}]
+pool(0, 2, "Skill", [
+ ["Metabolic Rush",0,{energy:[1,2],draw:1,once:true}],
+ ["Body Double",[1,0],{clone:true,draw:2,energy:1,once:true}],
+ ["Red Harvest",0,{life:6,add:[9,12],draw:2,once:true}],
+ ["Brood Chamber",1,{spawn:4,add:[4,6],once:true}],
+ ["Mitosis",[1,0],{add:1,double:true,once:true}],
+ ["Fission",[1,0],{clone:true,spawn:1,once:true}],
+ ["Liquid Armor",1,{block:[6,9],guardBy:"wall",once:true}]
 ])
-pool(0, 2, 'Power', [
- ['Reactive Gel', 1, {rule:'gel',amount:[2,3]}],
- ['Many Mouths', [2,1], {rule:'mouths',amount:1}],
- ['Ravenous Heart', 2, {rule:'killHeal',amount:[4,6]}],
- ['Endless Fission', [2,1], {rule:'firstClone',amount:1}]
+pool(0, 2, "Power", [
+ ["Reactive Gel",1,{rule:"gel",amount:[2,3]}],
+ ["Many Mouths",[2,1],{rule:"mouths",amount:1}],
+ ["Ravenous Heart",2,{rule:"killHeal",amount:[4,6]}],
+ ["Endless Fission",[2,1],{rule:"firstClone",amount:1}],
+ ["Carapace",1,{block:[10,14],rule:"armor",amount:[2,3]}]
 ])
-
-// Euglena
-pool(1, 0, 'Attack', [
- ['Sun Lance', 1, {hit:[7,10],starter:'main'}],
- ['Spark', 0, {hit:[3,5],nextDraw:1,once:true}],
- ['Solar Flare', 1, {hit:[4,7],by:'beam',starter:'special'}],
- ['Sun Shower', 1, {hit:[5,7],area:true}],
- ['Photon Bite', 1, {hit:[5,8],add:2}],
- ['Ray Fan', 1, {hit:[2,3],hits:3}],
- ['Bent Beam', 1, {hit:[5,8],by:'energy'}],
- ['Daybreak Dart', 1, {hit:[5,7],nextEnergy:1}],
- ['Iris Blade', 1, {hit:[6,9],by:'first'}],
- ['Prism Cut', 1, {hit:[6,8],draw:1,pierce:true}],
- ['Glimmer', 0, {hit:[2,4],add:1,once:true}],
- ['Parhelion', 2, {hit:[7,9],hits:2,add:2}],
- ['Green Flash', 1, {hit:[5,7],area:true,by:'lit'}],
- ['Arc Lamp', 1, {hit:[4,6],delay:6}],
- ['Light Leak', 0, {hit:[4,6],by:'lit',once:true}],
- ['Corona', 2, {hit:[9,12],area:true,block:4}],
- ['Backscatter', 1, {hit:[4,6],block:6}],
- ['Glass Knife', 1, {hit:[7,10],strip:true}],
- ['Illumination', 1, {hit:[6,8],expose:2,draw:1}],
- ['Pressure Beam', 2, {hit:[15,20],by:'lit'}],
- ['Diffusion', 1, {hit:[5,7],area:true,draw:1}],
- ['Polar Split', 1, {hit:[3,5],hits:2,retain:true}],
- ['Late Afternoon', 1, {hit:[5,8],by:'used'}],
- ['Axial Strike', 1, {hit:[6,9],by:'fullHand'}],
- ['Dawn Spear', 2, {hit:[12,17],nextDraw:2}],
- ['Warm Front', 1, {hit:[7,9],nextGuard:4}],
- ['Sunspot Burst', 1, {hit:[3,5],hits:2,add:1}],
- ['Chloroplast Jet', 1, {hit:[6,9],by:'drawPile'}],
- ['Flicker', 1, {hit:[4,6],draw:2}],
- ['Flare Trail', 1, {hit:[4,7],add:1,nextDraw:1}],
- ['Piercing Noon', 2, {hit:[13,18],pierce:true,retain:true}],
- ['Blue Shift', 1, {hit:[5,7],weak:2,nextDraw:1}],
- ['Sunburn', 1, {hit:[7,10],delay:3}],
- ['Twilight Arc', 2, {hit:[11,14],area:true,retain:true}]
+pool(1, 0, "Attack", [
+ ["Sun Lance",1,{hit:[7,10],starter:"main"}],
+ ["Solar Flare",1,{hit:[4,7],by:"beam",starter:"special"}],
+ ["Spark",0,{hit:[3,5],nextDraw:1,once:true}],
+ ["Sun Shower",1,{hit:[5,7],area:true}],
+ ["Photon Bite",1,{hit:[5,8],add:2}],
+ ["Ray Fan",1,{hit:[2,3],hits:3}],
+ ["Daybreak Dart",1,{hit:[5,7],nextEnergy:1}],
+ ["Prism Cut",1,{hit:[6,8],draw:1,pierce:true}],
+ ["Glimmer",0,{hit:[2,4],add:1,once:true}],
+ ["Corona",2,{hit:[9,12],area:true,block:4}],
+ ["Backscatter",1,{hit:[4,6],block:6}],
+ ["Glass Knife",1,{hit:[7,10],strip:true}],
+ ["Diffusion",1,{hit:[5,7],area:true,draw:1}],
+ ["Warm Front",1,{hit:[7,9],nextGuard:4}]
 ])
-pool(1, 0, 'Skill', [
- ['Pellicle', 1, {block:[6,9],starter:'shield'}],
- ['Radiate', 1, {block:[4,7],add:1,once:true,starter:'core'}],
- ['Sun Bath', 1, {block:[3,6],add:[3,4]}],
- ['Light Cycle', 1, {draw:2,add:[2,3]}],
- ['Wax Coat', 1, {block:[7,10],guardBy:'lit'}],
- ['Morning Mist', 1, {block:[5,8],nextGuard:5}],
- ['Pool Light', 0, {add:[2,3],once:true}],
- ['Focus Lens', 1, {add:[4,6]}],
- ['Leaf Cover', 1, {block:[8,11],nextDraw:1}],
- ['Dark Phase', 1, {block:[10,14],nextEnergy:1,once:true}],
- ['Luminous Veil', 2, {block:[12,16],add:3}],
- ['Solar Sail', 1, {block:[6,9],guardBy:'energy'}],
- ['Blind Spot', 1, {weak:[3,5],add:1}],
- ['Chlorophyll', 1, {add:[2,4],nextGuard:7}],
- ['Thermal Lift', 0, {energy:[1,2],once:true}],
- ['Quick Current', 0, {draw:1,nextDraw:[1,2],once:true}],
- ['Sundial', 1, {nextEnergy:[1,2],draw:1}],
- ['Chromatic Skin', 1, {block:[5,7],guardBy:'fullHand'}],
- ['Pending Charge', 0, {nextEnergy:1,nextGuard:[3,6],once:true}],
- ['Capture', 1, {block:[4,7],recover:true,retain:true}],
- ['Fold Light', 1, {block:[8,11],guardBy:'spent'}],
- ['Refuel', 1, {draw:[2,3],energy:1,once:true}],
- ['Cold Storage', 1, {add:[3,4],retain:true,nextDraw:1}],
- ['Golden Hour', 1, {heal:[4,6],add:1,nextDraw:1,once:true}],
- ['Orbit', 0, {nextDraw:[2,3],once:true}],
- ['Scintillate', 1, {expose:[3,5],add:2}],
- ['Solar Wind', 1, {delay:[9,13],block:4}],
- ['Glide', 0, {block:[3,5],retain:true}],
- ['Turbine', 1, {block:[5,8],guardBy:'used'}],
- ['Spiral Lens', 1, {block:[5,8],add:1,draw:1}],
- ['Iridescence', 2, {block:[15,20],draw:2}],
- ['Cellular Clock', 1, {nextGuard:[10,14],nextDraw:2}],
- ['High Tide', 1, {add:[3,5],nextEnergy:1}],
- ['Blue Filter', 1, {strip:true,block:[7,10],nextDraw:1}]
+pool(1, 0, "Skill", [
+ ["Pellicle",1,{block:[6,9],starter:"shield"}],
+ ["Radiate",1,{block:[4,7],add:1,once:true,starter:"core"}],
+ ["Sun Bath",1,{block:[3,6],add:[3,4]}],
+ ["Morning Mist",1,{block:[5,8],nextGuard:5}],
+ ["Leaf Cover",1,{block:[8,11],nextDraw:1}],
+ ["Luminous Veil",2,{block:[12,16],add:3}],
+ ["Blind Spot",1,{weak:[3,5],add:1}],
+ ["Chlorophyll",1,{add:[2,4],nextGuard:7}],
+ ["Thermal Lift",0,{energy:[1,2],once:true}],
+ ["Pending Charge",0,{nextEnergy:1,nextGuard:[3,6],once:true}]
 ])
-pool(1, 1, 'Attack', [
- ['Solar Storm', 2, {hit:[6,11],scale:4}],
- ['Refraction', 1, {hit:[2,3],hits:3,rays:true}],
- ['Starburst', 2, {hit:[4,6],hits:2,area:true,by:'lit'}],
- ['Dawn Spiral', 2, {hit:[4,6],hits:3,add:4}],
- ['Afterglow', 1, {hit:[6,9],by:'surplus'}],
- ['Focusing Prism', 1, {hit:[3,6],pierce:true,scale:2}],
- ['Binary Sun', 2, {hit:[8,10],hits:2,delay:10}],
- ['Twin Eclipse', 1, {hit:[6,8],hits:2,nextEnergy:1,once:true}],
- ['Solar Array', 2, {hit:[8,11],area:true,scale:2}],
- ['Spectral Sweep', 1, {hit:[5,8],area:true,strip:true}],
- ['Luminous Echo', 1, {hit:[8,10],recover:true,nextDraw:1}],
- ['Overexpose', 2, {hit:[16,20],expose:[4,5]}],
- ['Magnetic Storm', 1, {hit:[3,4],hits:3,by:'lit',draw:1}]
+pool(1, 1, "Attack", [
+ ["Bent Beam",1,{hit:[5,8],by:"energy"}],
+ ["Green Flash",1,{hit:[5,7],area:true,by:"lit"}],
+ ["Arc Lamp",1,{hit:[4,6],delay:6}],
+ ["Polar Split",1,{hit:[3,5],hits:2,retain:true}],
+ ["Late Afternoon",1,{hit:[5,8],by:"used"}],
+ ["Sunburn",1,{hit:[7,10],delay:3}],
+ ["Dawn Spiral",2,{hit:[4,6],hits:3,add:4}],
+ ["Afterglow",1,{hit:[6,9],by:"surplus"}],
+ ["Luminous Echo",1,{hit:[8,10],recover:true,nextDraw:1}],
+ ["Magnetic Storm",1,{hit:[3,4],hits:3,by:"lit",draw:1}]
 ])
-pool(1, 1, 'Skill', [
- ['Sunspot', [1,0], {add:1,double:true,once:true}],
- ['Leaf Shield', 1, {block:[3,6],guardBy:'light'}],
- ['Refract', 0, {draw:1,add:[3,5],energy:1,once:true}],
- ['Harvest Noon', 1, {block:[4,8],guardBy:'surplus'}],
- ['Photon Bank', 1, {nextEnergy:[2,3],nextDraw:2,once:true}],
- ['Slow Burn', 1, {delay:[15,20],retain:true}],
- ['Ray Shield', 1, {block:[6,8],delay:[10,13]}],
- ['Drift Net', 1, {recover:true,draw:[2,3],block:3}],
- ['Light Well', 2, {add:[7,10],block:9}],
- ['Flash Freeze', 1, {weak:[2,3],area:true,add:2}],
- ['Warm Pulse', 1, {heal:[5,8],nextEnergy:1,draw:1,once:true}],
- ['Solar Return', [1,0], {recover:true,add:4,once:true}]
+pool(1, 1, "Skill", [
+ ["Dark Phase",1,{block:[10,14],nextEnergy:1,once:true}],
+ ["Sundial",1,{nextEnergy:[1,2],draw:1}],
+ ["Capture",1,{block:[4,7],recover:true,retain:true}],
+ ["Cold Storage",1,{add:[3,4],retain:true,nextDraw:1}],
+ ["Solar Wind",1,{delay:[9,13],block:4}],
+ ["Glide",0,{block:[3,5],retain:true}],
+ ["Turbine",1,{block:[5,8],guardBy:"used"}],
+ ["Harvest Noon",1,{block:[4,8],guardBy:"surplus"}],
+ ["Photon Bank",1,{nextEnergy:[2,3],nextDraw:2,once:true}],
+ ["Slow Burn",1,{delay:[15,20],retain:true}],
+ ["Ray Shield",1,{block:[6,8],delay:[10,13]}],
+ ["Drift Net",1,{recover:true,draw:[2,3],block:3}],
+ ["Light Cycle",1,{draw:2,add:[2,3],once:true}],
+ ["Polarize",0,{draw:[1,2],discard:[1,2]}],
+ ["Shed Light",1,{block:[7,10],discard:1}],
+ ["Photocharge",1,{block:6,refund:[1,2],once:true}],
+ ["Refract Light",1,{add:2,redraw:[2,3],once:true}],
+ ["Afterimage",2,{draw:[2,3],auto:true,lightCost:2,once:true}],
+ ["Prism Shift",1,{discard:1,auto:true,lightCost:1,block:[6,9],once:true}]
 ])
-pool(1, 1, 'Power', [
- ['Daybreak', 1, {rule:'regen',amount:[2,3]}],
- ['Sun Mantle', 1, {rule:'armor',amount:[3,4]}],
- ['Battery', 1, {rule:'reserve',amount:[1,2]}],
- ['Chlorophyll Loop', 1, {rule:'cycleLight',amount:[2,4]}],
- ['Halo', 1, {rule:'litGuard',amount:[3,5]}],
- ['Tidal Lens', 1, {rule:'fullDraw',amount:[1,2]}],
- ['Heat Sink', 1, {rule:'bankGuard',amount:[2,3]}],
- ['Dawn Chorus', 1, {rule:'firstSkillLight',amount:[2,3]}],
- ['Scattering', 1, {rule:'delayBoost',amount:[5,8]}],
- ['Photic Memory', 1, {rule:'lateDraw',amount:[1,2]}],
- ['Radiant Spine', 1, {rule:'rayBoost',amount:[2,3]}]
+pool(1, 1, "Power", [
+ ["Battery",1,{rule:"reserve",amount:[1,2]}],
+ ["Halo",1,{rule:"litGuard",amount:[3,5]}],
+ ["Heat Sink",1,{rule:"bankGuard",amount:[2,3]}],
+ ["Scattering",1,{rule:"delayBoost",amount:[5,8]}],
+ ["Photic Memory",1,{rule:"lateDraw",amount:[1,2]}],
+ ["Radiant Spine",1,{rule:"rayBoost",amount:[2,3]}],
+ ["Chlorophyll Loop",1,{rule:"cycleLight",amount:[2,4]}]
 ])
-pool(1, 2, 'Attack', [
- ['Supernova', 2, {hit:[9,15],scale:6,draw:1}],
- ['Nova Core', 2, {hit:1,area:true,spend:true,scale:[4,6]}],
- ['Crown of Fire', 3, {hit:[8,10],hits:3,area:true}],
- ['Time Lapse', 2, {hit:[18,24],delay:20,retain:true}],
- ['Whiteout', 2, {hit:[12,16],area:true,weak:4,strip:true}],
- ['Heliosphere', 1, {hit:[4,6],hits:2,by:'surplus',once:true}]
+pool(1, 2, "Attack", [
+ ["Supernova",2,{hit:[9,15],scale:6,draw:1}],
+ ["Nova Core",2,{hit:1,area:true,spend:true,scale:[4,6]}],
+ ["Crown of Fire",3,{hit:[8,10],hits:3,area:true}],
+ ["Time Lapse",2,{hit:[18,24],delay:20,retain:true}],
+ ["Whiteout",2,{hit:[12,16],area:true,weak:4,strip:true}],
+ ["Heliosphere",1,{hit:[4,6],hits:2,by:"surplus",once:true}],
+ ["Refraction",1,{hit:[2,3],hits:3,rays:true}],
+ ["Binary Sun",2,{hit:[8,10],hits:2,delay:10}]
 ])
-pool(1, 2, 'Skill', [
- ['Overdrive', 0, {energy:[2,3],draw:2,life:4,once:true}],
- ['Sun Vault', 1, {block:[14,18],guardBy:'beam',spend:true,nextEnergy:3}],
- ['Stellar Nursery', 1, {add:[6,9],draw:3,once:true}],
- ['Second Sunrise', 1, {nextEnergy:[3,4],nextDraw:3,nextGuard:16,once:true}],
- ['Nightfall', 2, {delay:[32,44],weak:3,area:true,once:true}]
+pool(1, 2, "Skill", [
+ ["Overdrive",0,{energy:[2,3],draw:2,life:4,once:true}],
+ ["Sun Vault",1,{block:[14,18],guardBy:"beam",spend:true,nextEnergy:3}],
+ ["Stellar Nursery",1,{add:[6,9],draw:3,once:true}],
+ ["Second Sunrise",1,{nextEnergy:[3,4],nextDraw:3,nextGuard:16,once:true}],
+ ["Nightfall",2,{delay:[32,44],weak:3,area:true,once:true}],
+ ["Sunspot",[1,0],{add:1,double:true,once:true}],
+ ["Light Well",2,{add:[7,10],block:9}]
 ])
-pool(1, 2, 'Power', [
- ['Prism Eye', 1, {rule:'prism',amount:[1,2]}],
- ['Aurora', 1, {rule:'aurora',amount:[2,4]}],
- ['Solar Furnace', 2, {rule:'extraEnergy',amount:[1,2]}],
- ['Midnight Sun', 2, {rule:'lightPulse',amount:[1,2]}],
- ['Twin Stars', [2,1], {rule:'echoDelay',amount:1}]
+pool(1, 2, "Power", [
+ ["Prism Eye",1,{rule:"prism",amount:[1,2]}],
+ ["Aurora",1,{rule:"aurora",amount:[2,4]}],
+ ["Solar Furnace",2,{rule:"extraEnergy",amount:[1,2]}],
+ ["Midnight Sun",2,{rule:"lightPulse",amount:[1,2]}],
+ ["Twin Stars",[2,1],{rule:"echoDelay",amount:1}]
 ])
-
-// Stentor
-pool(2, 0, 'Attack', [
- ['Ciliary Snap', 1, {hit:[7,10],starter:'main'}],
- ['Bristle', 0, {hit:[3,5],by:'infected'}],
- ['Bloom', 1, {hit:[4,7],pulse:1,starter:'special'}],
- ['Nettle Wave', 1, {hit:[4,6],area:true,mist:1}],
- ['Venom Fang', 1, {hit:[5,7],add:3}],
- ['Barbed Tip', 1, {hit:[6,9],pierce:true,add:1}],
- ['Gland Sting', 1, {hit:[4,6],add:4}],
- ['Filament Fan', 1, {hit:[2,3],hits:3,add:1}],
- ['Viper Coil', 1, {hit:[6,8],weak:2}],
- ['Reed Cutter', 1, {hit:[6,9],by:'infected'}],
- ['Rasp', 1, {hit:[3,4],hits:2,expose:1}],
- ['Black Thread', 1, {hit:[7,10],by:'weak'}],
- ['Bitter Rain', 2, {hit:[8,11],area:true,mist:2}],
- ['Mucus Dart', 1, {hit:[4,7],add:2,draw:1}],
- ['Lure', 0, {hit:[2,4],expose:1,once:true}],
- ['Acid Rinse', 1, {hit:[6,9],strip:true,add:1}],
- ['Spindle', 1, {hit:[5,8],block:4,add:1}],
- ['Septic Hook', 1, {hit:[7,11],by:'plague'}],
- ['Crosscurrent', 1, {hit:[5,7],area:true,weak:1}],
- ['Reflex Lash', 1, {hit:[6,9],retain:true,add:1}],
- ['Torn Cilia', 1, {hit:[3,4],hits:3,life:2}],
- ['Thorn Cage', 2, {hit:[13,16],block:7}],
- ['Lancing Pain', 2, {hit:[8,10],hits:2,pierce:true}],
- ['Blood Scent', 1, {hit:[7,9],finish:4,add:1,once:true}],
- ['Constrict', 1, {hit:[5,8],sap:2}],
- ['Mottle', 1, {hit:[3,5],by:'toxin'}],
- ['Toxic Wake', 1, {hit:[3,5],area:true,mist:2}],
- ['Bleating Horn', 2, {hit:[14,18],weak:3}],
- ['Ink Slash', 1, {hit:[5,8],by:'marked'}],
- ['Serrated Edge', 1, {hit:[4,6],hits:2,by:'infected'}],
- ['Erode', 1, {hit:[5,7],strip:true,expose:1}]
+pool(2, 0, "Attack", [
+ ["Ciliary Snap",1,{hit:[7,10],starter:"main"}],
+ ["Bloom",1,{hit:[5,8],pulse:1,starter:"special"}],
+ ["Nettle Wave",1,{hit:[9,13],area:true}],
+ ["Venom Fang",1,{hit:[7,8],add:[3,5]}],
+ ["Barbed Tip",1,{hit:[10,13],draw:1}],
+ ["Gland Sting",1,{hit:[8,10],weak:[3,4]}],
+ ["Filament Fan",0,{hit:[8,11]}],
+ ["Bristle",1,{hit:[8,11],repeatPoison:true}],
+ ["Viper Coil",1,{hit:[6,8],block:[6,8]}],
+ ["Mucus Dart",0,{hit:1,clean:[5,6],once:true}]
 ])
-pool(2, 0, 'Skill', [
- ['Sheath', 1, {block:[6,9],starter:'shield'}],
- ['Secrete', 1, {block:[3,6],add:1,once:true,starter:'core'}],
- ['Venom Sac', 1, {block:[4,6],add:[5,7]}],
- ['Efflux', 1, {draw:2,add:[3,5]}],
- ['Brackish Cloud', 1, {mist:[2,3],draw:1}],
- ['Toxic Film', 1, {block:[6,9],mist:1}],
- ['Dilute', 1, {weak:[3,5],block:4}],
- ['Blindside', 1, {weak:[3,4],expose:2}],
- ['Sour Coil', 1, {block:[7,10],guardBy:'plague'}],
- ['Mire', 1, {add:[3,5],weak:2}],
- ['Thin Coat', 0, {block:[3,5],add:1,once:true}],
- ['Hooked Spores', 1, {add:[4,6],retain:true}],
- ['Cilia Screen', 2, {block:[13,18],add:2}],
- ['Float Away', 0, {nextGuard:[5,8],draw:1,once:true}],
- ['Rot', 1, {add:[6,8]}],
- ['Seed Wound', 0, {add:[3,5],once:true}],
- ['Baffle', 1, {sap:[2,3],block:6}],
- ['Venom Drip', 1, {add:[4,6],nextDraw:1}],
- ['Caustic Bath', 1, {strip:true,add:[5,7]}],
- ['Ink Pool', 1, {weak:[1,2],area:true,mist:1}],
- ['Shrivel', 1, {weak:[4,6],retain:true}],
- ['Slime Net', 1, {block:[5,8],guardBy:'weak'}],
- ['Shed Poison', 1, {heal:[4,6],mist:2,once:true}],
- ['Turn Aside', 1, {block:[7,9],guardBy:'marked'}],
- ['Feint', 1, {block:[5,8],expose:2}],
- ['Bile', 1, {add:[3,4],expose:2}],
- ['Blight', 1, {mist:[3,4]}],
- ['Foul Current', 1, {sap:[1,2],area:true,draw:1}],
- ['Ebb', 1, {recover:true,weak:[1,2]}],
- ['Hide in Silt', 1, {block:[6,9],nextGuard:4,retain:true}],
- ['Horn Call', 1, {draw:[2,3],weak:1}]
+pool(2, 0, "Skill", [
+ ["Sheath",1,{block:[6,9],starter:"shield"}],
+ ["Secrete",1,{block:[4,6],add:[3,5],starter:"core"}],
+ ["Venom Sac",1,{block:[4,6],add:[5,7]}],
+ ["Brackish Cloud",1,{mist:[2,3],draw:1}],
+ ["Toxic Film",1,{block:[6,9],mist:1}],
+ ["Dilute",1,{weak:[3,5],block:4}],
+ ["Blindside",1,{weak:[3,4],expose:2}],
+ ["Mire",1,{add:[3,5],weak:2}],
+ ["Thin Coat",0,{block:[3,5],add:1,once:true}],
+ ["Cilia Screen",2,{block:[13,18],add:2}],
+ ["Rot",1,{add:[6,8]}],
+ ["Baffle",1,{sap:[2,3],block:6}],
+ ["Feint",1,{block:[5,8],expose:2}],
+ ["Hide in Silt",1,{block:[6,9],nextGuard:4,retain:true}]
 ])
-pool(2, 1, 'Attack', [
- ['Red Tide', 2, {hit:[10,15],double:true}],
- ['Cilia Storm', 1, {hit:[2,3],hits:4,add:1}],
- ['Plague Wind', 2, {hit:[4,6],hits:3,add:5}],
- ['Cilia Cyclone', 2, {hit:[5,7],hits:2,area:true,mist:1}],
- ['Black Needle', 1, {hit:[4,7],by:'toxin',pierce:true}],
- ['Clean Cut', 1, {hit:[5,7],scale:3,spend:true}],
- ['Acid Storm', 2, {hit:[8,12],area:true,strip:true,mist:3}],
- ['Hemorrhage', 1, {hit:[2,4],hits:2,pulse:2}],
- ['Miasma', 1, {hit:[4,7],area:true,by:'plague'}],
- ['Crippling Bite', 2, {hit:[12,16],weak:4,sap:2}],
- ['Fester', 1, {hit:[5,8],pulse:1,add:2}],
- ['Brood Poison', 1, {hit:[6,8],by:'plague',mist:2}],
- ['Hair Trigger', 0, {hit:[3,5],pulse:1,once:true}],
- ['Reflux', 1, {hit:[5,8],add:3,recover:true}]
+pool(2, 1, "Attack", [
+ ["Constrict",0,{hit:[3,4],weak:[3,4]}],
+ ["Ink Slash",1,{hit:[9,10],expose:[3,4]}],
+ ["Serrated Edge",1,{hit:8,genome:[3,5]}],
+ ["Cilia Storm",1,{hit:[10,13],nextDraw:2}],
+ ["Cilia Cyclone",1,{hit:[2,3],hits:2,area:true,onHit:[2,3]}],
+ ["Acid Storm",2,{hit:[15,17],area:true,infectedDouble:true}],
+ ["Crippling Bite",2,{hit:[12,13],weak:[3,4],expose:[3,4]}]
 ])
-pool(2, 1, 'Skill', [
- ['Virulence', [1,0], {add:1,double:true,once:true}],
- ['Antitoxin', 1, {block:[3,6],guardBy:'toxin'}],
- ['Catalyze', 0, {pulse:[1,2],draw:1,once:true}],
- ['Spore Transfer', 1, {mist:[3,5],block:6}],
- ['Agony', 1, {weak:[4,6],add:4}],
- ['Bioluminescence', 1, {expose:[2,3],area:true,draw:1}],
- ['Paralysis', 2, {weak:[5,7],area:true}],
- ['Vile Reservoir', 1, {block:[5,7],guardBy:'toxin',spend:true}],
- ['Venom Bloom', 2, {double:true,block:[9,13]}],
- ['Noxious Gift', 0, {add:[7,10],life:3,once:true}],
- ['Seal Wounds', 1, {heal:[5,7],block:7,weak:2,once:true}],
- ['Whirlpool', 2, {mist:[5,7],sap:2,area:true}],
- ['Metastasis', [1,0], {mist:2,double:true,once:true}]
+pool(2, 1, "Skill", [
+ ["Efflux",1,{draw:2,add:[3,5]}],
+ ["Sour Coil",1,{block:[7,10],guardBy:"plague"}],
+ ["Hooked Spores",1,{add:[4,6],retain:true}],
+ ["Venom Drip",1,{add:[4,6],nextDraw:1}],
+ ["Shrivel",1,{weak:[4,6],retain:true}],
+ ["Slime Net",1,{block:[5,8],guardBy:"weak"}],
+ ["Shed Poison",1,{mist:[2,3],weak:2,area:true}],
+ ["Turn Aside",1,{block:[7,9],guardBy:"marked"}],
+ ["Blight",1,{mist:[3,4]}],
+ ["Foul Current",1,{sap:[1,2],area:true,draw:1}],
+ ["Antitoxin",1,{block:[3,6],guardBy:"toxin"}],
+ ["Catalyze",0,{pulse:[1,2],draw:1,once:true}],
+ ["Spore Transfer",1,{mist:[3,5],block:6}],
+ ["Agony",1,{weak:[4,6],add:4}],
+ ["Bioluminescence",1,{expose:[2,3],area:true,draw:1}],
+ ["Paralysis",2,{weak:[5,7],area:true}],
+ ["Toxic Seed",1,{seed:[4,6]}],
+ ["Plague Vessel",1,{mist:[6,9],weak:2,area:true,once:true}],
+ ["Liquefy",1,{pulse:[2,3],spendAfter:true,once:true}],
+ ["Filter",1,{purgeHand:1,draw:[2,3]}],
+ ["Shed Coat",1,{block:[7,10],randomBurn:[true,false],purgeHand:1}]
 ])
-pool(2, 1, 'Power', [
- ['Incubate', 1, {rule:'regen',amount:[3,4]}],
- ['Alkaloid Skin', 1, {rule:'toxinGuard',amount:[2,4]}],
- ['Spore Vent', 1, {rule:'mistTurn',amount:[1,2]}],
- ['Recycling', 1, {rule:'cycle',amount:[5,8]}],
- ['Parasitism', 1, {rule:'killDraw',amount:[1,2]}],
- ['Acrid Mucus', 1, {rule:'weakBonus',amount:[1,2]}],
- ['Nerve Lattice', 1, {rule:'debuffGuard',amount:[3,5]}],
- ['Dissolving Cilia', 1, {rule:'firstToxin',amount:[3,5]}],
- ['Widowmaker', 1, {rule:'huntWeak',amount:[2,3]}],
- ['Backwash', 1, {rule:'cycleMist',amount:[2,3]}],
- ['Seep', 1, {rule:'corrosion',amount:[3,5]}]
+pool(2, 1, "Power", [
+ ["Incubate",1,{rule:"incubate",amount:[4,6]}],
+ ["Alkaloid Skin",1,{rule:"toxinGuard",amount:[2,4]}],
+ ["Spore Vent",1,{rule:"mistTurn",amount:[2,3]}],
+ ["Nerve Lattice",1,{rule:"debuffGuard",amount:[3,5]}],
+ ["Dissolving Cilia",1,{rule:"firstToxin",amount:[3,5]}],
+ ["Widowmaker",1,{rule:"huntWeak",amount:[2,3]}],
+ ["Backwash",1,{rule:"cycleMist",amount:[2,3]}],
+ ["Toxic Wall",1,{rule:"wall",amount:[2,3]}]
 ])
-pool(2, 2, 'Attack', [
- ['Septic Shock', 2, {hit:[7,12],pulse:2}],
- ['Lysis', 2, {hit:1,area:true,spend:true,scale:[3,5]}],
- ['Toxic Avalanche', 3, {hit:[15,20],area:true,mist:8}],
- ['Rotting Spear', 1, {hit:[6,9],scale:4,spend:true,pierce:true}],
- ['Funeral Bell', 2, {hit:[8,11],area:true,pulse:1}],
- ['Black Spiral', 2, {hit:[4,5],hits:5,by:'infected',add:4}],
- ['Venom Lance', 2, {hit:[12,16],double:true,pulse:1}]
+pool(2, 2, "Attack", [
+ ["Lysis",2,{hit:4,area:true,pulse:[1,2]}],
+ ["Venom Lance",1,{hit:1,add:[10,12],once:true}]
 ])
-pool(2, 2, 'Skill', [
- ['Plague Vessel', 1, {mist:[6,9],weak:2,area:true,once:true}],
- ['Liquefy', 1, {pulse:[2,3],spendAfter:true,once:true}],
- ['Red Mist', [1,0], {doubleAll:true,once:true}],
- ['Stasis', 1, {weak:[6,8],area:true,block:10,once:true}],
- ['Host Exchange', 1, {spreadHost:true,block:[8,12],once:true}],
- ['Death Cap', 0, {mist:[5,7],draw:2,life:5,once:true}],
- ['Symbiotic Rot', 1, {harvest:[3,5],draw:2,once:true}]
+pool(2, 2, "Skill", [
+ ["Virulence",[1,0],{add:1,double:true,once:true}],
+ ["Vile Reservoir",1,{block:[5,7],guardBy:"toxin",spend:true}],
+ ["Venom Bloom",2,{double:true,block:[9,13]}],
+ ["Noxious Gift",0,{add:[7,10],life:3,once:true}],
+ ["Whirlpool",2,{mist:[5,7],sap:2,area:true}],
+ ["Metastasis",[1,0],{mist:2,double:true,once:true}],
+ ["Red Mist",[1,0],{doubleAll:true,once:true}],
+ ["Stasis",1,{weak:[6,8],area:true,block:10,once:true}],
+ ["Host Exchange",1,{spreadHost:true,block:[8,12],once:true}],
+ ["Death Cap",0,{mist:[5,7],draw:2,life:5,once:true}]
 ])
-pool(2, 2, 'Power', [
- ['Contagion', 1, {rule:'spread',amount:[50,100]}],
- ['Chain Reaction', [2,1], {rule:'chain',amount:1}],
- ['Fever Cycle', 2, {rule:'toxinAmp',amount:[1,2]}],
- ['Venom Engine', 2, {rule:'poisonEnergy',amount:[1,2]}],
- ['Carrion Cloud', 1, {rule:'deathMist',amount:[4,7]}],
- ['Neural Collapse', 2, {rule:'venomWeak',amount:[2,3]}]
+pool(2, 2, "Power", [
+ ["Contagion",1,{rule:"spread",amount:[50,100]}],
+ ["Chain Reaction",[2,1],{rule:"chain",amount:1}],
+ ["Fever Cycle",2,{rule:"toxinAmp",amount:[1,2]}],
+ ["Venom Engine",2,{rule:"poisonEnergy",amount:[1,2]}],
+ ["Carrion Cloud",1,{rule:"deathMist",amount:[4,7]}],
+ ["Neural Collapse",2,{rule:"venomWeak",amount:[2,3]}],
+ ["Parasitism",[1,0],{rule:"toxinHeal",amount:2}],
+ ["Acrid Mucus",[2,1],{rule:"weakToxin",amount:1}]
 ])
-
 const spineId=genes.find(g=>g.name==='Spine').id
 const startingCounts=[[4,4],[5,4],[5,5]]
 function starterDeck(kind){
@@ -512,12 +405,12 @@ const lessons=[
  [ // Amoeba
   ['Mass','Build Mass to strengthen every hit this turn.',[]],
   ['Finish','Heal on the killing blow or feed as you strike.',['Hollow Tooth','Abyssal Maw','Scavenge']],
-  ['Guard scaling','Turn high Guard into damage or double your defenses.',['Hard Knuckle','Chitin Hammer','Liquid Armor']],
-  ['Spines','Generate free attacks that benefit from Mass.',['Loose Strand','Swift Bud','Lobe Toss']],
+  ['Guard scaling','Turn high Guard into damage or double your defenses.',['Moult','Chitin Hammer','Liquid Armor']],
+  ['Spines','Generate free attacks that benefit from Mass.',['Loose Strand','Swift Bud','Spare Limbs']],
   ['Mass sustain','Gain Mass on reshuffles and carry it into your next turn.',['Sticky foot','Stiff gel','Clinging film']],
   ['Retain','Save a gene for the turn when you need it.',['Reserve Fat','Roll Inward','Brine Lash']],
   ['Flurries','Make every point of Mass count across multiple hits.',['Fang Torrent','Voracity','Many Mouths']],
-  ['HP costs','Trade health for a stronger turn.',['Scar Tissue','Squeeze','Slough']],
+  ['HP costs','Trade health for a stronger turn.',['Scar Tissue','Sacrificial Lobe','Slough']],
   ['Spine generation','Build a steady supply of free attacks.',['Rapid Budding','Divide Again','Brood Chamber']],
   ['Mass storage','Double or preserve Mass to set up a bigger attack.',['Mitosis','Stored Pressure','Reassembly']],
   ['Attack engines','Gain Guard when paying HP, make Spines and gain Mass from attacks.',['Scab','Barbed skin','Colony mind']],
@@ -528,9 +421,9 @@ const lessons=[
  ],
  [ // Euglena
   ['Light','Every 3 stored Light grants 1 energy each turn.',[]],
-  ['Delay','Store damage that hits all prey next turn.',['Arc Lamp','Sunburn','Solar Wind']],
+  ['Delay and discard','Prepare the next turn or shed a gene to protect yourself.',['Arc Lamp','Shed Light','Solar Wind']],
   ['Next-turn energy','Bank energy for a bigger turn.',['Dark Phase','Sundial','Photon Bank']],
-  ['Light thresholds','Unlock stronger effects by building Light.',['Green Flash','Magnetic Storm','Halo']],
+  ['Light thresholds','Unlock stronger effects by building Light.',['Light Cycle','Refract Light','Halo']],
   ['Light generation','Build Light on reshuffles and convert it into Guard and draws.',['Sun cup','Sunfleck','Green mirror']],
   ['Retain','Wait for enough Light or energy before playing a gene.',['Cold Storage','Glide','Polar Split']],
   ['Flurries','Turn Light and damage bonuses into stronger repeated hits.',['Refraction','Dawn Spiral','Radiant Spine']],
@@ -539,7 +432,7 @@ const lessons=[
   ['Surplus energy','Scale attacks and Guard with energy you have left when playing a gene.',['Afterglow','Heliosphere','Harvest Noon']],
   ['Light and Delay','Strengthen delayed attacks and deal more damage with stored Light.',['Slow lens','Dusk prism','Heliostat']],
   ['Discard recovery','Bring back a gene from your discard pile.',['Capture','Drift Net','Luminous Echo']],
-  ['Gene chains','Build momentum by playing several genes in a turn.',['Late Afternoon','Turbine','Photic Memory']],
+  ['Gene chains','Build momentum by playing or discarding genes.',['Photocharge','Turbine','Photic Memory']],
   ['Delay echoes','Make stored damage strike even harder.',['Binary Sun','Time Lapse','Twin Stars']],
   ['Light bursts','Multiply Light or spend it for a decisive burst.',['Sunspot','Nova Core','Sun Vault']]
  ],
@@ -547,16 +440,16 @@ const lessons=[
   ['Toxin','Poison prey and trigger Toxin early with Bloom.',[]],
   ['Mist','Poison the whole formation with one gene.',['Nettle Wave','Brackish Cloud','Toxic Film']],
   ['Expose','Make prey take more damage per hit.',['Ink Slash','Turn Aside','Bioluminescence']],
-  ['Sap','Strip accumulated Strength from prey.',['Constrict','Baffle','Foul Current']],
+  ['Sap','Strip accumulated Strength from prey.',['Agony','Baffle','Foul Current']],
   ['Toxin defenses','Gain Guard and weaken poisoned attackers.',['Bitter coat','Numbing fringe','Paralytic sac']],
   ['Retain','Keep a gene in hand until the right turn.',['Shrivel','Hide in Silt','Hooked Spores']],
-  ['Flurries','Hit repeatedly to exploit damage bonuses.',['Serrated Edge','Cilia Storm','Plague Wind']],
-  ['Weak','Blunt incoming attacks with Weak.',['Widowmaker','Slime Net','Crippling Bite']],
+  ['Affliction','Build around poisoned targets and Toxin genes.',['Serrated Edge','Venom Drip','Bristle']],
+  ['Weak','Blunt incoming attacks with Weak.',['Widowmaker','Slime Net','Shed Poison']],
   ['Recurring Mist','Poison the formation on turns, reshuffles or kills.',['Spore Vent','Backwash','Carrion Cloud']],
-  ['Toxin spending','Consume accumulated Toxin for an immediate payoff.',['Clean Cut','Vile Reservoir','Liquefy']],
+  ['Toxin spending','Consume accumulated Toxin for an immediate payoff.',['Toxic Seed','Vile Reservoir','Liquefy']],
   ['Toxin amplification','Apply extra Toxin with genes, kills and reshuffles.',['Foul wake','Spore sac','Venom gland']],
   ['Area attacks','Poison the whole formation and break through enemy defenses.',['Whirlpool','Acid Storm','Cilia Cyclone']],
-  ['Toxin doubling','Multiply the poison already on your prey.',['Virulence','Venom Bloom','Red Tide']],
+  ['Toxin doubling','Multiply Toxin or exploit Weak.',['Virulence','Venom Bloom','Acrid Mucus']],
   ['Contagion','Spread Toxin from one host to the rest.',['Contagion','Host Exchange','Metastasis']],
   ['Toxin finishers','Amplify Toxin across the formation or consume it to strike all prey.',['Lysis','Red Mist','Fever Cycle']]
  ]
@@ -569,11 +462,9 @@ for(const gene of genes)gene.level=unlockLevel(gene.kind,gene.name)
 const classXP=kind=>profile.xp?.[kind]||0
 const levelAt=xp=>milestones.filter(n=>xp>=n).length
 const classLevel=kind=>levelAt(classXP(kind))
-// Existing v0.3 saves keep access to their full catalogs through this run.
-const runLevel=()=>S.version<8?milestones.length:classLevel(S.kind)
+const runLevel=()=>classLevel(S.kind)
 const stack=()=>unit()[3],has=i=>Number(S.traits.includes(i))
-const rareStart=-5,rareStep=2,eliteRareBonus=15
-const rewardUpgradePercent=10
+const rareStart=-5,upgradeRates=[0,22.5,45,67.5]
 const shopSlots=['Attack','Attack','Attack','Skill','Skill','Power']
 function adaptedGene(id){
  if(!canUpgrade(id))return id
@@ -582,39 +473,34 @@ function adaptedGene(id){
 const hasRare=ids=>ids.some(id=>geneOf(id).tier===tiers[2])
 function rewardOdds(rank,meter,type=null){
  if(rank==='Boss'||rank==='Archive')return [0,0,100]
- const rare=Math.min(100,Math.max(0,meter+(rank==='Elite'?eliteRareBonus:0)))
- const uncommon=type==='Power'?100-rare:Math.min(20,100-rare)
- return [100-rare-uncommon,uncommon,rare]
+ const [baseCommon,baseRare]=rank==='Shop'?[54,9]:rank==='Elite'?[50,10]:[60,3]
+ const common=baseCommon-meter,rare=Math.max(0,baseRare+meter)
+ return type==='Power'?[0,100-rare,rare]:[common,100-common-rare,rare]
 }
-// Only completed combat and shop offers change the meter. Archive events
-// are separate guaranteed discoveries. Save the offer, never reroll on render.
 function geneChoices(rank){
- const inventory=rank==='Shop',level=runLevel()
- const slots=inventory?shopSlots:[null,null,null]
- const limited=rank==='Hunt'||rank==='Elite'
- const chosen=[]
- let meter=S.rareMeter
- for(const type of slots){
-  const [common,uncommon]=rewardOdds(rank,meter,type)
-  const roll=rollRun()*100
-  const tier=tiers[roll<common?0:roll<common+uncommon?1:2]
-  const pool=libraries[S.kind].filter(g=>g.level<=level&&g.tier===tier&&!g.effects.starter&&
-   (!type||type===g.type)&&!chosen.includes(g)&&
-   !(limited&&g.type==='Power'&&chosen.some(c=>c.type==='Power')))
-  chosen.push(pool[Math.floor(rollRun()*pool.length)])
-  meter+=rareStep
+ const shop=rank==='Shop',combat=!shop&&rank!=='Archive',ids=[]
+ const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&!g.effects.starter&&!g.effects.generated)
+ for(const type of shop?shopSlots:[null,null,null]){
+  const [c,u]=rewardOdds(rank,S.rareMeter),roll=rollRun()*100
+  const rolled=roll<c?0:roll<c+u?1:2
+  const valid=pool.filter(g=>(!type||g.type===type)&&!ids.includes(g.id)&&
+    (!['Hunt','Elite'].includes(rank)||g.type!=='Power'||!ids.some(id=>genes[id].type==='Power')))
+  const options=[rolled,1,2,0].map(i=>valid.filter(g=>g.tier===tiers[i])).find(list=>list.length)
+  const gene=options[Math.floor(rollRun()*options.length)]
+  ids.push(gene.id)
+  if(combat){
+   if(gene.tier===tiers[2])S.rareMeter=rareStart
+   else if(!rolled&&gene.tier===tiers[0])S.rareMeter=Math.min(40,S.rareMeter+1)
+  }
  }
- const combat=limited||rank==='Boss'
- const ids=chosen.map(g=>{
-  if(inventory)return g.id
-  if(combat&&rollRun()*100<rewardUpgradePercent)return g.id+upgradeOffset
-  return adaptedGene(g.id)
- })
- if(rank!=='Archive')S.rareMeter=hasRare(ids)?rareStart:Math.min(100,meter)
- return ids
+ return ids.map(id=>shop?id:combat&&genes[id].tier!==tiers[2]&&rollRun()*100<upgradeRates[zone()]?id+upgradeOffset:adaptedGene(id))
 }
 
 const powerTexts={
+ incubate:n=>'Apply '+n+' Toxin to one random living prey each turn.',
+ weakToxin:()=> 'Double Toxin applied to weakened prey.',
+ toxinHeal:n=>'Heal '+n+' when poisoned prey dies.',
+ wall:n=>'Apply '+n+' Toxin per fully blocked hit.',
  regen:(n,stat)=>'Gain '+n+' '+stat+' each turn.',
  armor:n=>'Gain '+n+' Guard each turn.',
  painGuard:n=>'Paying HP grants '+n+' Guard.',
@@ -630,7 +516,7 @@ const powerTexts={
  killHeal:n=>'Heal '+n+' HP per kill.',
  firstClone:n=>'Copy the first reusable attack each turn.',
  reserve:n=>'Carry over up to '+n+' energy.',
- cycleLight:n=>'Gain '+n+' Light on reshuffle.',
+ cycleLight:n=>'Gain '+n+' Light on your first reshuffle each turn.',
  litGuard:n=>'At 3+ Light gain '+n+' Guard each turn.',
  fullDraw:n=>'Draw '+n+' more each turn.',
  bankGuard:n=>'Gain '+n+' Guard per unused energy before enemy attacks.',
@@ -695,23 +581,25 @@ const bonuses={
 // Keep the printed (including upgraded) numbers separate from combat values.
 // A card shows damage before shell. The prey preview resolves mitigation and kills.
 function directDamage(c,foe){
- return outgoing(c.rawHit+(foe.exposed||0)+(foe.weak?S.rules.huntWeak||0:0))
+ return outgoing(c.rawHit*(c.infectedDouble&&foe.toxin?2:1)+(foe.exposed||0)+(foe.weak?S.rules.huntWeak||0:0))
 }
 function card(id,live=false){
- if(curseOf(id))return curseOf(id)
+ if(contaminant(id)||curseOf(id))return geneOf(id)
  const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
  const pick=v=>Array.isArray(v)?v[u]:v
  const c={id:gene.id,name:gene.name+(u?'+':''),type:gene.type,tier:gene.tier,kind:k,
   cost:pick(gene.cost),hit:0,hits:1,add:0,block:0,life:0,draw:0,heal:0,energy:0,once:gene.type==='Power'}
  for(const [field,value] of Object.entries(gene.effects))c[field]=pick(value)
  c.target=c.area||(c.mist&&!c.hit&&!c.double)||c.doubleAll?'all':
-  c.hit||c.pulse||c.strip||c.weak||c.expose||c.sap||c.spreadHost||k===2&&(c.add||c.double)?'enemy':'self'
+  c.seed||c.hit||c.pulse||c.strip||c.weak||c.expose||c.sap||c.spreadHost||k===2&&(c.add||c.double)?'enemy':'self'
  c.model=c.rule?[5,6,4][k]:c.hits>1||c.area?3:c.block?1:c.hit?[0,6,4][k]:c.add?[5,6,4][k]:2
  const bonus=c.by||c.guardBy
  if(live){
   c.printed={...c}
   if(c.add)c.stackValue=k===2?toxinAmount(c.add+has(6)):c.add+has(6)
   if(c.mist)c.mistValue=toxinAmount(c.mist)
+  if(c.repeatPoison&&target().toxin)c.hits++
+  if(c.genome)c.hit+=c.genome*S.deck.filter(id=>{const e=geneOf(id).effects;return e.add||e.mist||e.onHit||e.clean||e.seed||e.double||e.doubleAll||e.spreadHost||['incubate','wall','mistTurn','cycleMist','deathMist','firstToxin'].includes(e.rule)}).length
   if(c.hits>1)c.hits+=S.rules.mouths||0
   if(c.hit)c.hit+=(k===0?S.power:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger')+
    (k===1&&S.power>=6?S.rules.rayBoost||0:0)+(!S.struck?S.rules.firstHit||0:0)+
@@ -743,7 +631,7 @@ function card(id,live=false){
 }
 
 function geneText(c,resolved=false,markup=false){
- if(c.type==='Curse')return c.text
+ if(c.type==='Curse'||c.pollution)return c.text
  const k=c.kind,stat=cells[k][3],bonus=c.by||c.guardBy
  const text=[]
  function number(key,value=c[key]){
@@ -751,6 +639,12 @@ function geneText(c,resolved=false,markup=false){
   if(!markup||!c.printed||base===value)return value
   return '<em class="value-'+(value>base?'up':'down')+'" title="Base '+base+'">'+value+'</em>'
  }
+ if(c.purgeHand)text.push(c.randomBurn?'Exhaust a random other gene':'Exhaust a chosen gene')
+ if(c.sweep)text.push('Exhaust all non-attacks for '+c.per+' Guard each'+(c.swept==null?'':' · '+c.swept+' genes, '+guardGain(c.per*c.swept)+' Guard'))
+ if(c.seed)text.push('Toxic Seed · apply '+c.seed+' Toxin at enemy turn end, then jump')
+ if(c.auto)text.push('Pay '+c.lightCost+' Light. Auto-play on discard')
+ if(c.refund)text.push('Discard to gain '+c.refund+' energy and Exhaust')
+ if(c.redraw)text.push('Discard to draw '+c.redraw+' and Exhaust')
  if(c.life)text.push('Lose '+c.life+' HP')
  if(c.spend)text.push('Spend all '+stat)
  if(c.strip)text.push('Clear shell and Reflect')
@@ -758,6 +652,11 @@ function geneText(c,resolved=false,markup=false){
   const hit=c.range?c.range.map(n=>number('hit',n)).join('–'):number('hit')
   text.push((c.area?'Hit all ':'Deal ')+hit+(c.hits>1?' × '+number('hits'):'')+(c.pierce?' through shell':''))
  }
+ if(c.clean)text.push('Apply '+c.clean+' Toxin if clean')
+ if(c.onHit)text.push('Apply '+c.onHit+' Toxin per unblocked hit')
+ if(!resolved&&c.genome)text.push('+'+c.genome+' per Toxin gene in genome')
+ if(c.repeatPoison&&!resolved)text.push('Hit twice against poisoned prey')
+ if(c.infectedDouble&&!resolved)text.push('Double against poisoned prey')
  if(c.pulse)text.push('Trigger '+(c.area?'all ':'')+'Toxin × '+c.pulse)
  if(c.spendAfter)text.push('Clear Toxin')
  if(c.finish)text.push('Heal '+c.finish+' per kill')
@@ -768,6 +667,7 @@ function geneText(c,resolved=false,markup=false){
  if(c.mist)text.push('All prey gain '+number('mist',c.mistValue)+' Toxin')
  if(c.spreadHost)text.push('Copy target Toxin to all others')
  if(c.draw)text.push('Draw '+number('draw'))
+ if(c.discard)text.push('Discard '+c.discard+' of your choice')
  if(c.energy)text.push('+'+number('energy')+' energy')
  if(c.harvest)text.push('Heal '+c.harvest+' per poisoned prey')
  if(c.heal)text.push('Heal '+c.heal)

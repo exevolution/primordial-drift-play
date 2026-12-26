@@ -205,7 +205,7 @@ function effect(m,d,toEnemy,label,incoming=false,hits=1,index=S.target){
  const center=el=>{let b=el.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2]}
  let [x,y]=center(els[+toEnemy]),[ox,oy]=center(els[+incoming]),attack=incoming?!!d||label==="Blocked":toEnemy
  let col=incoming?'#ff8a71':m===1?'#84dfff':unit()[1]
- const rate=fast?2:1
+ const rate=fast?1:.5
  let t=performance.now()+(incoming?index*65/rate:0),size=Math.min(innerHeight*.108,innerWidth*.076)
  let count=motion?Math.min(105,18+Math.round(d*2)):3
  let sparks=Array.from({length:count},()=>{
@@ -248,7 +248,7 @@ function frame(t){
    if(p>=0){
     if(!f.hit){f.hit=true;if(attack)sound('impact',d)
      let j=Math.min(24,Math.pow(d,.72)*1.33)
-     if(motion&&j)root.animate(Array.from({length:9},(_,i)=>({transform:'translate('+cos(i*2.8)*j*(1-i/8)+'px,'+sin(i*2)*j*(1-i/8)+'px)'})),(175+4*j)/f.rate)
+     if(motion&&j)$('.arena')?.animate(Array.from({length:9},(_,i)=>({transform:'translate('+cos(i*2.8)*j*(1-i/8)+'px,'+sin(i*2)*j*(1-i/8)+'px)'})),(175+4*j)/f.rate)
     }
     ctx.save();ctx.globalAlpha=1-p
     orb(ctx,x,y,size*(1.35+p),col+'8d')
@@ -263,20 +263,11 @@ function frame(t){
  ticker=animations.length?requestAnimationFrame(frame):0
 }
 
-function castCard(i){
- if(!motion)return
- let el=document.querySelectorAll('.hand .card')[i];if(!el)return
- let b=el.getBoundingClientRect(),clone=el.cloneNode(true)
- clone.classList.remove('raised');clone.removeAttribute('data-gene');clone.querySelector('canvas').getContext('2d').drawImage(el.querySelector('canvas'),0,0)
- Object.assign(clone.style,{position:'fixed',left:b.x+'px',top:b.y+'px',width:b.width+'px',height:b.height+'px',pointerEvents:'none',zIndex:4})
- document.body.append(clone)
- clone.animate([{}, {transform:'translateY(-20vh) scale(.58) rotate(9deg)',opacity:0,filter:'brightness(3)'}],fast?130:260).onfinish=()=>clone.remove()
-}
 function deal(){
  sound('deal')
  if(!motion)return
  document.querySelectorAll('.hand .card').forEach((el,i)=>{
-   el.animate([{transform:'translate(-12vw,20vh) rotate(-18deg)',opacity:0},{}],{duration:fast?145:290,delay:(fast?22:45)*i,fill:'backwards',easing:'ease-out'})
+   el.animate([{transform:'translate(-12vw,20vh) rotate(-18deg)',opacity:0},{}],{duration:fast?290:580,delay:(fast?45:90)*i,fill:'backwards',easing:'ease-out'})
  })
 }
 function consume(){
@@ -284,12 +275,13 @@ function consume(){
  if(!hunter||!prey)return
  let a=hunter.getBoundingClientRect(),b=prey.getBoundingClientRect()
  sound('feed')
- if(!motion||fast)return
- prey.animate([{}, {filter:'brightness(2.2)',scale:'.68'}, {scale:'.08',translate:(a.x-b.x)+'px 0',rotate:'180deg',opacity:0}],{delay:300,duration:600,fill:'forwards'})
- hunter.animate([{}, {scale:'1.3',filter:'brightness(2)'},{}],{delay:680,duration:390})
+ if(!motion)return
+ const speed=fast?1:2
+ prey.animate([{}, {filter:'brightness(2.2)',scale:'.68'}, {scale:'.08',translate:(a.x-b.x)+'px 0',rotate:'180deg',opacity:0}],{delay:300*speed,duration:600*speed,fill:'forwards'})
+ hunter.animate([{}, {scale:'1.3',filter:'brightness(2)'},{}],{delay:680*speed,duration:390*speed})
  for(let i=0;i<27;i++){
    let bit=document.createElement('i')
    bit.className='bit';bit.style.left=b.x+b.width/2+'px';bit.style.top=b.y+b.height/2+'px';document.body.append(bit)
-   bit.animate([{scale:0},{translate:(Math.random()-.5)*220+'px '+(Math.random()-.5)*300+'px',scale:1.4,offset:.26},{translate:a.x-b.x+'px 0',scale:.1}],{duration:490+Math.random()*170,delay:315,easing:'ease-in-out',fill:'both'}).onfinish=()=>bit.remove()
+   bit.animate([{scale:0},{translate:(Math.random()-.5)*220+'px '+(Math.random()-.5)*300+'px',scale:1.4,offset:.26},{translate:a.x-b.x+'px 0',scale:.1}],{duration:(490+Math.random()*170)*speed,delay:315*speed,easing:'ease-in-out',fill:'both'}).onfinish=()=>bit.remove()
  }
 }

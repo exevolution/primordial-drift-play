@@ -46,6 +46,11 @@ addTraits(null,2,[
  ['Split nucleus','Copy the first reusable direct attack each turn into your hand.',{firstClone:1}],
  ['Ancient shell','Genes that grant Guard directly grant 4 more.',{blockBonus:4}]
 ])
+const fangs=traits.length
+addTraits(null,0,[
+ ['Adaptive Fangs','Upgrade two random unupgraded Attacks now.',{}],
+ ['Adaptive Cortex','Upgrade two random unupgraded Skills now.',{}]
+])
 addTraits(0,0,[
  ['Sticky foot','Gain 1 Mass on reshuffle.',{reshuffleMass:1}],
  ['Stiff gel','Gain 1 Guard per Mass gained after setup.',{gel:1}],
@@ -170,6 +175,11 @@ function offerAdaptation(rarity){
 }
 function gainTrait(i){
  S.traits.push(i)
+ if(i===fangs||i===fangs+1){
+  const type=i===fangs?'Attack':'Skill'
+  const slots=S.deck.flatMap((id,j)=>canUpgrade(id)&&geneOf(id).type===type?[j]:[])
+  for(const j of shuffle(slots).slice(0,2))S.deck[j]+=upgradeOffset
+ }
  const hp=i===10?18:i===polyploidy?10:0
  S.max+=hp;heal(hp)
 }
@@ -327,7 +337,7 @@ const vesicles=[
  ['Fault line','All prey lose shell and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.shell=f.reflect=0;expose(f,5)}},2],
  ['Colony burst','Gain 8 Mass and 1 energy. Draw 2 cards.','#56f5d3',4,()=>{gainStacks(8);S.energy++;take(2)},2,0],
  ['Helios','Gain 6 Light and deal your Light to all prey through shell.','#ffd273',2,()=>{gainStacks(6);splash(S.power)},2,1],
- ['Black tide','Apply 6 Toxin to all prey. Each immediately takes damage equal to its Toxin through shell.','#ed92fc',4,()=>{mist(6);for(const f of alive())f.eh-=outgoing(f.toxin)},2,2]
+ ['Black tide','Apply 6 Toxin to all prey. Each immediately takes damage equal to its Toxin through shell.','#ed92fc',4,()=>{mist(6);for(const f of alive())triggerToxin(f)},2,2]
 ]
 function fluidLabel(id){
  const [,,,,,tier,kind]=vesicles[id]
@@ -344,16 +354,20 @@ function bubble(id){
 function fluidLocked(id){
  return [0,6,31].includes(id)&&S.hp===S.max||id===3&&(S.hand.length>=9||!S.pile.length&&!S.spent.length)
 }
-function inventory(){
- const canUse=S.phase==='fight'&&!busy
+function vesicleSlots(swap=false){
+ const canUse=!swap&&S.phase==='fight'&&!busy
  const slots=S.bag.map((id,i)=>{
    const [name,baseText]=vesicles[id]
    const text=!canUse?baseText:id===1?'Gain '+guardGain(22)+' Guard.':id===5?baseText.replace('28',outgoing(28)):baseText
    const locked=fluidLocked(id)
    return '<div class="slot">'+bubble(id)+'<section><small>'+fluidLabel(id)+'</small><h3>'+name+'</h3><p>'+text+'</p></section>'+
     (canUse?'<button class="gold" onclick="useVesicle('+i+')" '+(locked?'disabled':'')+'>Use</button>':'')+
-    btn('Discard','discardVesicle('+i+')')+'</div>'
+    (swap?btn('Swap','collectVesicle('+i+')'):btn('Discard','discardVesicle('+i+')'))+'</div>'
  }).join('')
+ return slots
+}
+function inventory(){
+ const slots=vesicleSlots()
  popup('Vesicles · '+S.bag.length+' / '+capacity,
    '<p>Use once during combat without spending energy. Find vesicles after battles, in events or at shops. Combat drop chance · '+(S.event===10&&S.phase==='fight'?100:S.vesicleChance??30)+'%.</p>'+
    (slots||'<p>Your vesicle slots are empty.</p>'))
@@ -376,7 +390,7 @@ function collectVesicle(replace=-1){
  if(S.bag.length<capacity)S.bag.push(S.sample)
  else if(replace<0){
    return popup('Replace a vesicle?', '<p>All slots are full. Choose a vesicle to give up for '+vesicles[S.sample][0]+'.</p>'+
-     S.bag.map((id,i)=>btn(bubble(id)+vesicles[id][0],'collectVesicle('+i+')')).join(' '))
+     vesicleSlots(true))
  }else{
    closeBox();S.bag[replace]=S.sample
  }
@@ -636,7 +650,7 @@ function resolveUndertow(){
    S.deck.push(S.tideCurse)
    break
  }
- if(!spin){tideSound();return render()}
+ if(!spin){tideSound();if(!S.hp&&document.createElement){save();return panel(before+tideView())}return render()}
  // Commit even a lethal roll before showing the wheel. Resume always
  // goes directly to the result, with no second roll or reward.
  save()
@@ -672,7 +686,7 @@ function spinTide(before){
   else panel(before+tideView())
   const result=$('.tide-odds')
   if(motion)result.classList.add('landed')
-  if(!S.hp)setTimeout(()=>{if(result.isConnected)render()},1450)
+
  }
 }
 function tideWheel(spinning){
@@ -715,7 +729,7 @@ function tideView(spinning=false){
  return `<section class="discovery undertow"><small>${zones[zone()]} · Each outcome 1 in 6</small>
  <h2 class="big">Undertow</h2>${tideWheel(spinning)}
  <div class="tide-outcome" role="status"><strong>${heading}</strong><p>${spinning?'':message}</p></div></section>`+
- (spinning||!S.hp?'<button disabled class="tide-wait" aria-hidden="true">Continue</button>':pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
+ (spinning?'<button disabled class="tide-wait" aria-hidden="true">Continue</button>':!S.hp?btn('Continue','render()','gold'):pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
 }
 // Legacy maps placed Pearl Archive separately. New maps roll the merchant independently.
 const sharedEvents=[2,3,15]
@@ -794,6 +808,10 @@ encounter(3,'The toll keeper','A pale ribbon of muscle blocks the trench. It tas
  {trait:1,dna:-15,heal:15},{guard:16,energy:1})
 encounter(3,'Cradle of salt','Soft crystals grow between the segments of an ancient shell.',
  {gene:'Skill',tier:2},{trait:0,max:6})
+encounter(0,'First impressions','A chalk wall holds the shape of your earliest membrane.',{basic:'Upgrade'},{basic:'Add'})
+encounter(1,'Skin of salt','The salt draws an old pattern from your shell.',{basic:'Remove'},{basic:'Upgrade'})
+encounter(2,'Fossil exchange','Trade a primitive strand for a new adaptation to the dark.',{basic:'Trade'},{basic:'Remove'})
+encounter(3,'Origin spring','A warm eddy echoes your first division.',{basic:'Upgrade'},{basic:'Trade'})
 const eventPools=localEvents.map(ids=>[...ids,...sharedEvents])
 
 // An offer has its own deterministic stream. Viewing, leaving or resuming
@@ -814,8 +832,22 @@ function eventOption(index,event=S.event){
   if(id==null)blocked='No '+tiers[trait].name+' adaptations left'
   else{parts.push(traitLabel(id)+' · '+traits[id][0]);detail=traits[id][1]}
  }
+ if(choice.basic){
+  const op=choice.basic
+  const candidates=S.deck.filter(id=>geneOf(id).effects.basic&&(op!=='Upgrade'||canUpgrade(id)))
+  const strand=candidates[Math.floor(random()*candidates.length)]
+  if(op!=='Add'&&(strand==null||op==='Remove'&&S.deck.length<=1))blocked='No eligible Basic'
+  id=op==='Add'?adaptedGene(starters[S.kind].main):strand
+  parts.push(op+' Basic'+(id!=null?' · '+card(id).name:''))
+  if(op==='Trade'){
+   const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&g.tier===tiers[1])
+   const result=adaptedGene(pool[Math.floor(random()*pool.length)].id)
+   return {choice,blocked,id,result,title:parts.join(''),detail:'Receive '+card(result).name}
+  }
+ }
  if(gene){
-  const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&g.tier===tiers[tier]&&g.type===gene&&!g.effects.starter)
+  const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&g.tier===tiers[tier]&&g.type===gene&&!g.effects.starter&&!g.effects.generated)
+  if(!pool.length)return {choice,blocked:"No eligible "+gene,title:gene,detail}
   const baseID=pool[Math.floor(random()*pool.length)].id
   id=enhanced?baseID+upgradeOffset:adaptedGene(baseID)
   const c=card(id)
@@ -842,6 +874,12 @@ function chooseEvent(index){
  if(!option||option.blocked)return
  const {choice:c,id}=option
  if(c.trait!=null)gainTrait(id)
+ if(c.basic){
+  const slot=S.deck.indexOf(id)
+  if(c.basic==='Add')S.deck.push(id)
+  else if(c.basic==='Remove')S.deck.splice(slot,1)
+  else S.deck[slot]=c.basic==='Upgrade'?id+upgradeOffset:option.result
+ }
  if(c.gene)S.deck.push(id)
  if(c.cleanse)S.deck.splice(S.deck.findIndex(curseOf),1)
  if(c.fluid!=null)S.bag.push(c.fluid)

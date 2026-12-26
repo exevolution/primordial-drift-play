@@ -9,12 +9,17 @@ function snapshot(run){
  return {format:1,run,progress:{xp:cells.map((_,k)=>classXP(k)),depth:profile.depth,
   seen:profile.seen,groups:profile.groups||[],imprints:profile.imprints||{},credited:profile.lastXP?.run===run.runID?profile.lastXP.node:0}}
 }
+function requireVersion(data){
+ if(!compatible(data?.run))throw Error(incompatible)
+}
 function checkSave(data){
+ requireVersion(data)
  const check=valid=>{if(!valid)throw Error('Invalid save')}
  const int=(v,min=0,max=4294967295)=>Number.isSafeInteger(v)&&v>=min&&v<=max
  const list=(a,fn,min=0,max=512)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(x=>fn(x))
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
- const gene=id=>int(id,0,1999)&&!!geneOf(id)
+ const combatGene=id=>int(id,0,1999)&&!!geneOf(id)
+ const gene=id=>combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
  const prey=id=>int(id,0,foes.length-1)
@@ -33,7 +38,7 @@ function checkSave(data){
  }
  inspect(data)
  const {run:r,progress:p}=data
- check(data.format===1&&obj(r)&&obj(p)&&[7,8,9,10,11].includes(r.version))
+ check(data.format===1&&obj(r)&&obj(p)&&compatible(r))
  const total=runLength(r)
  check(r.paidPrunes==null||int(r.paidPrunes,0,r.n))
  check(r.vesicleChance==null||int(r.vesicleChance,0,100))
@@ -60,11 +65,16 @@ function checkSave(data){
  }
  check(regions.every((region,z)=>r.waters[floorEnd(z,r)-1][0].type==='boss'))
  check(!r.visits||list(r.visits,v=>int(v.floor,0,3)&&int(v.id)&&int(v.n,1,total)))
- check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5)&&Number.isFinite(r.rareMeter))
- check(['pile','spent','hand','banished'].every(k=>list(r[k],gene))&&list(r.log,v=>typeof v==='string'))
+ check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5)&&int(r.rareMeter,-5,40))
+ check(['pile','spent','hand','banished'].every(k=>list(r[k],combatGene))&&list(r.log,v=>typeof v==='string'))
  check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
  check(list(r.group,e=>obj(e)&&prey(e.id)&&Number.isSafeInteger(e.eh)&&int(e.em,1)&&
   list(e.moves,m=>Array.isArray(m)&&m.length===5&&typeof m[0]==='string'&&int(m[1])&&int(m[2],1,100)&&typeof m[3]==='string'&&int(m[4]),1,24),1,16))
+ check(list(r.incomingCards,id=>!!contaminant(id))&&int(r.playerToxin)&&int(r.playerWeak))
+ check(list(r.seeds,seed=>obj(seed)&&int(seed.index,0,r.group.length-1)&&int(seed.amount,1,6)))
+ for(const {waste} of r.group)if(waste!=null){
+  check(obj(waste)&&int(waste.id,970,977)&&int(waste.dest,0,3)&&int(waste.qty,waste.dest===3?2:1,[2,2,5,4][waste.dest]))
+ }
  check(int(r.target,0,r.group.length-1)&&(r.sample==null||fluid(r.sample)))
  if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,1,4))
@@ -121,6 +131,7 @@ async function decodeSave(text){
   json+=decoder.decode(value,{stream:true})
  }
  const data=JSON.parse(json+decoder.decode())
+ requireVersion(data)
  if(data.run?.version>=8&&data.run.waters===null&&Number.isInteger(data.run.seed))data.run.waters=buildMap(data.run)
  return checkSave(data)
 }
@@ -131,9 +142,9 @@ function runSummary(r){
 function transferSave(input=''){
  if(busy)return
  const run=cache()
- const data=run?snapshot(run):null
+ const data=compatible(run)?snapshot(run):null
  popup('Transfer save',`<div class="transfer">
- ${run?'<section>'+runSummary(run)+'<div class="journal"><button id="send-save" hidden>Share</button><button id="copy-save" disabled>Preparing…</button><button id="download-save">Save file</button></div><p>Anyone with the link or file can play this copy. Devices won’t sync.</p></section>':''}
+ ${run&&!data?incompatible:data?'<section>'+runSummary(run)+'<div class="journal"><button id="send-save" hidden>Share</button><button id="copy-save" disabled>Preparing…</button><button id="download-save">Save file</button></div><p>Anyone with the link or file can play this copy. Devices won’t sync.</p></section>':''}
  <section><label for="save-code">Import a run</label>
  <textarea id="save-code" rows="2" maxlength="${saveLimit}" spellcheck="false" placeholder="Paste a save link or code"></textarea>
  <div class="journal"><button id="check-save">Preview</button><button id="open-save">Open file</button>
@@ -155,7 +166,7 @@ function transferSave(input=''){
     '<button class="gold" id="import-save">'+(run?'Replace and resume':'Import and resume')+'</button></section>'
    $('#import-save').onclick=()=>importRun(incoming,run,status)
    status.scrollIntoView({block:'nearest'})
-  }catch{if(ticket===request)warn()}
+  }catch(e){if(ticket===request){if(e.message===incompatible)status.textContent=incompatible;else warn()}}
  }
  box.oninput=()=>{request++;status.textContent=''}
  $('#check-save').onclick=()=>previewSave(box.value)
@@ -178,7 +189,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.6.4#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.7.0#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}
@@ -195,6 +206,7 @@ function transferSave(input=''){
 }
 
 function importRun({run,progress},expected,status){
+ if(!compatible(run)){status.textContent=incompatible;return}
  if(busy||!status.isConnected)return
  const old=cache()
  if(JSON.stringify(old)!==JSON.stringify(expected)){

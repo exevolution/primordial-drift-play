@@ -4,6 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.0 Alpha · 2026-12-26
+
+- Start a new drift for this build. Older run saves and links are incompatible. Your profile keeps its XP, unlocks and history.
+- Follow each resolving gene in a transparent mini-card window, queue your next plays, track individual impacts and phase changes, and choose which genes to discard or Exhaust. Automatic plays resolve before queued cards and still pay non-energy costs.
+- Each organism has 76 draftable genes. Basic starters have their own events. Stentor now combines Weak, Expose and decaying Toxin, with revised Bloom and Secrete.
+- Watch for Venom, Purge, life drain, Strength on hit and eight temporary Contaminations. Enemy intents show incoming Contaminations and their destination.
+- Combat rewards use a sequential Rare offset. Shops preserve that offset. Random upgrades scale by floor and exclude Rares. Adaptive Fangs and Adaptive Cortex upgrade existing genes on pickup.
+- Browse a continuous, filterable Gene Library. Review vesicles before swapping and see which genes changed after a trade, copy or upgrade.
+
 ## v0.6.4 Alpha · 2026-12-21
 
 - Amber cyst still grants 18 extra Guard at the start of combat. After enemies act, it now carries up to 10 unused Guard into the next turn. Fresh Guard from turn-start effects is added afterward.
