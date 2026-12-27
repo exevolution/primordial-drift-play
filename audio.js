@@ -166,7 +166,41 @@ function scoreBar(id,bar,emit){
 
 // Spectra, attack and release in seconds. The wide voices are two players
 // with slightly different intonation, articulations and vibrato.
+// Each voice shares the base score's transport, chord and 8-bar phrasing.
+const voices=['drums','bass','lead','rhythm','percussion','orchestra']
+function arrangement(id,bar,play){
+ const {beats}=themes[id],cadence=bar%8===7,bridge=bar>=16&&bar<24
+ const [root,fifth,low,mid,high]=harmony[progressions[id][bar]]
+ const step=beats/(beats===3||beats===6?3:4)
+ const climb=bridge?[mid,low,high,mid]:[low,mid,high,mid]
+ for(let j=0;j<Math.round(beats/step);j++){
+  const at=j*step,accent=j===0||cadence
+  play('drums',j%2?'rim':'drum',at,root,step*.62,accent?.092:.065,.08)
+  play('percussion','rim',at+step*.5,root,step*.33,.061,j%2?.47:-.47)
+  if(cadence||j%2)play('percussion','drum',at+step*.75,fifth,step*.23,.069,-.22)
+  play('bass','bass',at,j===2?fifth:root,step*(j%2?.54:.89),accent?.082:.064,-.12)
+  const pitch=climb[(j+(id+bar)%4)%4]
+  if(j!==1||cadence)play('lead','leadGuitar',at,pitch+12,step*(j===0&&!cadence?1.64:.8),.057,.24)
+  for(const p of [root+12,fifth+12])play('rhythm','rhythmGuitar',at+step*(j%2?.35:0),p,step*.58,.052,-.38)
+ }
+ play('orchestra','horn',0,low,beats*.86,.061,-.3)
+ play('orchestra','bow',0,mid,beats*.92,.058,.43)
+ play('orchestra','choir',step*.5,high,beats*.86,.05,.28)
+ play('orchestra','timpani',0,root,step*1.5,.081,0)
+ if(cadence)play('orchestra','crash',beats-step,root,step,.043,.42)
+}
+function setList(seed){
+ const random=rng(seed),order=themes.map((_,i)=>i)
+ for(let i=order.length-1;i>0;i--){
+  const j=Math.floor(random()*(i+1))
+  ;[order[i],order[j]]=[order[j],order[i]]
+ }
+ return order
+}
+
 const instruments={
+ leadGuitar:[[1,.73,.58,.24,.51,.19,.23,.08,.11,.06,.08,.03],.016,.18,4],
+ rhythmGuitar:[[1,.45,.62,.41,.28,.15,.21,.15,.07,.06,.04,.032],.008,.12,0],
  pad:    [[1,.39,.19,.09,.062,.038],.78,1.45,8],
  swell:  [[1,.52,.24,.06],.41,.93,4],
  choir:  [[1,.3,.54,.42,.14,.07,.13,.1,.04],.54,1.14,10],
@@ -288,7 +322,7 @@ function createMixer(ac){
   }
   g.gain.exponentialRampToValueAtTime(.0001,t+d+off)
   let input=g
-  if(kind==='horn'||kind==='bow'||kind==='string'){
+  if(kind==='horn'||kind==='bow'||kind==='string'||kind.endsWith('Guitar')){
    const tone=ac.createBiquadFilter()
    tone.type='lowpass';tone.Q.value=.34
    const cutoff=kind==='horn'?2450:3900
@@ -319,6 +353,7 @@ function createMixer(ac){
  // Track gain is upstream of both sends, so a fading voice cannot feed a new echo.
  function track(id,level=1){
   const out=gain(hall,level)
+  out.layers=Object.fromEntries(voices.map(key=>[key,gain(out,0)]))
   if(id<=4)out.connect(echo)
   return out
  }
@@ -326,6 +361,9 @@ function createMixer(ac){
   const beat=60/themes[id].bpm
   scoreBar(id,index%32,(kind,at,pitch,length,level,pan)=>{
    note(bus,kind,start+beat*at,pitch,beat*length,level,pan)
+  })
+  arrangement(id,index%32,(key,kind,at,pitch,length,level,pan)=>{
+   note(bus.layers[key],kind,start+beat*at,pitch,beat*length,level,pan)
   })
  }
  function cue(name,param=0,t=ac.currentTime+.008){
@@ -383,15 +421,70 @@ const soundtrack=(()=>{
  let ac,mix,active,timer,scene=0,preview=null
  const cursors=themes.map(()=>0),lastCue=new Map()
  const current=()=>preview??scene
+ let playlist=null,floorKey='',position=0,encounter=null
+ const layers=Object.fromEntries(voices.map(key=>[key,false]))
+ function mixLayers(bus,at){
+  for(const key of voices)bus.layers[key].gain.setTargetAtTime(preview===null&&layers[key]?1:0,at,.14)
+ }
+ function adjust(values){
+  if(!Object.keys(values).some(k=>layers[k]!==values[k]))return
+  Object.assign(layers,values)
+  if(active)mixLayers(active.bus,ac.currentTime)
+ }
+ function health(run,foe){
+  if(encounter===null)return
+  const low=foe?foe.eh/foe.em:1
+  adjust({bass:layers.bass||low<.5,lead:layers.lead||low<.2,
+   rhythm:run.hp<run.max*.5,percussion:run.hp<run.max*.2})
+ }
+ function leave(){
+  encounter=null
+  adjust(Object.fromEntries(voices.map(key=>[key,false])))
+ }
+ function visit(view,run,floor){
+  if(!run||['menu','retired','won','lost'].includes(view)){
+   leave();floorKey=''
+   return follow(view==='menu'?0:null)
+  }
+  const key=run.runID+'/'+floor
+  if(key!==floorKey){
+   playlist=setList((run.runID^run.seed^Math.imul(floor+1,7919))>>>0)
+   position=0;floorKey=key
+   cursors.fill(0)
+  }
+  if(view!=='fight')leave()
+  else{
+   const fight=key+'/'+run.n
+   if(encounter!==fight){leave();encounter=fight}
+   adjust({drums:true,orchestra:run.rank==='Boss'})
+   for(const foe of run.group)health(run,foe)
+  }
+  follow(playlist[position])
+ }
  function schedule(){
   if(!active||ac.state!=='running'||document.hidden)return
   const now=ac.currentTime
   if(active.next>now+.42)return
   active.next=Math.max(active.next,now+.014)
+  if(active.bar===32){
+   active.bar=0
+   if(playlist&&!active.preview&&scene===playlist[position]&&floorKey){
+    position=(position+1)%playlist.length
+    const old=active.bus,at=active.next
+    scene=playlist[position]
+    const {beats,bpm}=themes[scene],bus=mix.track(scene,0)
+    old.gain.setTargetAtTime(0,at,.17)
+    setTimeout(()=>old.disconnect(),1800)
+    bus.gain.setTargetAtTime(1,at,.035)
+    mixLayers(bus,at)
+    active={bus,id:scene,preview:false,bar:0,duration:60*beats/bpm,next:at}
+    if(document.getElementById('listening'))updateTracks()
+   }
+  }
   mix.bar(active.bus,active.id,active.bar,active.next)
   active.started=active.next
   active.next+=active.duration
-  active.bar=(active.bar+1)%32
+  active.bar++
  }
  function sync(){
   if(!mix)return
@@ -409,6 +502,7 @@ const soundtrack=(()=>{
   clearInterval(timer)
   if(id===null)return
   const {beats,bpm}=themes[id],bus=mix.track(id,0)
+  mixLayers(bus,now)
   bus.gain.setTargetAtTime(1,now,.105)
   active={bus,id,preview:preview!==null,bar:preview!==null?0:cursors[id],duration:60*beats/bpm,next:now+.04}
   schedule()
@@ -462,12 +556,6 @@ const soundtrack=(()=>{
   preview=id
   sync()
  }
- return {wake,pause,resume,levels,play,follow,audition,current,preview:()=>preview}
+ return {wake,pause,resume,levels,play,visit,health,leave,layers:()=>({...layers}),follow,audition,current,preview:()=>preview}
 })()
 function sound(name,param){soundtrack.play(name,param)}
-function sceneTheme(scene,floor,rank){
- if(scene==='won'||scene==='lost')return null
- if(scene==='menu')return 0
- if(scene==='fight')return rank==='Boss'?6:rank==='Elite'?5:4
- return floor
-}

@@ -70,6 +70,9 @@ function checkSave(data){
  check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
  check(list(r.group,e=>obj(e)&&prey(e.id)&&Number.isSafeInteger(e.eh)&&int(e.em,1)&&
   list(e.moves,m=>Array.isArray(m)&&m.length===5&&typeof m[0]==='string'&&int(m[1])&&int(m[2],1,100)&&typeof m[3]==='string'&&int(m[4]),1,24),1,16))
+ check(r.activePowers==null||list(r.activePowers,id=>combatGene(id)&&!!card(id).rule&&r.banished.includes(id)))
+ check((r.exposure==null||typeof r.exposure==='boolean')&&(r.cleanseTurn==null||int(r.cleanseTurn,0,r.turn)))
+ check((r.slots==null||int(r.slots,1,5))&&r.group.every(e=>!e.boss||Object.hasOwn(bossForms,e.id)))
  check(list(r.incomingCards,id=>!!contaminant(id))&&int(r.playerToxin)&&int(r.playerWeak))
  check(list(r.seeds,seed=>obj(seed)&&int(seed.index,0,r.group.length-1)&&int(seed.amount,1,6)))
  for(const {waste} of r.group)if(waste!=null){
@@ -189,7 +192,7 @@ function transferSave(input=''){
  encodeSave(data).then(code=>{
   if(!copy.isConnected)return
   const online=location.protocol==='https:'
-  const value=online?location.origin+location.pathname+'?build=0.7.1#save='+code:code
+  const value=online?location.origin+location.pathname+'?build=0.7.2#save='+code:code
   copy.disabled=false;copy.textContent=online?'Copy save link':'Copy code'
   copy.onclick=async()=>{
    try{await navigator.clipboard.writeText(value);copy.textContent='Copied ✓'}

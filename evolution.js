@@ -293,20 +293,25 @@ const capacity=3
 // Each row gives name, description, tint, effect art, action, tier, optional organism.
 function weaken(foe,n){foe.weak=(foe.weak||0)+n}
 function expose(foe,n){foe.exposed=(foe.exposed||0)+n}
-function splash(n){for(const foe of alive())foe.eh-=outgoing(n)}
+function fluidHit(foe,n){
+ const loss=Math.min(foe.eh,outgoing(n))
+ foe.eh-=outgoing(n)
+ emit('Damage',loss,foe,{hpLoss:loss})
+}
+function splash(n){for(const foe of alive())fluidHit(foe,n)}
 const vesicles=[
  ['Saline','Heal 16 HP.','#71ffd3',5,()=>heal(16),1],
  ['Silicate','Gain 22 Guard.','#86ceff',1,()=>gainGuard(22),1],
  ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2},1],
  ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3),0],
  ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5),1],
- ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{target().eh-=outgoing(28)},1],
+ ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{fluidHit(target(),28)},1],
  // Common
  ['Brine','Heal 7 HP.','#64ecbe',5,()=>heal(7),0],
  ['Chalk','Gain 11 Guard.','#bbdeed',1,()=>gainGuard(11),0],
  ['Spark','Gain 1 energy.','#ffe083',2,()=>{S.energy++},0],
  ['Cytosol','Gain 2 stacks of your class effect.','#ef9aba',4,()=>gainStacks(2),0],
- ['Bile','Deal 13 damage to selected prey through shell.','#d4e673',0,()=>{target().eh-=outgoing(13)},0],
+ ['Bile','Deal 13 damage to selected prey through shell.','#d4e673',0,()=>{fluidHit(target(),13)},0],
  ['Salt spray','Deal 6 damage to all prey through shell.','#a4f0f8',0,()=>splash(6),0],
  ['Solvent','Remove all shell and Reflect from every prey.','#bcf5cf',4,()=>{for(const f of alive())f.shell=f.reflect=0},0],
  ['Sedative','Selected prey deals 5 less damage per hit this turn.','#bcacff',4,()=>weaken(target(),5),0],
@@ -326,7 +331,7 @@ const vesicles=[
  ['Synapse','Gain 1 energy and draw 2 cards.','#ae98ff',6,()=>{S.energy++;take(2)},1],
  ['Stillwater','All prey deal 6 less damage per hit this turn.','#a9dada',1,()=>alive().forEach(f=>weaken(f,6)),1],
  ['Dense core','Gain 4 Mass, then gain Guard equal to your Mass.','#56f5d3',1,()=>{gainStacks(4);gainGuard(S.power)},1,0],
- ['Solar lens','Gain 3 Light, then deal twice your Light to selected prey through shell.','#ffd273',2,()=>{gainStacks(3);target().eh-=outgoing(2*S.power)},1,1],
+ ['Solar lens','Gain 3 Light, then deal twice your Light to selected prey through shell.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
  ['Toxic film','Apply 4 Toxin to selected prey, then gain Guard equal to its Toxin.','#ed92fc',4,()=>{gainStacks(4);gainGuard(target().toxin)},1,2],
  // Rare
  ['Deep spring','Heal 35% of maximum HP, rounded up.','#63ffd1',5,()=>heal(Math.ceil(S.max*.35)),2],
@@ -381,9 +386,12 @@ function useVesicle(i){
  const id=S.bag[i],[name,,,model,apply]=vesicles[id]
  closeBox()
  S.bag.splice(i,1)
- apply();logEntry(name+' vesicle')
- effect(model,id===5?outgoing(28):0,id===5,id===5?'−'+outgoing(28):name)
- check()
+ journal=[]
+ apply();settle();logEntry(name+' vesicle')
+ const batch=journal;journal=null
+ effect(model,0,false,name)
+ busy=true
+ present(batch,()=>{busy=false;check()})
 }
 function collectVesicle(replace=-1){
  if(S.sample==null||!['find','reward'].includes(S.phase))return

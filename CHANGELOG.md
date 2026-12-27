@@ -4,6 +4,16 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.2 Alpha · 2026-12-26
+
+- Draw sits on the left. Exhaust sits above Discard at the far right. Tap a pile to inspect it. Card movement leaves short trails. Contaminations arrive together and the gene-added notice fades at screen center.
+- The energy display reserves queued costs. Fallen prey leave open slots. Mass, Light and Guard appear beneath HP in place of the old player panel. Tap or hover over intent icons, Guard shields, conditions and ongoing Powers for details.
+- The player’s HP bar combines all incoming physical attacks into one orange segment after Guard. Green marks Toxin. Guard adds a shield with a live count and shades the bar blue. Toxin clouds show each application and purple drops show each trigger.
+- Venom Exposure supplies a one-energy Rinse every turn. It clears all player Toxin and expires that turn. Foam no longer goes directly into the hand.
+- Retuned encounter pacing and telegraphed escalation from turn seven. Dissolving Cilia applies 2 Toxin, or 3 upgraded. Bosses have larger health bars, with selected bosses gaining a second phase or occasional purges.
+- All seven songs now play in shuffled floor playlists. Combat, health thresholds and boss battles fade synchronized parts in and out.
+- Fixed Tide Glass controls after phone rotation. Existing v0.7.0 and v0.7.1 saves remain compatible.
+
 ## v0.7.1 Alpha · 2026-12-26
 
 - The combat queue floats over the arena with larger cards in a numbered fan. Tap through it to target prey. It fades while you aim and keeps your hand in place.

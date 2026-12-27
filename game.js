@@ -239,7 +239,7 @@ const panel=html=>{
  const previous=root.dataset.scene
  const scene=html.includes('class="title"')?'menu':S?.phase
  root.dataset.scene=scene
- soundtrack.follow(sceneTheme(scene,S?zone():0,S?.rank))
+ soundtrack.visit(scene,S,S?zone():0)
  background()
  cancelAim();root.innerHTML=html;paint();centerMap(root)
  if(scene!==previous)window.scrollTo(0,0)
@@ -344,7 +344,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.1 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.2 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -400,17 +400,24 @@ const battleDefaults=()=>({chloroplast:0,reserved:0,nextEnergy:0,nextDraw:0,next
  log:[],fray:0,brittleTurn:0,lethargyTurn:0,used:0,struck:false,banished:[],rules:{},note:''})
 const alive=()=>S.group.filter(e=>e.eh>0),target=()=>S.group[S.target]
 // Keep formation scaling fixed after a kill. A returning boss fights at elite strength.
-const huntGraceTurns=6,huntGrowth=25
-const huntRule=`After turn ${huntGraceTurns} in a normal hunt, enemy attack damage grows by ${huntGrowth}% each turn, compounding before Weak and Guard.`
-// Derive the multiplier from the turn so previews and reloads never stack it.
-function huntMultiplier(turn){
- if(S.rank!=='Hunt'||turn<=huntGraceTurns)return 1
- return (1+huntGrowth/100)**(turn-huntGraceTurns)
+const huntGraceTurns=6
+const huntRule='From turn 7, prey can gain lasting Strength every other turn. Contaminators deliver larger doses.'
+// Boss profile: one bar before Depth adjustments, phase, purge cadence.
+const bossForms={
+ 30:[200,'enrage',6],49:[215],50:[200,null,7],
+ 31:[250,'enrage'],51:[240,null,6],52:[255],
+ 32:[310,null,5],33:[200,'return'],53:[320,'enrage',7],
+ 34:[460,'tun'],54:[440,'eye',6],55:[350,'return',7]
+}
+function escalation(e,hits){
+ if(S.turn<=huntGraceTurns||S.turn%2===0||e.purge)return 0
+ const split=Math.max(1,S.formation)*Math.max(1,hits)
+ return Math.max(1,Math.round((3+Math.floor(zone()/2)+Math.floor((S.turn-7)/2))/split))
 }
 function attackDamage(hit,hits,enemy,turn){
  if(!hit)return 0
  const bonus=S.rank==='Boss'?0:Math.round((S.rank==='Hunt'?2:3)/(S.formation*hits))
- const multiplier=S.rank==='Elite'?1.16:huntMultiplier(turn)
+ const multiplier=S.rank==='Elite'?1.16:1
  return Math.ceil((hit+enemy.rage+bonus)*multiplier)+3*bossTrait('glass')
 }
 function aim(i,manual=false){
@@ -421,7 +428,9 @@ function aim(i,manual=false){
 }
 function spawn(id,scale,rank,easy=false){
  const plan=localEncounter(id,S.n,rank,easy)
- const hp=Math.round(plan.hp*(.94+rollRun()*.12)*scale)
+ const form=rank==='Boss'?bossForms[id]:null
+ const rolled=Math.round(plan.hp*(.94+rollRun()*.12)*scale)
+ const hp=form?Math.min(500,Math.round(form[0]*(1+.105*S.depth))):rolled
  const moves=plan.moves.map(([name,hit,hits,code,v])=>{
   const power=hit?Math.max(1,Math.round(hit*scale)):0
   const repeat=power===1?Math.max(1,Math.min(hits,Math.round(hit*hits*scale))):hits
@@ -432,7 +441,10 @@ function spawn(id,scale,rank,easy=false){
  const openings=S.formation===1&&rank!=='Boss'&&attacks.length?attacks:moves
  const start=moves.indexOf(openings[Math.floor(rollRun()*openings.length)])
  moves.push(...moves.splice(0,start))
- return {id,venom:[35,37,40,41].includes(id),eh:hp,em:hp,moves,shell:0,rage:0,reflect:0,tun:0,toxin:0}
+ return {id,...(form?{boss:true}:{}),venom:[35,37,40,41].includes(id),eh:hp,em:hp,moves,shell:0,rage:0,reflect:0,tun:0,toxin:0}
+}
+function formationSlots(){
+ return Math.min(5,S.group.length+S.group.filter(e=>!e.called&&e.moves.some(m=>m[3]==='m')).length)
 }
 function fight(ids,node={}){
  if(busy)return
@@ -442,7 +454,7 @@ function fight(ids,node={}){
  const scale=[0,1,.63,.46,.36,.28][ids.length]
  const group=ids.map((id,i)=>spawn(id,scale*(i===0&&ids.length>1&&S.rank==='Elite'?1.28:1),i?'Hunt':S.rank,node.easy))
  const rules=traitRules()
- Object.assign(S,{playerWeak:0,playerToxin:0,seeds:[],incomingCards:[],reshuffled:false,polluted:false})
+ Object.assign(S,{activePowers:[],exposure:false,cleanseTurn:0,playerWeak:0,playerToxin:0,seeds:[],incomingCards:[],reshuffled:false,polluted:false})
 
  const extraGuard=(S.rank!=='Hunt'?rules.apexGuard||0:0)+(ids.length>1?rules.crowdGuard||0:0)
  Object.assign(S,battleDefaults(),{rules,phase:'fight',id:ids[0],group,target:0,turn:0,guard:extraGuard+has(9)*12+18*bossTrait('amber'),power:2*has(0),pile:shuffle(S.deck).sort((a,b)=>Number(a===curse.ballast)-Number(b===curse.ballast)),spent:[],hand:[]})
@@ -450,6 +462,7 @@ function fight(ids,node={}){
   S.guard+=S.prepared.guard;S.nextDraw+=S.prepared.draw;S.nextEnergy+=S.prepared.energy
   delete S.prepared
  }
+ S.slots=formationSlots()
  discover(ids)
  logEntry(node.link||group.map(e=>foes[e.id][0]).join(' · '))
  draw();phaseBanner("Player")
@@ -467,14 +480,17 @@ function take(n){
    S.pile=shuffle(S.spent);S.spent=[]
   }
   if(!S.pile.length)break
-  S.hand.push(S.pile.pop());emit('Draw '+card(S.hand.at(-1)).name,1)
+  const id=S.pile.pop()
+  // Only the number of unknown draws is public before a queued play commits.
+  S.hand.push(previewing?starters[S.kind].main:id)
+  emit('Draw '+card(id).name,1,null,{drawn:id})
  }
 }
 // Direct Toxin can spread once. Area applications and transfers never recurse.
-function infect(foe,n){
+function infect(foe,n,wave){
  if(foe.eh<=0||n<=0)return
  if(S.rules.weakToxin&&foe.weak)n*=2
- foe.toxin+=n;emit('Toxin',n,foe)
+ foe.toxin+=n;emit('Toxin',n,foe,{stacks:foe.toxin,wave})
  if(S.kind===2&&foe===target())S.power=foe.toxin
 }
 const toxinAmount=n=>n+(S.rules.toxinAmp||0)
@@ -503,12 +519,15 @@ function draw(energyLoss=0,drawLoss=0){
  const r=S.rules,first=S.turn===1
  planThreats()
  if(r.incubate){const pool=alive();infect(pool[Math.floor(rollRun()*pool.length)],toxinAmount(r.incubate))}
- if(first&&S.kind===2)target().toxin=S.power
+ if(first&&S.kind===2){
+  const opening=S.power-target().toxin
+  if(opening>0)infect(target(),opening)
+ }
  gainStacks((r.regen||0)+4*bossTrait('fusion')+(S.turn===3?r.thirdStacks||0:0))
  mist(r.mistTurn)
  const blast=outgoing(S.delay+(r.lightPulse||0)*S.power)
  if(blast){
-  for(const foe of alive()){foe.eh-=blast;emit('Blast',blast,foe)}
+  for(const foe of alive()){foe.eh-=blast;emit('Blast',blast,foe,{hpLoss:Math.min(blast,foe.eh+blast)})}
   logEntry('Turn opening · '+blast+' damage to all')
   settle()
   if(!alive().length){
@@ -525,6 +544,11 @@ function draw(energyLoss=0,drawLoss=0){
  S.energy=3+S.reserved+S.nextEnergy+energy+light+venom+(r.extraEnergy||0)+has(3)+(first?2*has(13):0)-energyLoss
  S.energy=Math.max(1,S.energy-(first?S.scars||0:0));emit('Start energy',S.energy)
  gainGuard((S.turn===2?r.secondGuard||0:0)+S.nextGuard+3*has(1)+(r.armor||0)+(light?r.litGuard||0:0)+(S.hp*2<=S.max?6*has(16):0))
+ if(S.exposure&&S.cleanseTurn!==S.turn){
+  S.cleanseTurn=S.turn
+  S.hand.push(rinse)
+  emit('Contamination · Rinse',1,null,{delivery:{id:rinse,qty:1,dest:0}})
+ }
  createCards(spineId,r.spawnTurn||0)
  take(5+S.nextDraw+(r.fullDraw||0)+has(2)+cards+(first?2*has(14):0)-drawLoss+Math.floor(S.power/4)*(r.prism||0))
  S.reserved=S.nextDraw=S.nextEnergy=S.nextGuard=S.delay=0
@@ -538,7 +562,10 @@ function draw(energyLoss=0,drawLoss=0){
 }
 let journal=null,playing=null,previewing=false,resolving=false,manual=[],serial=0
 function emit(kind,amount,foe=null,details={}){
- if(!journal||previewing||!amount)return
+ if(!previewing&&(details.hpLoss||kind==='Heal'))soundtrack.health(S,foe)
+ if(previewing&&forecastLog&&details.hpLoss)forecastLog.push({kind,target:foe?S.group.indexOf(foe):-1,...details})
+ if(!journal||previewing||(!amount&&kind!=='Purge'))return
+ if(kind==='Guard'||kind==='Shell'||kind==='Tun · Shell')details.guardAfter=foe?foe.shell:S.guard
  journal.push({seq:journal.length+1,kind,amount,target:foe?S.group.indexOf(foe):-1,
    source:playing?.id??'phase',play:playing?.number,parent:playing?.parent,...details})
 }
@@ -551,7 +578,7 @@ function heal(n){const before=S.hp;S.hp=Math.min(S.hp+n,S.max);emit('Heal',S.hp-
 // HP loss bypasses Guard. Damage consumes it before reaching HP.
 function loseHP(n,kind='HP paid'){
  const loss=Math.min(S.hp,n)
- S.hp-=loss;if(kind)emit(kind,loss,null,{hpLoss:loss})
+ S.hp-=loss;if(kind)emit(kind,loss,null,{hpLoss:loss,...(kind==='Toxin tick'?{stacks:S.playerToxin-1}:{})})
  return loss
 }
 function hurt(damage,attacker){
@@ -574,24 +601,32 @@ function planThreats(){
  const enabled=rng(Math.imul(S.seed+S.n*6113,2654435761))()<odds[z]
  const host=alive().slice().sort((a,b)=>intentBase(a)-intentBase(b))[0]
  for(const e of alive()){
-  e.purge=!!(e.venom&&e.toxin&&rngPlan()<.5)
+  const cadence=e.boss&&bossForms[e.id]?.[2]
+  e.purge=!!(e.venom&&e.toxin&&rngPlan()<.5||cadence&&S.turn%cadence===0)
   delete e.waste
   if(!enabled||e!==host||e.purge||S.turn%3!==1)continue
-  const dest=Math.floor(rngPlan()*4),limit=[2,2,5,4][dest],min=dest===3?2:1
+  const id=970+Math.floor(rngPlan()*(z?8:3))
+  const dest=id===970?1+Math.floor(rngPlan()*3):Math.floor(rngPlan()*4)
+  const min=dest===3?2:1,limit=[2,2,5,4][dest]
   const high=S.formation<=2&&intentBase(e)<12+z*3&&z>=2
-  const qty=high?min+Math.floor(rngPlan()*(limit-min+1)):min
-  e.waste={id:970+Math.floor(rngPlan()*(z?8:3)),qty,dest}
+  const base=high?min+Math.floor(rngPlan()*(limit-min+1)):min
+  const qty=Math.min(limit,base+Math.max(0,Math.floor((S.turn-4)/3)))
+  e.waste={id,qty,dest}
  }
  function intentBase(e){const m=e.moves[(S.turn-1)%e.moves.length];return m[1]*m[2]}
 }
+function exposureSource(){
+ return !S.exposure&&alive().find(e=>e.venom&&!e.purge&&e.toxin<e.eh)
+}
 function contaminate({id,qty,dest}){
+ if(id===970&&dest===0)dest=1 // 0.7.1 saved intent
  const list=[S.incomingCards,S.pile,S.spent,S.pile][dest]
  for(let i=0;i<qty;i++){
   if(dest===3)list.splice(Math.floor(rollRun()*(list.length+1)),0,id)
   else list.push(id)
  }
  S.polluted=true
- emit('Contamination · '+contaminant(id).name,qty)
+ emit('Contamination · '+contaminant(id).name,qty,null,{delivery:{id,qty,dest}})
 }
 function triggerToxin(e,count=1){
  for(let i=0;i<count&&e.eh>0&&e.toxin>0;i++){
@@ -599,11 +634,11 @@ function triggerToxin(e,count=1){
   e.eh-=amount;e.toxin--
   if(e.eh<=0)e.poisonKill=true
    if(S.kind===2&&target()===e)S.power=e.toxin
-  emit('Toxin tick',amount,e,{hpLoss:Math.min(amount,e.eh+amount)})
+  emit('Toxin tick',amount,e,{stacks:e.toxin,hpLoss:Math.min(amount,e.eh+amount)})
  }
 }
 function intent(offset=0,e=target()){
- if(!offset&&e.purge)return {name:'Purge',hits:1,damage:0,code:'purge',val:0,desc:'Clear Toxin · heal '+Math.floor(Math.max(0,e.toxin-1)/2)}
+ if(!offset&&e.purge)return {name:'Purge',hits:1,damage:0,code:'purge',val:0,desc:e.boss?'Purge Toxin, Toxic Seed, Weak and Expose':'Clear Toxin · heal '+Math.floor(Math.max(0,e.toxin-1)/2)}
 
  let [name,hit,hits,code,val]=e.moves[(S.turn-1+offset)%e.moves.length]
  if(S.turn+offset===e.awaken)return {name:'Awaken',hits:1,damage:0,code:'p',val:4,desc:'+4 strength'}
@@ -613,9 +648,11 @@ function intent(offset=0,e=target()){
  let extra=({s:'+'+val+' shell',p:'+'+val+' strength',d:'−1 draw',e:'−1 energy',r:'Reflect '+val,h:'Heal '+val,f:'Halve Guard cards',l:'Drain',g:'Allies +'+val+' shell',a:'Heal group '+val,c:'Consume ally · +'+val+' strength',v:e.revived?'Revive spent':'Revive ally',m:e.called?'Call spent':'Summon',b:'Break Guard first'})[code]
  if(!offset&&e.waste){
   const {id,qty,dest}=e.waste
-  extra=[extra,contaminant(id).name+' ×'+qty+' → '+['hand','top','discard','shuffle'][dest]].filter(Boolean).join(' · ')
+  extra=[extra,contaminant(id).name+' ×'+qty+' → '+['hand','top','discard','shuffle'][id===970&&!dest?1:dest]].filter(Boolean).join(' · ')
  }
- return {name,hits,damage,code,val,desc:[damage?(damage+(hits>1?' × '+hits:'')+' damage'):hit?'0 damage':'',extra].filter(Boolean).join(' · ')}
+ const growth=!offset&&hit?escalation(e,hits):0
+ extra=[extra,growth?'+'+growth+' lasting Strength after attacking':'',!offset&&e===exposureSource()?'Venom Exposure · receive Rinse every turn':''].filter(Boolean).join(' · ')
+ return {name,hits,damage,code,val,growth,attack:hit>0,desc:[damage?(damage+(hits>1?' × '+hits:'')+' damage'):hit?'0 damage':'',extra].filter(Boolean).join(' · ')}
 }
 function logEntry(text){
  S.note=text
@@ -643,11 +680,11 @@ function removeHand(i){
   if(i===carryAim)carryAim=null
   else if(i<carryAim)carryAim--
  }
- if(!previewing)manual=manual.filter(q=>{
-   if(q.i===i)return false
-   if(q.i>i)q.i--
-   return true
- })
+ const queue=previewing?forecastQueue:manual
+ if(queue)for(let j=queue.length-1;j>=0;j--){
+  if(queue[j].i===i)queue.splice(j,1)
+  else if(queue[j].i>i)queue[j].i--
+ }
  return S.hand.splice(i,1)[0]
 }
 function* dispose(i,burn,depth){
@@ -659,7 +696,7 @@ function* dispose(i,burn,depth){
  removeHand(i)
  const paid=!burn&&(c.refund||c.redraw)
  ;(burn||paid?S.banished:S.spent).push(id)
- emit((burn||paid?'Exhaust ':'Discard ')+c.name,1)
+ emit((burn||paid?'Exhaust ':'Discard ')+c.name,1,null,{transfer:id})
  if(paid&&c.refund){S.energy+=c.refund;emit('Energy',c.refund)}
  if(paid&&c.redraw)take(c.redraw)
 }
@@ -691,7 +728,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0){
  const pain=c.life?guardGain(r.painGuard||0):0
  S.guard+=pain;emit('Guard',pain)
  if(c.spend){
-  emit(stack(),-S.power,S.kind===2?host:null)
+  emit(stack(),-S.power,S.kind===2?host:null,S.kind===2?{stacks:0}:{})
   S.power=0
   if(S.kind===2)host.toxin=0
  }
@@ -710,7 +747,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0){
     foe.eh-=damage-absorbed
     foe.shell-=absorbed
     impact(damage,foe.shell+absorbed,foe.shell,Math.min(damage-absorbed,foe.eh+damage-absorbed),foe,id)
-    if(c.onHit&&damage>absorbed)infect(foe,toxinAmount(c.onHit))
+    if(c.onHit&&damage>absorbed)infect(foe,toxinAmount(c.onHit),j)
     if(foe.reflect&&foe.eh>0)hurt(foe.reflect,foe)
    }
    if(r.chain&&foe.eh>0&&S.hp>0)triggerToxin(foe,r.chain)
@@ -730,7 +767,14 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0){
  let drawn=0
  if(S.hp>0){
   if(c.spendAfter){emit('Toxin cleared',host.toxin,host);host.toxin=S.power=0}
-  if(c.rule)r[c.rule]=(r[c.rule]||0)+c.amount
+  if(id===rinse){emit('Cleansed',S.playerToxin);S.playerToxin=0}
+  if(c.rule){
+   if(!previewing){
+    S.activePowers??=activePowers()
+    S.activePowers.push(id)
+   }
+   r[c.rule]=(r[c.rule]||0)+c.amount
+  }
   if(c.add)gainStacks(c.add+has(6))
   if(c.double)gainStacks(S.power)
   if(c.mist)mist(c.mist)
@@ -760,7 +804,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0){
   S.delay+=c.delay||0
   heal(c.heal+(c.harvest||0)*alive().filter(e=>e.toxin).length)
   if(c.clone||c.recover){
-   S.hand.push(c.clone?S.spent.at(-1):S.spent.pop());emit('Retrieve '+card(S.hand.at(-1)).name,1)
+   S.hand.push(c.clone?S.spent.at(-1):S.spent.pop());emit('Retrieve '+card(S.hand.at(-1)).name,1,null,{drawn:S.hand.at(-1)})
   }
   if(c.spawn)createCards(spineId,c.spawn)
   if(c.rawHit&&r.firstClone&&!S.copied&&!c.once){
@@ -788,6 +832,7 @@ function phaseBanner(name){
 }
 function queueView(){
  if(!document.createElement)return
+ refreshForecast()
  const label=$('#pending')
  if(label){
   const gap=Math.min(21,74/Math.max(1,manual.length-1))
@@ -809,38 +854,85 @@ function describe(batch){
 function present(batch,done,log=true){
  if(log)describe(batch)
  if(!motion||!document.createElement)return done()
- let i=0,last
+ let i=0,last,delivered=false
+ const grouped=new Set()
  function step(){
    const ev=batch[i++]
    if(!ev||!motion)return done()
+   if(ev.delivery){
+     if(delivered)return step()
+     delivered=true
+     return revealContaminations(batch.filter(e=>e.delivery).map(e=>e.delivery),step)
+   }
+   if(grouped.has(ev))return step()
    const slot=ev.play?$('#resolving'):null,finish=['Discard','Exhaust','Active power'].includes(ev.kind)
    const ms=fast?145:290
    if(slot&&ev.play&&last!==ev.play){
-     slot.innerHTML=face(ev.source);last=ev.play;paintCards()
-     if(ev.parent)slot.animate([{opacity:.3,translate:'0 30px'},{}],ms)
+     slot.style.opacity='';slot.innerHTML=face(ev.source);last=ev.play;paintCards()
+     if(ev.parent)fromPile(slot,'.hand')
    }
    const el=$(ev.target<0?'.hero':'[data-foe="'+ev.target+'"]')
    if(finish&&slot){
-     slot.animate([{}, {opacity:0,translate:ev.kind==='Active power'?'-30px -20px':'50px 0'}],{duration:ms,fill:'forwards'}).onfinish=()=>slot.getAnimations().forEach(a=>a.cancel())
+     const to=$(ev.kind==='Active power'?'.hero .icons':ev.kind==='Discard'?'.rail .spent':'.rail .banished')
+     sendCard(slot,to,ms,()=>{slot.style.opacity=0;slot.getAnimations().forEach(a=>a.cancel())})
    }
    if(ev.kind==='Damage'||ev.kind==='Guard break'||ev.kind==='Blocked'){
      const incoming=typeof ev.source==='string'&&ev.source.startsWith('prey ')
      if(incoming||ev.target>=0)effect(ev.play&&!incoming?card(ev.source).model:0,ev.amount,ev.target>=0,'',incoming,1,incoming?Number(ev.source.slice(5)):ev.target)
    }else if(ev.kind==='Guard')sound('guard')
    else if(ev.kind==='Play')sound('cast')
-   if(el&&ev.kind!=='Play'){
+   if(ev.transfer!=null)transferCard(ev.transfer,ev.kind.startsWith('Exhaust')?'banished':'spent')
+   if(ev.drawn!=null){
+     const matches=document.querySelectorAll('.hand [data-gene="'+ev.drawn+'"]')
+     const drawn=matches[matches.length-1]
+     if(drawn)fromPile(drawn,ev.kind.startsWith('Draw')?'.rail .pile':'.rail .spent')
+   }
+   if(el&&ev.kind!=='Play'&&ev.kind!=='Discard')showImpact(el,ev)
+   // One pass per application, spanning all prey hit by the same wave.
+   if(ev.kind==='Toxin'&&ev.amount>0&&ev.stacks!=null&&ev.target>=0){
+    const seen=new Set([ev.target])
+    for(let j=i;j<batch.length;j++){
+     const next=batch[j]
+     if(next.play!==ev.play)break
+     if(ev.wave!=null&&next.wave!==ev.wave)continue
+     if(next.kind!=='Toxin'||next.target<0||seen.has(next.target)||next.wave!==ev.wave)break
+     const prey=$('[data-foe="'+next.target+'"]')
+     if(prey)showImpact(prey,next)
+     seen.add(next.target);grouped.add(next)
+    }
+   }
+   setTimeout(step,ms)
+   function showImpact(el,ev){
      const node=document.createElement('b'),rect=el.getBoundingClientRect()
      const strength=Math.min(1,Math.sqrt(Math.abs(ev.amount)/24))
      node.className='impact'
      node.textContent=ev.kind+(finish?'':' '+ev.amount)
      node.style.cssText='left:'+Math.max(60,Math.min(innerWidth-60,rect.left+rect.width/2))+'px;top:'+(rect.top+rect.height*.53)+'px;color:'+(/Damage|HP paid|break/.test(ev.kind)?'#ff988c':/Toxin|Purge/.test(ev.kind)?'#a5ff75':'#a1f7ff')
+     if(ev.hpLoss){
+      node.innerHTML=dropIcon+' −'+ev.hpLoss
+      node.classList.add('wound')
+      if(ev.kind==='Toxin tick')node.classList.add('poisoned')
+     }
+     if(ev.guardAfter!=null){
+      const row=el.querySelector('.icons'),bar=el.querySelector('.bar')
+      row.querySelector('[data-detail^="Guard ·"],[data-detail^="Shell ·"]')?.remove()
+      row.insertAdjacentHTML('afterbegin',guardIcon(ev.guardAfter,ev.target>=0))
+      bar.classList.toggle('guarded',ev.guardAfter>0)
+      bar.querySelector('strong').textContent=bar.querySelector('strong').textContent.split(' ⬡')[0]+(ev.guardAfter?' ⬡'+ev.guardAfter:'')
+     }
+     if(ev.stacks!=null)toxinBadge(el,ev.stacks)
+     if(ev.kind==='Toxin'&&ev.amount>0){cloud(el,ev,ms);node.textContent='+'+ev.amount+' Toxin'}
+     if(ev.kind==='Purge'||ev.kind==='Cleansed'||ev.kind==='Toxin cleared'||ev.kind==='Resurrection')toxinBadge(el,0)
+     if(/Resurrection|Enrage|Metamorphosis|Tun ·/.test(ev.kind)){
+       node.classList.add('transformation')
+       el.animate([{}, {filter:'brightness(2.5) drop-shadow(0 0 20px #ffbd60)'},{}],ms*2)
+     }
      document.body.append(node)
      node.animate([{scale:.78},{scale:1+strength*.45,offset:.24},{translate:'0 -38px',opacity:0}],ms*1.65).onfinish=()=>node.remove()
      const body=el.querySelector('.cell')||el
      body.animate([{}, {scale:1+strength*.16,filter:'brightness('+(1.4+strength)+')'},{}],ms)
      if(ev.kind==='Purge')el.classList.add('purging')
    }
-   setTimeout(step,ms)
  }
  step()
 }
@@ -860,7 +952,7 @@ function chooseHand(action,callback,abort){
 }
 function play(i){
  if(busy||S.phase!=='fight'||S.hand[i]==null||manual.some(q=>q.i===i))return
- const c=card(S.hand[i],true),error=blocked(c)
+ const c=card(S.hand[i],true),error=blocked(c)||(c.cost>availableEnergy()?'Energy already queued':'')
  if(error){sound('error');return flash(error)}
  cancelAim()
  manual.push({i,target:c.target==='enemy'?S.target:null})
@@ -927,7 +1019,7 @@ function drainPlays(){
       const slot=$('#resolving');slot.innerHTML=face(batch[0].source);slot.inert=true
       const to=slot.getBoundingClientRect()
       const dx=source.x+source.width/2-to.x-to.width/2,dy=source.y+source.height/2-to.y-to.height/2
-      slot.animate([{translate:dx+'px '+dy+'px',scale:Math.min(1.8,source.width/to.width)},{}],{duration:fast?130:260,easing:'ease-out'})
+      fly(slot,[{translate:dx+'px '+dy+'px',scale:Math.min(1.8,source.width/to.width)},{}],{duration:fast?130:260,easing:'ease-out'})
      }
    }
    function finish(){
@@ -948,17 +1040,28 @@ function drainPlays(){
 }
 function phaseChange(e){
  if(e.tun||e.eh>e.em*.5||e.eh<=0)return
- if(e.id===34){
-  e.tun=1;e.shell+=32;e.awaken=S.turn+1
+ if(e.boss&&bossForms[e.id][1]==='enrage'){
+  e.tun=1;e.rage+=4
+  emit('Enrage · Strength',4,e)
+ }else if(e.id===34){
+  e.tun=1;e.shell+=32;emit('Tun · Shell',32,e);e.awaken=S.turn+1
   logEntry('Tun formed · +32 shell')
  }else if(transforms.has(e.id)){
-  e.tun=1;e.rage+=3
+  e.tun=1;e.rage+=3;emit('Metamorphosis · Strength',3,e)
   const power=4+Math.round(S.n*.17)
   e.moves=[['Rend',power,2,'',0],['Darken',power,1,'e',1],['Harden',0,1,'s',power]]
   logEntry(foes[e.id][0]+' transformed · +3 strength')
  }
 }
+function canReturn(e){return e.boss&&!e.returned&&bossForms[e.id]?.[1]==='return'}
 function settle(afterVolley=false){
+ for(const e of S.group)if(e.eh<=0&&canReturn(e)&&S.hp>0){
+  Object.assign(e,{returned:true,eh:e.em,fallen:false,poisonKill:false,toxin:0,weak:0,exposed:0,purge:false})
+  S.seeds=S.seeds.filter(s=>S.group[s.index]!==e)
+  if(e===target()&&S.kind===2)S.power=0
+  emit('Resurrection',e.em,e)
+  logEntry(foes[e.id][0]+' returned · last life')
+ }
  const fallen=S.group.filter(e=>e.eh<=0&&!e.fallen)
  const kills=fallen.filter(e=>!e.consumed).length
  if(kills&&S.hp>0){
@@ -1007,21 +1110,24 @@ function volley(){
   e.weak=0
   if(code==='purge'){
    const amount=e.toxin
+   if(e.boss)S.seeds=S.seeds.filter(s=>S.group[s.index]!==e)
    e.toxin=0
    if(S.kind===2&&target()===e)S.power=0
-   const restore=Math.min(e.em-e.eh,Math.floor(amount/2))
+   const restore=e.boss?0:Math.min(e.em-e.eh,Math.floor(amount/2))
    e.eh+=restore;emit('Purge',amount,e);if(restore)emit('Heal',restore,e)
   }
   if(code==='b'){emit('Guard removed',S.guard,null,{guardBefore:S.guard,guardAfter:0});S.guard=0}
+  if(e.venom&&!S.exposure&&!e.purge){S.exposure=true;emit('Venom Exposure',1)}
   let hit=0
   for(let j=0;j<hits&&damage&&S.hp>0;j++){
    const loss=hurt(damage+exposed,e)
    hit+=loss
    if(!loss&&S.rules.wall)infect(e,toxinAmount(S.rules.wall))
-   if(loss&&e.venom){S.playerToxin+=2;emit('Venom',2)}
+   if(loss&&e.venom&&S.exposure){S.playerToxin+=2;emit('Toxin',2,null,{stacks:S.playerToxin})}
    if(loss&&e.id===8){const drain=Math.min(loss,e.em-e.eh);e.eh+=drain;emit('Heal',drain,e)}
    if(loss&&e.id===15){e.rage++;emit('Strength',1,e)}
   }
+  if(move.growth){e.rage+=move.growth;emit('Strength',move.growth,e)}
   if(e.waste&&S.hp>0)contaminate(e.waste)
   e.shell=code==='s'?val:0;e.reflect=code==='r'?val:0
   if(code==='f')S.fray=1
@@ -1066,10 +1172,13 @@ function support(moves){
   }
   if(code==='m'&&!e.called&&S.group.length<5){
    const id=regions[zone()].residents[0]
-   S.group.push(spawn(id,.29,'Hunt'));e.called=true;discover([id])
+   S.group.push(spawn(id,.29,'Hunt'));e.called=true;if(!previewing)discover([id])
    logEntry('Summoned '+foes[id][0])
   }
  }
+}
+function expireRinse(){
+ for(const pile of ['hand','spent','pile','banished','incomingCards'])S[pile]=S[pile].filter(id=>id!==rinse)
 }
 function end(){
  if(resolving||busy||S.phase!=='fight')return
@@ -1088,13 +1197,17 @@ function end(){
  if(!alive().length||S.hp<=0)return check()
  S.guard=bossTrait('amber')?Math.min(10,S.guard):has(7)?Math.floor(S.guard/2):0
  const retained=[]
- for(const id of S.hand){
+ const cards=motion&&document.createElement?document.querySelectorAll('.hand .card'):[]
+ for(const [i,id] of S.hand.entries()){
   if(id===curse.brittle)S.brittleTurn=S.turn+1
   if(id===curse.lethargy)S.lethargyTurn=S.turn+1
-  if(id===970||contaminant(id)?.once||id===curse.husk||id===curse.ballast)S.banished.push(id)
-  else (geneOf(id).effects.retain?retained:S.spent).push(id)
+  const exhaust=id===970||contaminant(id)?.once||id===curse.husk||id===curse.ballast
+  const pile=exhaust?S.banished:geneOf(id).effects.retain?retained:S.spent
+  pile.push(id)
+  if(cards[i]&&pile!==retained)transferCard(id,exhaust?'banished':'spent',cards[i].getBoundingClientRect())
  }
  S.hand=retained.concat(S.incomingCards.splice(0))
+ expireRinse()
  draw(drain,slow);phaseBanner('Player')
  })
 }
@@ -1106,11 +1219,13 @@ function combatVesicle(){
  return dropped?randomVesicle():null
 }
 function check(){
+ settle()
  if(!S.hp||!alive().length){
+  soundtrack.leave()
+  S.exposure=false;S.playerToxin=0
   for(const pile of ['hand','pile','spent','banished','incomingCards'])S[pile]=(S[pile]||[]).filter(id=>!contaminant(id))
  }
  if(S.hp<=0){S.phase='lost';sound('loss');render();return}
- settle()
  if(alive().length){render();return}
  if(S.rank==='Hunt'){S.normal++;if(S.version>=9)S.floorWins++}
  if(S.version>=9)S.clearedFight=true
@@ -1242,7 +1357,187 @@ function tierCounts(ids){
    return `<span data-tier="${t.name}">${t.symbol} ${count} ${t.name}</span>`
  }).join('')+'</div>'
 }
-function hpbar(n,max){return `<div class="bar"><i style="width:${100*Math.max(0,n)/max}%"></i><strong>${n} / ${max}</strong></div>`}
+// A forecast uses the real resolver on trial's private copy. Stop at hidden choices.
+let forecastLog=null,forecastQueue=null
+function projection(){
+ return trial(()=>{
+  const events=[],pending=manual.map(q=>({...q}))
+  forecastLog=events;forecastQueue=pending
+  try{
+   while(pending.length&&S.hp&&alive().length){
+    const {i,target:index}=pending.shift()
+    if(index!=null){
+     if(!(S.group[index]?.eh>0))continue
+     aim(index)
+    }
+    if(S.hand[i]==null)continue
+    const c=card(S.hand[i],true)
+    if(blocked(c))continue
+    if(c.purgeHand&&!c.randomBurn||c.discard)break
+    resolveGene(i,c);settle()
+    if(c.randomBurn)break
+   }
+   if(S.hp&&alive().length){
+    if(S.kind===0)S.power=Math.min(S.power,S.rules.keepMass||0)
+    const {moves}=volley()
+    support(moves);settle(true)
+   }
+   return events
+  }finally{forecastLog=forecastQueue=null}
+ })
+}
+const availableEnergy=()=>Math.max(0,S.energy-manual.reduce((sum,q)=>sum+card(S.hand[q.i],true).cost,0))
+const dropIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1C10 6 4 11 4 15a8 8 0 0 0 16 0C20 11 14 6 12 1Z"/><path stroke="white" fill="none" stroke-linecap="round" d="M7 15q0 4 4 5"/></svg>'
+const cloudIcon='<svg viewBox="0 0 28 24"><path fill="currentColor" stroke="#b8cdd8" d="M6 18a5 5 0 0 1 0-10 7 7 0 0 1 13-2 6 6 0 1 1 3 12Z"/><path stroke="currentColor" stroke-width="2" d="M8 20v2m6-2v4m6-4v2"/></svg>'
+const blades=[
+ 'M10 5L12 1 14 5V14H10Z','M10 3L12 0 14 3V16H10Z','M8 3L12 0 16 3 15 16H9Z',
+ 'M11 2H13V15H11ZM13 4Q18 4 21 1L22 11Q16 9 13 10Z',
+ 'M6 4L12 0 18 4 15 16H9ZM5 14H19V17H5Z',
+ 'M11 1H13V16H11ZM11 5Q7 5 3 1L1 13 11 10ZM13 5Q17 5 21 1L23 13 13 10Z',
+ 'M6 2H8V23H6ZM2 5Q18 -6 23 13Q15 4 2 8Z'
+]
+const attackTier=n=>Math.min(7,1+Math.floor(n/5))
+function weapon(n){
+ const tier=attackTier(n)
+ return '<svg class="weapon" data-tier-attack="'+tier+'" viewBox="0 0 24 24" style="color:'+['#cedbe8','#fff1c4','#ffd07a','#ffa65b','#ff845c','#ff654e','#ff526a'][tier-1]+'"><g fill="currentColor" transform="rotate(32 12 12)"><path d="'+blades[tier-1]+'"/>'+(tier===7?'':'<path d="M6 15H18V17H13V23H11V17H6Z"/><path stroke="#fff" d="M12 4V14"/>')+'</g></svg>'
+}
+const attribute=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
+function badge(symbol,name,n,desc,color='#adeafa'){
+ if(!n)return ''
+ const title=attribute(name+' · '+n+' — '+desc)
+ return '<span class="badge" role="img" tabindex="0" data-detail="'+title+'" aria-label="'+title+'" style="color:'+color+'">'+symbol+'<sub>'+n+'</sub></span>'
+}
+const powerSigns={painGuard:'♥⬡',spawnTurn:'✳',killGuard:'☠⬡',reshuffleMass:'↻●',keepMass:'⊙',regen:'●+',firstMass:'Ⅰ●',zeroGuard:'⓪',gel:'◉',mouths:'≋',killHeal:'☠♥',firstClone:'⚔²',armor:'▣',reserve:'ϟ▣',litGuard:'☼⬡',bankGuard:'ϟ⬡',delayBoost:'◴+',lateDraw:'Ⅲ▤',rayBoost:'☀↗',cycleLight:'↻☀',prism:'△',aurora:'Ⅲ☼',extraEnergy:'ϟ+',lightPulse:'☼✷',echoDelay:'◴²',incubate:'◍',toxinGuard:'☣⬡',mistTurn:'☁',debuffGuard:'↓⬡',firstToxin:'Ⅰ☣',huntWeak:'↓⚔',cycleMist:'↻☣',wall:'⬡☣',spread:'⇶',chain:'⛓',toxinAmp:'☣+',poisonEnergy:'☣ϟ',deathMist:'☠☣',venomWeak:'☣↓',toxinHeal:'☣♥',weakToxin:'☣²'}
+const massIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#218478" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="15" r="6"/><circle cx="16" cy="15" r="6"/><circle cx="12" cy="8" r="6"/></g><circle cx="11" cy="7" r="2.4" fill="#c1fff0"/></svg>'
+const shieldIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="#bfeaff" stroke-linejoin="round" d="M12 2 22 6C22 15 19 19 12 22 5 19 2 15 2 6Z"/><path fill="#134aa1" d="M12 5 19 8Q19 15 12 19Z"/></svg>'
+const guardIcon=(n,prey)=>badge(shieldIcon,prey?'Shell':'Guard',n,prey?'Absorbs damage until this prey acts.':'Absorbs damage before HP. Toxin and direct HP loss bypass Guard.','#55baff')
+const toxinIcon=n=>badge(dropIcon,'Toxin',n,'Bypasses Guard and loses one stack after each trigger.','#d98aff')
+function statuses(e=null){
+ let html=''
+ const add=(...args)=>{html+=badge(...args)}
+ html+=toxinIcon(e?e.toxin:S.playerToxin)+guardIcon(e?e.shell:S.guard,e)
+ if(e){
+  add('⇄','Reflect',e.reflect,'Returns damage per hit.')
+  add('▲','Strength',e.rage,'Adds damage to each hit.','#ffbe80')
+  add('↘','Weak',e.weak,'Reduces each attack hit this turn.')
+  add('◎','Expose',e.exposed,'Increases damage taken per hit.')
+  add('☣','Venom',e.venom?2:0,'Apply 2 Toxin per unblocked hit after Venom Exposure.')
+  add('♥','Leech',+(e.id===8),'Heals for unblocked damage.')
+  add('⚔','Fury',+(e.id===15),'Gain Strength per unblocked hit.')
+  add('✿','Toxic Seed',S.seeds.filter(s=>S.group[s.index]===e).reduce((n,s)=>n+s.amount,0),'Applies Toxin then jumps to living prey.')
+  add('∞','Rebirth',+!!canReturn(e),'Returns to full health once.')
+  add('✹','Phase change',+(!!e.boss&&!e.tun&&['eye','tun','enrage'].includes(bossForms[e.id][1])),'At half HP, transforms or gains a lasting buff.')
+ }else{
+  if(S.kind!==2)add(S.kind?'☀':massIcon,stack(),S.power,S.kind?'Every 3 Light grants extra energy at turn start.':'Adds damage per hit this turn.',S.kind?'#ffd66d':'#74f5d6')
+  add('☣','Venom Exposure',+!!S.exposure,'Receive one Rinse each turn until combat ends.','#b1ff93')
+  add('↘','Weak',S.playerWeak,'Reduces each hit this turn.')
+  add('◩','Brittle',+(S.brittleTurn===S.turn),'Gain 33% less Guard.')
+  add('◷','Lethargy',+(S.lethargyTurn===S.turn),'Deal 33% less damage.')
+  add('⛓','Lockjaw',heldCount(curse.limit),'Only three plays allowed this turn.')
+  add('◫','Frayed',S.fray,'Halves Guard on genes.')
+  add('♡','Borrowed heart',S.turn===1&&S.scars,'Reduced opening energy.')
+  add('⚔','Double strike',!S.struck&&has(11),'Double the first attack’s hits.')
+  add('◴','Delayed blast',S.delay,'Damage to all next turn.')
+  add('▤','Next draw',S.nextDraw,'Extra genes next turn.')
+  add('⬡','Next Guard',S.nextGuard,'Guard next turn.')
+  add('ϟ','Next energy',S.nextEnergy,'Energy next turn.')
+  const active=new Map()
+  for(const id of activePowers()){
+   const c=card(id)
+   if(c.rule)active.set(c.rule,(active.get(c.rule)||0)+c.amount)
+  }
+  add('◆','Pearl dust',(S.rules.armor||0)-(active.get('armor')||0),'Extra Guard each turn from a vesicle.')
+  for(const [rule,n] of active){
+   const g=genes.find(g=>g.effects.rule===rule)
+   add(powerSigns[rule],g.name,n,powerTexts[rule](n,stack()),'#ffd487')
+  }
+ }
+ return html
+}
+function intentIcons(e,a){
+ const {code,hits,damage}=a,per=damage?damage+3*heldCount(974):0
+ const signs={s:shieldIcon,g:shieldIcon+'+',p:'▲',h:'♥',l:'♥↙',a:'♥+',r:'⇄',c:'◒',v:'♻',m:'✚',b:'◩',purge:'✧'}
+ const attack=a.attack?weapon(per*hits)+'<b>'+per+(hits>1?' × '+hits:'')+'</b>':''
+ const status=['e','d','f'].includes(code)?'<i style="color:#7de87b">'+cloudIcon+'</i>':signs[code]||''
+ const waste=e.waste?'<i style="color:#394559">'+cloudIcon+'</i>':''
+ const detail=attribute(a.name+' · '+a.desc+(a.attack&&per!==damage?' · With Expose '+per+' × '+hits:'')+(e.toxin>=e.eh?' · Lethal Toxin':''))
+ return '<div class="status intent-icons" tabindex="0" data-detail="'+detail+'" aria-label="'+detail+'">'+(e.toxin>=e.eh?'☠':attack+status+waste+(a.growth?'▲':'')+(e===exposureSource()?'☣':'' )||'◌')+'</div>'
+}
+function hpbar(n,max,guard,plan,index){
+ let cursor=Math.max(0,n),segments=''
+ // Aggregate only the preview. Keep every hit and Guard break in the journal.
+ const losses=[]
+ let physical
+ for(const ev of plan){
+  if(ev.target!==index||!ev.hpLoss)continue
+  if(index===-1&&ev.kind==='Damage'&&String(ev.source).startsWith('prey ')){
+   if(!physical){physical={tone:'physical',loss:0};losses.push(physical)}
+   physical.loss+=ev.hpLoss
+  }else losses.push({tone:ev.kind==='Toxin tick'?'toxic':ev.kind==='HP paid'?'paid':'direct',loss:ev.hpLoss})
+ }
+ for(const part of losses){
+  if(!cursor)break
+  const loss=Math.min(cursor,part.loss)
+  cursor-=loss
+  segments+='<span class="predicted '+part.tone+'" data-loss="'+loss+'" style="left:'+100*cursor/max+'%;width:'+100*loss/max+'%"></span>'
+ }
+ return '<div class="bar '+(guard?'guarded ':'')+(!cursor&&n>0?'fatal':'')+'"><i style="width:'+100*Math.max(0,n)/max+'%"></i>'+segments+'<strong>'+(!cursor&&n>0?'☠ ':'')+Math.max(0,n)+'/'+max+(guard?' ⬡'+guard:'')+'</strong></div>'
+}
+function refreshForecast(){
+ const energy=$('#energy')
+ if(!energy)return
+ energy.textContent='ϟ '+availableEnergy()
+ const plan=projection(),loss=plan.reduce((sum,ev)=>sum+(ev.target===-1?ev.hpLoss:0),0)
+ const forecast=$('.forecast')
+ forecast.textContent=(loss>=S.hp?'Lethal · ':'')+(loss?'−'+loss+' HP':'No HP loss')
+ forecast.classList.toggle('danger',loss>0)
+ for(const el of root.querySelectorAll('.arena .hero,.arena [data-foe]')){
+  const i=el.dataset.foe==null?-1:+el.dataset.foe,e=S.group[i]
+  el.querySelector('.bar').outerHTML=e?hpbar(e.eh,e.em,e.shell,plan,i):hpbar(S.hp,S.max,S.guard,plan,-1)
+  const icons=el.querySelector('.icons')
+  const toxin=icons.querySelector('[data-detail^="Toxin ·"]')?.outerHTML||''
+  icons.innerHTML=statuses(e)
+  icons.querySelector('[data-detail^="Toxin ·"]')?.remove()
+  icons.insertAdjacentHTML('afterbegin',toxin)
+ }
+}
+
+// Previously, played Powers and Powers exhausted by other effects shared one pile.
+function activePowers(){
+ if(S.activePowers)return S.activePowers
+ const left={...S.rules}
+ return S.banished.filter(id=>{
+  const {rule,amount}=card(id)
+  if(!rule||!(left[rule]>=amount))return false
+  left[rule]-=amount
+  return true
+ })
+}
+function pileIDs(mode){
+ if(mode!=='banished')return S[mode]
+ const ids=S.banished.slice()
+ for(const id of activePowers()){
+  const i=ids.indexOf(id)
+  if(i!==-1)ids.splice(i,1)
+ }
+ return ids
+}
+function pileArt(mode){
+ const bonds=Array.from({length:12},(_,j)=>{
+  const w=Math.abs(Math.cos(j*Math.PI/5.5))*10
+  return '<path d="M'+(22-w)+' '+(8+j*4)+'h'+2*w+'"/>'
+ }).join('')
+ const back='<rect x="3" y="2" width="38" height="52" rx="5" fill="#13354f" stroke="#82f2ec"/><rect x="6" y="5" width="32" height="46" rx="3" fill="#071934" stroke="#396b8a"/><g stroke="#63b6cb">'+bonds+'</g><g fill="none" stroke-width="3" stroke-linecap="round"><path d="M12 8C12 18 32 18 32 30S12 40 12 50" stroke="#ffd488"/><path d="M32 8C32 18 12 18 12 30S32 40 32 50" stroke="#62efe4"/></g>'
+ const front='<rect x="3" y="2" width="38" height="52" rx="5" stroke="#fff1cb" fill="#285358"/><path fill="#fbce91" d="M22 8L34 20 22 32 10 20Z"/><circle cx="22" cy="20" r="6" fill="#a55741"/><path stroke="#fff1cb" stroke-width="2" d="M9 37h26M9 42h26M13 47h18"/>'
+ const card=mode==='spent'?front:back
+ const cuts=['0,0 44,0 44,15 28,21 20,16 0,23','0,23 20,16 28,21 44,15 44,34 27,41 13,34 0,40','0,40 13,34 27,41 44,34 44,56 0,56']
+ const art=mode==='banished'?cuts.map((points,i)=>'<g transform="'+['translate(-4 -6) rotate(-10 22 10)','translate(5 0) rotate(9 22 26)','translate(-2 8) rotate(-5 22 46)'][i]+'"><clipPath id="rip'+i+'"><polygon points="'+points+'"/></clipPath><g clip-path="url(#rip'+i+')">'+back+'</g></g>').join(''):'<g transform="translate(-6 -3) rotate(-9 22 28)">'+card+'</g><g transform="translate(5 -2) rotate(7 22 28)">'+card+'</g>'+card
+ return '<svg aria-hidden="true" viewBox="-9 -10 62 76">'+art+'</svg>'
+}
+function pileButton(mode,name){
+ return btn(pileArt(mode)+'<span>'+name+'</span><b data-count="'+mode+'">'+pileIDs(mode).length+'</b>',"deck('"+mode+"')",'pile-button '+mode)
+}
+
 function sessionMenu(){
  if(resolving||busy)return
  popup('Drift · Depth '+S.depth,'<p>Seed '+S.seed+' · '+zones[zone()]+' · Boss · '+foes[floorBoss()][0]+'</p><div class="journal">'+btn('Transfer save','transferSave()')+btn('Copy seed link','shareSeed(S)')+btn(progressLabel(S.kind),'progression(S.kind)')+btn('Gene library','library(S.kind)')+btn('Adaptation library','adaptationLibrary()')+btn('Bestiary','bestiary()')+btn('History','historyView()')+btn('Guide','guide()')+btn('Save and exit','closeBox();choose(S.kind)')+btn('Abandon run',"confirmRetirement('quit')",'retire')+'</div>')
@@ -1257,8 +1552,8 @@ function popup(title,body){
  m.showModal();m.scrollTop=0;paint();centerMap(m)
 }
 function deck(mode='deck'){
- const ids=mode==='pile'?S.pile.slice().sort((a,b)=>a-b):S[mode]
- popup(({deck:'Your genome',pile:'Draw pile · unordered',spent:'Discard pile',banished:'Used this fight'})[mode],
+ const ids=mode==='pile'?S.pile.slice().sort((a,b)=>a-b):pileIDs(mode)
+ popup(({deck:'Your genome',pile:'Draw pile · unordered',spent:'Discard pile',banished:'Exhaust pile'})[mode],
  `<p>${unit()[0]}　·　${unit()[4]}</p>${tierCounts(ids)}${passives()}<div class="grid">${ids.map(id=>face(id)).join('')||'Empty'}</div>`)
 }
 // Selection is UI state only. Never spend energy or advance the RNG on hover.
@@ -1302,7 +1597,7 @@ function cancelAim(){
 function drawBranches(path,x,y){
  // Only living prey have a portrait. Measure in viewport coordinates so
  // the fork follows both the scrolling hand and the responsive lineup.
- const targets=Array.from(root.querySelectorAll('.lineup .foe .cell')).filter(el=>S.group[+el.closest('.foe').dataset.foe].eh>0).map(el=>{
+ const targets=Array.from(root.querySelectorAll('.lineup [data-foe] .cell')).filter(el=>S.group[+el.closest('.foe').dataset.foe].eh>0).map(el=>{
   const r=el.getBoundingClientRect()
   return [r.left+r.width/2,r.top+r.height*.7]
  })
@@ -1348,8 +1643,8 @@ function selectGene(i,restored=false){
  const same=picked?.i===i
  cancelAim();hideTip()
  if(same)return sound('back')
- const c=card(S.hand[i],true),error=blocked(c)
- const canRetarget=c.target==='enemy'&&(c.spend||c.spendAfter)&&!S.power&&S.energy>=c.cost&&!playLimit()&&alive().some(e=>e.toxin)
+ const c=card(S.hand[i],true),error=blocked(c)||(c.cost>availableEnergy()?'Energy already queued':'')
+ const canRetarget=c.target==='enemy'&&(c.spend||c.spendAfter)&&!S.power&&availableEnergy()>=c.cost&&!playLimit()&&alive().some(e=>e.toxin)
  if(error&&!canRetarget){sound('error');return flash(error)}
  if(!restored)sound('select')
  const targeted=c.target==='enemy',el=document.querySelectorAll('.hand .card')[i]
@@ -1369,7 +1664,7 @@ function selectGene(i,restored=false){
  }
  if(c.sweep)document.querySelectorAll('.hand .card').forEach((node,j)=>node.classList.toggle('swept',j!==i&&card(S.hand[j]).type!=='Attack'))
  if(!targeted)plans[S.target]=forecastPlay(i,S.target)
- for(const foe of root.querySelectorAll('.foe')){
+ for(const foe of root.querySelectorAll('[data-foe]')){
   const j=+foe.dataset.foe
   if(targeted&&S.group[j]?.eh<=0)continue
   if(targeted)plans[j]=forecastPlay(i,j)
@@ -1391,7 +1686,6 @@ function clickFoe(index){
 }
 document.addEventListener('click',e=>{
  if(!picked||busy||$('#modal').open||picked.type==='enemy')return
- if(e.target.closest('.hero .status')){e.stopPropagation();play(picked.i);return}
  if(e.target.closest('button,dialog,#tools,header'))return
  play(picked.i)
 },true)
@@ -1416,33 +1710,28 @@ function combatLog(){
  popup('Combat log','<div class="combatlog">'+S.log.slice().reverse().map(entry=>'<p>'+entry+'</p>').join('')+'</div>')
 }
 function battleView(){
- let [name,h,,stat]=unit()
- let buffs=[S.brittleTurn===S.turn?'Brittle · −33% Guard':'',S.lethargyTurn===S.turn?'Lethargy · −33% damage':'',
-  S.playerToxin?'Toxin '+S.playerToxin:'',S.playerWeak?'Weak '+S.playerWeak:'',S.hand.includes(curse.limit)?'Lockjaw · '+Math.max(0,3-S.used)+' plays left':'',S.fray?'Frayed · this turn':'',S.scars&&S.turn===1?'Borrowed heart':'',has(11)&&!S.struck?'Double strike':'',
-  S.delay?'Next blast '+S.delay:'',S.nextDraw?'Next draw +'+S.nextDraw:'',S.nextGuard?'Next Guard +'+S.nextGuard:'',S.nextEnergy?'Next energy +'+S.nextEnergy:''].filter(Boolean)
- const activeRules=[...new Set(S.banished.filter(id=>card(id).rule))]
- const pressure=S.rank!=='Hunt'||S.turn<huntGraceTurns?'':S.turn===huntGraceTurns?
-  'Enemy damage +'+huntGrowth+'% next turn':'Enemy damage ×'+huntMultiplier(S.turn).toFixed(2)
- const rareBuffs=activeRules.length?'✦ Active powers · '+activeRules.length:''
+ const [name,h]=unit()
+ const plan=projection(),slots=Math.max(S.slots||formationSlots(),S.group.length)
+ const pressure=S.turn<huntGraceTurns?'':S.turn===huntGraceTurns?'Escalation next turn':'Escalation · '+S.turn
  const penalty=heldPenalty()
  let total=penalty.damage
- let lineup=alive().map(e=>{
+ let lineup=Array.from({length:slots},(_,slot)=>{
+   const e=S.group[slot]
+   if(!e||e.eh<=0)return '<div class="foe vacant" inert aria-hidden="true"><div class="status intent-icons"></div>'+enemy(e?.id??0)+'<h2>'+(e?foes[e.id][0]:'—')+'</h2><div class="bar">0</div><div class="icons"></div></div>'
    let i=S.group.indexOf(e),a=intent(0,e),id=e.id
    const poisonedOut=e.toxin>=e.eh
    if(!poisonedOut)total+=(a.damage?a.damage+3*heldCount(974):0)*a.hits
-   let effects=[e.venom?'Venom +2 per wound':'',id===8?'Leech on hit':'',id===15?'+1 Strength on hit':'',S.seeds.some(seed=>seed.index===i)?'Toxic Seed':'',e.shell?'Shell '+e.shell+' (1t)':'',e.reflect?'Reflect '+e.reflect+' (1t)':'',e.rage?'Strength +'+e.rage:'',e.toxin?'Toxin '+e.toxin:'',e.weak?'Weak '+e.weak:'',e.exposed?'Exposed '+e.exposed:''].filter(Boolean)
    return `<button class="foe ${e.venom?'venom':''} ${i===S.target?'target':''}" data-foe="${i}" style="--h:${foeColor(id)}" onclick="if(!busy)clickFoe(${i})" title="${foes[id][3]+specialNote(id)}"><span class="prediction"></span>
-    <div class="status"><strong>${poisonedOut?'Lethal Toxin':a.name}</strong><div>${poisonedOut?'Falls before acting':a.desc}</div></div>${e.venom?'<div class="vesicle-membrane">'+enemy(id)+'</div>':enemy(id)}<h2>${foes[id][0]}</h2>${hpbar(e.eh,e.em)}
-    <div class="sub">${effects.join(' · ')||(i===S.target?'◆ Target':'Select')}</div></button>`
+    ${intentIcons(e,a)}${e.venom?'<div class="vesicle-membrane">'+enemy(id)+'</div>':enemy(id)}<h2>${foes[id][0]}</h2>${hpbar(e.eh,e.em,e.shell,plan,i)}
+    <div class="icons">${statuses(e)}</div></button>`
  }).join('')
- const loss=trial(()=>{const hp=S.hp;volley();return Math.max(0,hp-S.hp)})
+ const loss=plan.reduce((n,ev)=>n+(ev.target===-1?ev.hpLoss:0),0)
  const forecast=loss>=S.hp?'Lethal · −'+loss+' HP':loss?'−'+loss+' HP':total?'Fully guarded':'No HP loss'
- return `<div class="arena size${alive().length}"><div class="hero" style="--h:${h}"><button class="status" onclick="guide()">${stat} ${S.power}${S.kind===0?' · this turn':''}　·　Guard ${S.guard}</button>
- ${dress.has(S.kind)?'<div class="dressed">'+cell(S.kind,h)+regalia(S.kind)+'</div>':cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max)}<div class="sub">${buffs.join(' · ')||' '}</div>
- ${rareBuffs?btn(rareBuffs,"deck('banished')",'rule-list'):''}</div>
+ return `<div class="arena size${slots}"><div class="hero" style="--h:${h}">
+ ${dress.has(S.kind)?'<div class="dressed">'+cell(S.kind,h)+regalia(S.kind)+'</div>':cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max,S.guard,plan,-1)}<div class="icons">${statuses()}</div></div>
  <div class="turn"><small>Turn ${S.turn}${pressure?'<span class="pressure">'+pressure+'</span>':''}</small><div aria-live="polite"><strong class="incoming">${total} incoming${penalty.loss?' · Lose '+penalty.loss+' HP':''}</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
  <div class="lineup">${lineup}</div></div>
- <div class="rail"><strong>ϟ　${S.energy} Energy</strong><div>${btn('Draw '+S.pile.length,"deck('pile')")}${btn('Discard '+S.spent.length,"deck('spent')")}${S.banished.length?btn('Used '+S.banished.length,"deck('banished')"):''}</div>${btn('End turn　›','end()','gold')}</div>
+ <div class="rail">${pileButton('pile','Draw')}<strong id="energy">ϟ ${availableEnergy()}</strong>${btn('End turn　›','end()','gold')}${pileButton('spent','Discard')}${pileButton('banished','Exhaust')}</div>
  <div class="hand" style="--count:${Math.max(5,S.hand.length)}">${S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')||btn('Draw a new hand　›','end()')}</div>`
 }
 function info(){
@@ -1495,9 +1784,10 @@ function showChanges(){
   const y=(Math.random()-.5)*Math.max(0,marginY-12)
   for(const el of tray.children){
    el.inert=true
+   if(el.classList.contains('Added'))continue
    el.style.transform='translate('+(x+Math.random()*6-3)+'px,'+(y+Math.random()*6-3)+'px)'
    const b=el.getBoundingClientRect()
-   el.animate([{translate:(innerWidth/2-b.x-b.width/2)+'px '+(innerHeight/2-b.y-b.height/2)+'px',scale:.45,opacity:0},{}],450)
+   fly(el,[{translate:(innerWidth/2-b.x-b.width/2)+'px '+(innerHeight/2-b.y-b.height/2)+'px',scale:.45,opacity:0},{}],{duration:450})
   }
  }
  setTimeout(()=>tray.remove(),motion?2450:3200)
@@ -1625,7 +1915,7 @@ document.addEventListener('keydown',e=>{
  if(/^[1-9]$/.test(e.key))selectGene(+e.key-1)
  if(picked&&['ArrowRight','ArrowLeft'].includes(e.key)){
   e.preventDefault()
-  const foes=[...root.querySelectorAll('.foe')],step=e.key==='ArrowRight'?1:-1
+  const foes=[...root.querySelectorAll('[data-foe]')],step=e.key==='ArrowRight'?1:-1
   const cur=Math.max(0,foes.indexOf(document.activeElement))
   const el=foes[(cur+step+foes.length)%foes.length]
   el.focus();suggestTarget(+el.dataset.foe)
@@ -1663,14 +1953,14 @@ function hideTip(){
 function showTip(el,tapped=false){
  if(!el||owner===el||picked||!tapped&&matchMedia("(pointer: coarse)").matches)return
  hideTip()
- const keyword=el.dataset.keyword,c=keyword?{}:card(+el.dataset.gene)
+ const keyword=el.dataset.detail||el.dataset.keyword,c=keyword?{}:card(+el.dataset.gene)
  let words=keyword||c.text+(c.once?' Once':'')
  if(c.hits>1)words+=' Flurries'
  if(c.hit&&c.kind===0)words+=' Mass'
  const terms=Object.keys(glossary).filter(k=>new RegExp('\\b'+k+'\\b','i').test(words))
  const current=el.querySelector('.live-text')
  const changed=current&&current.textContent!==c.text&&c.type!=='Curse'
- if(!changed&&!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
+ if(!el.dataset.detail&&!changed&&!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
  owner=el
  timer=setTimeout(()=>{
    if(!el.isConnected)return hideTip()
@@ -1679,6 +1969,7 @@ function showTip(el,tapped=false){
    if(changed)tip.innerHTML='<div><strong>Printed</strong>'+c.text+'</div>'+tip.innerHTML
    if(c.rule)tip.innerHTML+='<div><strong>Ongoing effect</strong>Lasts until combat ends. Playing another copy stacks the effect.</div>'
    if(c.spend||c.spendAfter)tip.innerHTML+='<div><strong>Spend all</strong>Requires at least one stack. Consumes '+(c.kind===2?'the selected prey’s Toxin':'your '+cells[c.kind][3])+'.</div>'
+   if(el.dataset.detail)tip.textContent=el.dataset.detail
    el.setAttribute('aria-describedby','tip')
    ;(el.closest('dialog')||document.body).append(tip)
    let r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight
@@ -1690,10 +1981,10 @@ function showTip(el,tapped=false){
    tip.style.top=Math.max(8,Math.min(innerHeight-h-8,top))+'px'
  },tapped?0:170)
 }
-for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>showTip(e.target.closest?.('[data-keyword],[data-gene]')))
+for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>showTip(e.target.closest?.('[data-detail],[data-keyword],[data-gene]')))
 // Reading a keyword inside an offer must never take it or play the card.
 document.addEventListener('click',e=>{
- const word=e.target.closest('[data-keyword]')
+ const word=e.target.closest(picked?'[data-keyword]':'[data-keyword],[data-detail]')
  if(word){
   e.preventDefault();e.stopPropagation()
   showTip(word,true)

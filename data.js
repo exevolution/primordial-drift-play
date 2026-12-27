@@ -81,6 +81,10 @@ const pollutants=[
  return {...curses[0],id:970+i,name,text,description:text,type:'Contamination',cost:i<3?'–':1,
   once:i>=3,tier:{name:'Contamination',symbol:'!'},pollution:i+1}
 })
+const rinse=978
+pollutants.push({...pollutants[7],id:rinse,name:'Rinse',pollution:9,model:2,
+ text:'Clear all your Toxin. Exhaust. Expires this turn.',
+ description:'Clear all your Toxin. Exhaust. Expires this turn.'})
 const contaminant=id=>pollutants[id-970]
 const canUpgrade=id=>!curseOf(id)&&!contaminant(id)&&!upgraded(id)
 const geneOf=id=>contaminant(id)??curseOf(id)??genes[base(id)]
@@ -360,7 +364,7 @@ pool(2, 1, "Power", [
  ["Alkaloid Skin",1,{rule:"toxinGuard",amount:[2,4]}],
  ["Spore Vent",1,{rule:"mistTurn",amount:[2,3]}],
  ["Nerve Lattice",1,{rule:"debuffGuard",amount:[3,5]}],
- ["Dissolving Cilia",1,{rule:"firstToxin",amount:[3,5]}],
+ ["Dissolving Cilia",1,{rule:"firstToxin",amount:[2,3]}],
  ["Widowmaker",1,{rule:"huntWeak",amount:[2,3]}],
  ["Backwash",1,{rule:"cycleMist",amount:[2,3]}],
  ["Toxic Wall",1,{rule:"wall",amount:[2,3]}]
@@ -706,8 +710,8 @@ function localEncounter(id,n,rank,easy=false){
    if(S.formation===4)hp*=1.15
   }
  }
- hp=Math.round(hp*foes[id][2]*(1+S.depth*.105))
- const strength=(5.4+.286*n+(elite?2:0)+(boss?2.5:0))*(easy?.60:1)*(1+S.depth*.085)
+ hp=Math.round(hp*(elite?1.13:boss?1:easy?1.26:1.52)*foes[id][2]*(1+S.depth*.105))
+ const strength=(5.4+.286*n+(elite?2:0)+(boss?2.5:0))*(boss?.48:elite?.5:easy?.48:.55)*(1+S.depth*.085)
  const moves=foes[id][4].split(' ').map(str=>{
    const [name,ratio,extra='']=str.split('/'),hits=+extra||1,code=+extra?'':extra.charAt(0)
    return [name,Math.round(strength*ratio/hits),hits,code,Math.round((+extra.slice(1)||0)*(['s','h','g','a'].includes(code)?strength:1))]

@@ -263,15 +263,96 @@ function frame(t){
  ticker=animations.length?requestAnimationFrame(frame):0
 }
 
+// A faint sequence of soft silhouettes follows the same path as the sharp card.
+function fly(el,frames,options){
+ if(!motion||!el)return
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const r=el.getBoundingClientRect()
+  for(const lag of [26,52,78]){
+   const ghost=document.createElement('div')
+   ghost.className='gene-wake'
+   Object.assign(ghost.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px',opacity:.2-lag*.0015})
+   document.body.append(ghost)
+   const path=frames.map(({opacity,...frame})=>frame)
+   ghost.animate(path,{...options,fill:'none',delay:(options.delay||0)+lag})
+   setTimeout(()=>ghost.remove(),(options.delay||0)+options.duration+lag+30)
+   ghost.animate([{opacity:0},{opacity:.2-lag*.0015,offset:.3},{opacity:0}],{duration:options.duration,delay:(options.delay||0)+lag,fill:'both'})
+  }
+ }
+ return el.animate(frames,options)
+}
+function vector(from,to){
+ return (to.x+to.width/2-from.x-from.width/2)+'px '+(to.y+to.height/2-from.y-from.height/2)+'px'
+}
+function sendCard(el,to,ms,done){
+ const dest=to.getBoundingClientRect(),from=el.getBoundingClientRect()
+ fly(el,[{},{translate:vector(from,dest),scale:Math.min(.64,dest.width/from.width),opacity:.08}],{duration:ms,easing:'ease-in',fill:'forwards'})
+ // Background tabs may suspend WAAPI finish callbacks. Keep the combat clock independent.
+ setTimeout(done,ms)
+}
+function fromPile(el,pile,delay=0){
+ const start=$(pile)?.getBoundingClientRect()
+ if(start)fly(el,[{translate:vector(el.getBoundingClientRect(),start),scale:.25,rotate:'-12deg',opacity:.3},{}],{duration:fast?235:470,delay,fill:'backwards',easing:'ease-out'})
+}
 function deal(){
  sound('deal')
  if(!motion)return
  document.querySelectorAll('.hand .card').forEach((el,i)=>{
-   el.animate([{transform:'translate(-12vw,20vh) rotate(-18deg)',opacity:0},{}],{duration:fast?290:580,delay:(fast?45:90)*i,fill:'backwards',easing:'ease-out'})
+  if(S.hand[i]!==rinse)fromPile(el,'.rail .pile',(fast?32:64)*i)
  })
 }
+function transferCard(id,mode,source){
+ const el=document.createElement('div')
+ el.className='in-transit';el.inert=true;el.innerHTML=face(id)
+ document.body.append(el)
+ const b=source||$('.hand').getBoundingClientRect()
+ paintCards()
+ el.style.left=(b.x+b.width/2-el.offsetWidth/2)+'px'
+ el.style.top=(b.y+b.height/2-el.offsetHeight/2)+'px'
+ sendCard(el,$('.rail .'+mode),fast?175:350,()=>el.remove())
+}
+function revealContaminations(deliveries,done){
+ const grid=document.createElement('div'),moves=deliveries.flatMap(({id,qty,dest})=>Array.from({length:qty},()=>({id,dest})))
+ grid.className='deliveries';grid.inert=true
+ grid.style.setProperty('--cols',Math.min(5,moves.length))
+ grid.innerHTML=moves.map(m=>face(m.id)).join('')
+ document.body.append(grid);paintCards()
+ const rinseCard=$('.hand [data-gene="'+rinse+'"]')
+ if(rinseCard)rinseCard.style.visibility='hidden'
+ grid.animate([{opacity:0,scale:.85},{}],fast?110:220)
+ setTimeout(()=>{
+  const finish=()=>{
+   grid.remove()
+   if(rinseCard)rinseCard.style.visibility=''
+   for(const mode of ['pile','spent']){
+    const count=$('[data-count="'+mode+'"]')
+    if(count)count.textContent=pileIDs(mode).length
+   }
+   done()
+  }
+  if(!motion||!$('.rail .pile'))return finish()
+  let remaining=moves.length
+  Array.from(grid.children).forEach((el,i)=>{
+   const {dest,id}=moves[i],target=dest===0?(id===rinse&&rinseCard||$('.hand')):$(dest===2?'.rail .spent':'.rail .pile')
+   sendCard(el,target,fast?190:380,()=>{if(!--remaining)finish()})
+  })
+ },fast?365:730)
+}
+function cloud(el,ev,ms){
+ const fog=document.createElement('div'),r=(el.querySelector('.cell')||el).getBoundingClientRect()
+ fog.className='toxic-cloud'
+ Object.assign(fog.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})
+ document.body.append(fog)
+ fog.animate([{scale:.45,opacity:0},{scale:1.12,opacity:.85,offset:.32},{scale:1.5,opacity:0,translate:'0 -14px'}],ms*2).onfinish=()=>fog.remove()
+}
+function toxinBadge(el,n){
+ const row=el.querySelector('.icons')
+ if(!row)return
+ row.querySelector('[data-detail^="Toxin ·"]')?.remove()
+ row.insertAdjacentHTML('afterbegin',toxinIcon(n))
+}
 function consume(){
- const [hunter,prey]=document.querySelectorAll('.arena .cell')
+ const [hunter,prey]=document.querySelectorAll('.arena .hero .cell,.arena [data-foe] .cell')
  if(!hunter||!prey)return
  let a=hunter.getBoundingClientRect(),b=prey.getBoundingClientRect()
  sound('feed')
