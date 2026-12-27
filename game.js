@@ -344,7 +344,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.3 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.4 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -615,9 +615,6 @@ function planThreats(){
  }
  function intentBase(e){const m=e.moves[(S.turn-1)%e.moves.length];return m[1]*m[2]}
 }
-function exposureSource(){
- return !S.exposure&&alive().find(e=>e.venom&&!e.purge&&e.toxin<e.eh)
-}
 function contaminate({id,qty,dest}){
  if(id===970&&dest===0)dest=1 // 0.7.1 saved intent
  const list=[S.incomingCards,S.pile,S.spent,S.pile][dest]
@@ -651,7 +648,7 @@ function intent(offset=0,e=target()){
   extra=[extra,contaminant(id).name+' ×'+qty+' → '+['hand','top','discard','shuffle'][id===970&&!dest?1:dest]].filter(Boolean).join(' · ')
  }
  const growth=!offset&&hit?escalation(e,hits):0
- extra=[extra,growth?'+'+growth+' lasting Strength after attacking':'',!offset&&e===exposureSource()?'Venom Exposure · receive Rinse every turn':''].filter(Boolean).join(' · ')
+ extra=[extra,growth?'+'+growth+' lasting Strength after attacking':'',e.venom&&damage?'2 Toxin per unblocked hit'+(S.exposure?'':' · first wound also applies Venom Exposure') : ''].filter(Boolean).join(' · ')
  return {name,hits,damage,code,val,growth,attack:hit>0,desc:[damage?(damage+(hits>1?' × '+hits:'')+' damage'):hit?'0 damage':'',extra].filter(Boolean).join(' · ')}
 }
 function logEntry(text){
@@ -848,7 +845,8 @@ function queueView(){
 function describe(batch){
  for(const ev of batch){
    const who=ev.target<0?'You':foes[S.group[ev.target].id][0]
-   logEntry((ev.kind==='Play'?card(ev.source).name:who)+' · '+ev.kind+(ev.play&&['Play','Discard','Exhaust','Active power'].includes(ev.kind)?'':' '+ev.amount))
+   const from=ev.target<0&&['Venom Exposure','Toxin'].includes(ev.kind)&&String(ev.source).startsWith('prey ')?' from '+foes[S.group[+ev.source.slice(5)].id][0]:''
+   logEntry((ev.kind==='Play'?card(ev.source).name:who)+' · '+ev.kind+from+(ev.play&&['Play','Discard','Exhaust','Active power'].includes(ev.kind)?'':' '+ev.amount))
  }
 }
 function present(batch,done,log=true){
@@ -1121,13 +1119,17 @@ function volley(){
    e.eh+=restore;emit('Purge',amount,e);if(restore)emit('Heal',restore,e)
   }
   if(code==='b'){emit('Guard removed',S.guard,null,{guardBefore:S.guard,guardAfter:0});S.guard=0}
-  if(e.venom&&!S.exposure&&!e.purge){S.exposure=true;emit('Venom Exposure',1)}
   let hit=0
   for(let j=0;j<hits&&damage&&S.hp>0;j++){
    const loss=hurt(damage+exposed,e)
    hit+=loss
    if(!loss&&S.rules.wall)infect(e,toxinAmount(S.rules.wall))
-   if(loss&&e.venom&&S.exposure){S.playerToxin+=2;emit('Toxin',2,null,{stacks:S.playerToxin})}
+   if(loss&&e.venom){
+    const source='prey '+S.group.indexOf(e)
+    if(!S.exposure){S.exposure=true;emit('Venom Exposure',1,null,{source})}
+    S.playerToxin+=2
+    emit('Toxin',2,null,{source,stacks:S.playerToxin})
+   }
    if(loss&&e.id===8){const drain=Math.min(loss,e.em-e.eh);e.eh+=drain;emit('Heal',drain,e)}
    if(loss&&e.id===15){e.rage++;emit('Strength',1,e)}
   }
@@ -1436,7 +1438,7 @@ function statuses(e=null){
   add('▲','Strength',e.rage,'Adds damage to each hit.','#ffbe80')
   add('↘','Weak',e.weak,'Reduces each attack hit this turn.')
   add('◎','Expose',e.exposed,'Increases damage taken per hit.')
-  add('☣','Venom',e.venom?2:0,'Apply 2 Toxin per unblocked hit after Venom Exposure.')
+  add('☣','Venom',e.venom?2:0,'Each hit that damages HP applies 2 Toxin. The first also applies Venom Exposure.')
   add('♥','Leech',+(e.id===8),'Heals for unblocked damage.')
   add('⚔','Fury',+(e.id===15),'Gain Strength per unblocked hit.')
   add('✿','Toxic Seed',S.seeds.filter(s=>S.group[s.index]===e).reduce((n,s)=>n+s.amount,0),'Applies Toxin then jumps to living prey.')
@@ -1476,7 +1478,7 @@ function intentIcons(e,a){
  const status=['e','d','f'].includes(code)?'<i style="color:#7de87b">'+cloudIcon+'</i>':signs[code]||''
  const waste=e.waste?'<i style="color:#394559">'+cloudIcon+'</i>':''
  const detail=attribute(a.name+' · '+a.desc+(a.attack&&per!==damage?' · With Expose '+per+' × '+hits:'')+(e.toxin>=e.eh?' · Lethal Toxin':''))
- return '<div class="status intent-icons" tabindex="0" data-detail="'+detail+'" aria-label="'+detail+'">'+(e.toxin>=e.eh?'☠':attack+status+waste+(a.growth?'▲':'')+(e===exposureSource()?'☣':'' )||'◌')+'</div>'
+ return '<div class="status intent-icons" tabindex="0" data-detail="'+detail+'" aria-label="'+detail+'">'+(e.toxin>=e.eh?'☠':attack+status+waste+(a.growth?'▲':'')+(e.venom&&damage?'☣':'')||'◌')+'</div>'
 }
 function hpbar(n,max,guard,plan,index){
  let cursor=Math.max(0,n),segments=''
@@ -1569,7 +1571,7 @@ function popup(title,body){
 function deck(mode='deck'){
  const ids=mode==='pile'?S.pile.slice().sort((a,b)=>a-b):pileIDs(mode)
  popup(({deck:'Your genome',pile:'Draw pile · unordered',spent:'Discard pile',banished:'Exhaust pile'})[mode],
- `<p>${unit()[0]}　·　${unit()[4]}</p>${tierCounts(ids)}${passives()}<div class="grid">${ids.map(id=>face(id)).join('')||'Empty'}</div>`)
+ `<p>${unit()[0]}　·　${unit()[4]}</p>${tierCounts(ids)}${mode==='deck'?passives():''}<div class="grid">${ids.map(id=>face(id)).join('')||'Empty'}</div>`)
 }
 // Selection is UI state only. Never spend energy or advance the RNG on hover.
 let picked=null,pointer=null,arrowFrame=0

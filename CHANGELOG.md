@@ -4,6 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.4 Alpha · 2026-12-27
+
+- Draw, Discard and Exhaust now show only genes. Tap the adaptation icons in the header to inspect effects and counters.
+- Venom Exposure now begins with the first Venom hit that damages HP. Fully blocked attacks no longer generate unnecessary Rinse cards. The combat log names the prey that applied Venom Exposure and Toxin.
+
 ## v0.7.3 Alpha · 2026-12-26
 
 - Tap End Turn or press E while genes resolve to queue the end of your turn. The button shows “End pending” and locks new plays. Queued genes and their triggered effects finish before the enemy acts once. Winning the fight cancels the request.
