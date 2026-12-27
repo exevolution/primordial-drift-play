@@ -4,6 +4,18 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.5 Alpha · 2026-12-27
+
+- Amoeba can bank Impulse across turns. Each stack adds 2 damage per hit to the next Attack. Razor Fold grants 1/2, Squeeze refunds it and Jaw Hinge grants 2/3 at turn start.
+- New Rare Amoeba Power, Feeding Frenzy. Spend 2 energy to gain 1/2 Strength for every three Attacks played in the same turn. It can trigger multiple times per turn.
+- Bone Deposits grants Amoeba 2/3 Strength for the fight. Alkaloid Skin grants Stentor 2/3 Dexterity to improve direct Guard from genes.
+
+- Depths 0–10 now build on one another. Elites and Thermal Springs can appear from node four. Depth 10 ends with consecutive bosses and rewards between them.
+- Opening prey have a stronger attack in their rotation. All prey roll seeded maximum HP. Fractional results round down except for healing.
+- Innate genes and Ballast start in the opening hand. Depth 5 adds permanent Corruption. Random event gifts stay hidden until accepted, Basic additions come with compensation, and two new events offer adaptation trades.
+- Visit the crab in the cave for a half-price gene, fixed merchandise slots, restocking with Vacuole Lens and shop-only Valued Member discounts. Hover over icons for details or tap to confirm a purchase. Vesicles cost 12, 16 or 20 DNA by rarity before discounts. Two crab placeholders reserve space for future classless genes. Purge and Leave Shop are on the right.
+- Compatible 0.7.4 saves keep their routes, existing inventory and profile progress. New balance rules apply going forward.
+
 ## v0.7.4 Alpha · 2026-12-27
 
 - Draw, Discard and Exhaust now show only genes. Tap the adaptation icons in the header to inspect effects and counters.

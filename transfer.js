@@ -49,12 +49,13 @@ function checkSave(data){
  if(r.runXP!=null){
   const counts=r.runXP
   check(obj(counts)&&int(counts.node,0,r.n)&&Object.keys(xpRates).every(rank=>int(counts[rank],0,counts.node)))
-  check(counts.Hunt+counts.Elite+counts.Boss<=counts.node&&counts.Boss<=4)
+  check(counts.Hunt+counts.Elite+counts.Boss<=counts.node+(r.depth===10?1:0)&&counts.Boss<=(r.depth===10?5:4))
  }
  check(typeof r.phase==='string'&&Object.hasOwn(phaseNames,r.phase)&&['Hunt','Elite','Boss'].includes(r.rank))
  check(list(p.xp,n=>int(n,0,milestones.at(-1)),3,3)&&int(p.depth,0,maxDepth)&&int(p.credited,0,total))
  check(list(p.seen,prey)&&obj(p.imprints)&&Object.entries(p.imprints).every(([k,v])=>/^[012]$/.test(k)&&boss(v)&&imprints[v]))
- check(list(r.deck,gene,1)&&list(r.traits,trait)&&list(r.bossTraits,boss)&&list(r.bag,fluid,0,capacity))
+ check(list(r.deck,gene,1)&&list(r.traits,trait)&&list(r.bossTraits,boss)&&list(r.bag,fluid,0,r.version===12?3:capacity(r)))
+ if(r.version>=13&&r.depth>=5)check(r.deck.filter(id=>id===corruption).length===1)
  check(list(r.path,x=>int(x,0,4),r.n-1,total)&&r.path.length===(r.phase==='map'?r.n-1:r.n))
  check(list(r.waters,col=>list(col,node=>obj(node)&&int(node.lane,0,4)&&list(node.from,x=>int(x,0,4))&&
   typeof node.x==='number'&&typeof node.y==='number'&&Object.hasOwn(nodeNames,node.type)&&
@@ -67,9 +68,11 @@ function checkSave(data){
  check(!r.visits||list(r.visits,v=>int(v.floor,0,3)&&int(v.id)&&int(v.n,1,total)))
  check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5)&&int(r.rareMeter,-5,40))
  check(['pile','spent','hand','banished'].every(k=>list(r[k],combatGene))&&list(r.log,v=>typeof v==='string'))
+ check(r.impulse==null||int(r.impulse))
+ check(r.attacksPlayed==null||int(r.attacksPlayed))
  check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
  check(list(r.group,e=>obj(e)&&prey(e.id)&&Number.isSafeInteger(e.eh)&&int(e.em,1)&&
-  list(e.moves,m=>Array.isArray(m)&&m.length===5&&typeof m[0]==='string'&&int(m[1])&&int(m[2],1,100)&&typeof m[3]==='string'&&int(m[4]),1,24),1,16))
+  list(e.moves,m=>Array.isArray(m)&&m.length===5&&typeof m[0]==='string'&&Number.isFinite(m[1])&&m[1]>=0&&int(m[2],1,100)&&typeof m[3]==='string'&&int(m[4]),1,24),1,16))
  check(r.activePowers==null||list(r.activePowers,id=>combatGene(id)&&!!card(id).rule&&r.banished.includes(id)))
  check((r.exposure==null||typeof r.exposure==='boolean')&&(r.cleanseTurn==null||int(r.cleanseTurn,0,r.turn)))
  check((r.slots==null||int(r.slots,1,5))&&r.group.every(e=>!e.boss||Object.hasOwn(bossForms,e.id)))
@@ -83,16 +86,19 @@ function checkSave(data){
  if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,1,4))
  if(r.phase==='evolve')check(list(r.options,r.bossOffer?boss:trait,1,3))
  if(r.phase==='shop'){
+  check(r.shop.sale==null||int(r.shop.sale,0,5)&&r.shop.genes[r.shop.sale]!=null)
   check(list(r.shop.genes,id=>id===null||gene(id),6,6))
   if(!r.shop.prices)check(!r.shop.traits&&list(r.shop.fluids,id=>id===null||int(id,0,5),2,2))
   else for(const kind of ['fluids','traits']){
    const stock=r.shop[kind],prices=r.shop.prices[kind]
-   check(list(prices,n=>int(n,24,254),3,3))
+   check(list(prices,n=>int(n,0,254),3,3))
    check(list(stock,id=>id===null||(kind==='fluids'?fluid(id):trait(id)&&(traitInfo[id].kind==null||traitInfo[id].kind===r.kind)),3,3))
    stock.forEach((id,i)=>{
     if(id==null)return
-    const [lo,hi]=stockRange(kind,id)
-    check(int(prices[i],lo,hi))
+    if(prices[i]===stockPrice(kind,id))return
+    // Already visited markets retain rolled prices, including Lens at its old tier.
+    if(kind==='fluids')check(int(prices[i],...[[24,41],[48,62],[71,86]][vesicles[id][5]]))
+    else check(r.version===12&&id!==member&&int(prices[i],...[[98,134],[157,182],[216,254]][id===lens?1:traitInfo[id].tier]))
    })
   }
  }

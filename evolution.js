@@ -32,7 +32,7 @@ addTraits(null,1,[
  ['Contractile ring','Carry up to 1 unused energy into the next turn.',{reserve:1}],
  ['Blood sieve','Heal 2 HP per kill.',{killHeal:2}],
  ['Symmetric fins','Flurries hit one more time.',{mouths:1}],
- ['Vacuole lens','Genes in shops cost 4 less DNA.',{discount:4}],
+ ['Vacuole lens','20% off all shop prices. Replace purchased merchandise in the same slot.',{}],
  ['Hardened bud','Begin elite and boss fights with 20 extra Guard.',{apexGuard:20}],
  ['Calcium knots','Gain 5 extra Guard on every reshuffle and 5 on turn two.',{cycle:5,secondGuard:5}],
  ['Pore channels','The first Skill you play each turn draws a gene.',{skillDraw:1}],
@@ -136,6 +136,11 @@ imprintPool(34,[['moss','Moss mantle','#91ed88','moss green'],['dew','Dew shell'
 imprintPool(54,[['iris','Sunken iris','#bc8fff','violet'],['pupil','Midnight pupil','#679eff','sapphire'],['ray','Last glimmer','#ff8ced','rose']])
 imprintPool(55,[['crown','Pale crown','#fff3c5','pearl'],['ruby','Regent’s seal','#ff655c','crimson'],['gilt','Golden train','#ffa852','golden']])
 
+const lens=traits.findIndex(t=>t[0]==='Vacuole lens')
+traitInfo[lens].tier=0
+const member=traits.length
+addTraits(null,3,[['Valued Member','50% off all shop prices, including purging.',{}]])
+const traitGrade=t=>t===3?'Shop exclusive':tiers[t].name
 function traitRules(){
  const rules={}
  for(const bonus of [...S.traits.map(i=>traitInfo[i].rules),...S.bossTraits.map(k=>bossRules[k])]){
@@ -145,13 +150,13 @@ function traitRules(){
 }
 function traitLabel(i){
  const {tier,kind}=traitInfo[i]
- return tiers[tier].name+(kind===null?'':' · '+cells[kind][0])
+ return traitGrade(tier)+(kind===null?'':' · '+cells[kind][0])
 }
 const adaptationWeights=[50,35,15]
 function availableTraits(rarity){
  const maxLevel=runLevel()
  return traitInfo.flatMap(({tier,kind,level},i)=>
-  (kind===null||kind===S.kind)&&(rarity==null||tier===rarity)&&
+  tier!==3&&(kind===null||kind===S.kind)&&(rarity==null||tier===rarity)&&
   level<=maxLevel&&!has(i)?[i]:[])
 }
 // Roll rarity separately from catalog size. Redistribute only when a tier
@@ -201,6 +206,12 @@ function adapt(i){
    }
  }
  delete S.mutation;delete S.options;delete S.bossOffer
+ if(finalePending()){
+  const pool=regions[3].bosses.filter(id=>id!==S.id)
+  S.secondBoss=true
+  return fight([pool[Math.floor(rollRun()*pool.length)]],{rank:'Boss'})
+ }
+ if(S.n===floorEnd(zone())&&S.rank==='Boss')heal(floorHeal())
  if(S.n===runLength(S)){S.phase='won';sound('win');return render()}
  advance()
 }
@@ -216,7 +227,7 @@ function adaptationView(){
      (cost?'<div class="drawback">'+cost+'</div>':'')+'<small>Take adaptation</small>',
      boss?"adapt('"+i+"')":'adapt('+i+')','specimen adaptation'+(boss?' apex':''))
  }).join('')
- return `<small>${treasure?'Treasure · '+(S.treasureDNA?'+'+S.treasureDNA+' DNA':'No bonus DNA'):final?'Victory · Choose a cosmetic halo or keep your current one':(boss?'Boss':'Elite')+' reward · Lasts for this drift'}</small>
+ return `<small>${treasure?'Treasure · '+(S.treasureDNA?'+'+S.treasureDNA+' DNA':'No bonus DNA'):final&&finalePending()?'One more boss · No floor healing yet':final?'Victory · Choose a cosmetic halo or keep your current one':(boss?'Boss':'Elite')+' reward · Lasts for this drift'}</small>
  <h2 class="big">${treasure?'Treasure adaptation':final?'A mark of the Rift':boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
  <div class="species">${cards}</div>${btn('Skip adaptation','adapt(-1)')}`
 }
@@ -255,15 +266,15 @@ function passives(){
 function adaptationLibrary(){
  popup('Adaptation library',`<div class="filters">
  <select id="organism" aria-label="Organism"><option value="">All organisms</option>${cells.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select>
- <select id="grade" aria-label="Rarity"><option value="">All rarities</option>${[...tiers.map(t=>t.name),'Boss'].map(t=>'<option>'+t+'</option>').join('')}</select>
+ <select id="grade" aria-label="Rarity"><option value="">All rarities</option>${[...tiers.map(t=>t.name),'Shop exclusive','Boss'].map(t=>'<option>'+t+'</option>').join('')}</select>
  <input id="trait-search" aria-label="Search adaptations" placeholder="Search by name"></div><div id="trait-results"></div>`)
  function list(){
   const grade=$('#grade').value,kind=$('#organism').value,query=$('#trait-search').value.trim().toLowerCase()
   const rows=[]
   for(const [key,info] of traitInfo.entries()){
-   if(grade&&grade!==tiers[info.tier].name||kind&&info.kind!=null&&info.kind!==+kind||!traits[key][0].toLowerCase().includes(query))continue
+   if(grade&&grade!==traitGrade(info.tier)||kind&&info.kind!=null&&info.kind!==+kind||!traits[key][0].toLowerCase().includes(query))continue
    const events=Object.values(encounters).filter(e=>e.choices.some(c=>c.trait===info.tier)).map(e=>e.title)
-   rows.push(traitRow(key,(info.kind!=null?'Level '+info.level+' · ':'')+'Shops, elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
+   rows.push(traitRow(key,key===member?'Only available in shops':(info.kind!=null?'Level '+info.level+' · ':'')+'Shops, elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
   }
   if(!grade||grade==='Boss')for(const [id,keys] of Object.entries(bossPools))for(const key of keys){
    if(bossAdaptations[key][0].toLowerCase().includes(query))rows.push(traitRow(key,'Defeat '+foes[id][0]+' · '+regions.find(r=>r.bosses.includes(+id)).name+(imprints[key]?' · Cosmetic halo':'')))
@@ -288,7 +299,7 @@ function adaptationBar(){
 
 // Single-use vesicles are carried between encounters. The player decides
 // which one to replace if a new specimen arrives when all slots are full.
-const capacity=3
+const capacity=(run=S)=>run.depth>=4?2:3
 // Keep the first six IDs stable for bags, event rewards and portable saves.
 // Each row gives name, description, tint, effect art, action, tier, optional organism.
 function weaken(foe,n){foe.weak=(foe.weak||0)+n}
@@ -334,7 +345,7 @@ const vesicles=[
  ['Solar lens','Gain 3 Light, then deal twice your Light to selected prey through shell.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
  ['Toxic film','Apply 4 Toxin to selected prey, then gain Guard equal to its Toxin.','#ed92fc',4,()=>{gainStacks(4);gainGuard(target().toxin)},1,2],
  // Rare
- ['Deep spring','Heal 35% of maximum HP, rounded up.','#63ffd1',5,()=>heal(Math.ceil(S.max*.35)),2],
+ ['Deep spring','Heal 35% of maximum HP, rounded up.','#63ffd1',5,()=>heal(Math.ceil(S.max*35/100)),2],
  ['Diamond bloom','Gain 24 Guard now and 18 Guard next turn.','#97caff',1,()=>{gainGuard(24);S.nextGuard+=18},2],
  ['Ion cascade','Gain 2 energy and draw 3 cards.','#fff277',2,()=>{S.energy+=2;take(3)},2],
  ['Abyssal shock','Deal 32 damage to all prey through shell.','#ff907c',0,()=>splash(32),2],
@@ -373,7 +384,7 @@ function vesicleSlots(swap=false){
 }
 function inventory(){
  const slots=vesicleSlots()
- popup('Vesicles · '+S.bag.length+' / '+capacity,
+ popup('Vesicles · '+S.bag.length+' / '+capacity(),
    '<p>Use once during combat without spending energy. Find vesicles after battles, in events or at shops. Combat drop chance · '+(S.event===10&&S.phase==='fight'?100:S.vesicleChance??30)+'%.</p>'+
    (slots||'<p>Your vesicle slots are empty.</p>'))
 }
@@ -395,7 +406,7 @@ function useVesicle(i){
 }
 function collectVesicle(replace=-1){
  if(S.sample==null||!['find','reward'].includes(S.phase))return
- if(S.bag.length<capacity)S.bag.push(S.sample)
+ if(S.bag.length<capacity())S.bag.push(S.sample)
  else if(replace<0){
    return popup('Replace a vesicle?', '<p>All slots are full. Choose a vesicle to give up for '+vesicles[S.sample][0]+'.</p>'+
      vesicleSlots(true))
@@ -408,85 +419,129 @@ function collectVesicle(replace=-1){
 function sampleReward(){
  if(S.sample==null)return ''
  const [name,text]=vesicles[S.sample]
- return btn(bubble(S.sample)+fluidLabel(S.sample)+' · '+name+' vesicle　·　'+text+'　<strong>'+(S.bag.length>=capacity?'Swap':'Take')+'</strong>','collectVesicle()','sample')
+ return btn(bubble(S.sample)+fluidLabel(S.sample)+' · '+name+' vesicle　·　'+text+'　<strong>'+(S.bag.length>=capacity()?'Swap':'Take')+'</strong>','collectVesicle()','sample')
 }
 
-const stockRanges={
- traits:[[98,134],[157,182],[216,254]],
- fluids:[[24,41],[48,62],[71,86]]
-}
-function stockRange(kind,id){
- return stockRanges[kind][kind==='traits'?traitInfo[id].tier:vesicles[id][5]]
-}
+const genePrices=[12,20,32]
+const fluidPrices=[genePrices[0],(genePrices[0]+genePrices[1])/2,genePrices[1]]
+const legacyVesiclePrice=8,priceUnit=5
 function stockPrice(kind,id){
- const [low,high]=stockRange(kind,id)
- return low+Math.floor(rollRun()*(high-low+1))
+ if(id==null)return 0
+ return kind==='fluids'?fluidPrices[vesicles[id][5]]:priceUnit*[7,9,11,8][traitInfo[id].tier]
+}
+function stockTrait(exclude){
+ return availableTraits().some(i=>!exclude.includes(i))?adaptationChoices(false,null,rollRun,exclude)[0]:null
 }
 function newShop(){
- const genes=geneChoices('Shop'),fluids=[],traits=[]
+ const genes=geneChoices('Shop'),fluids=[],stock=[]
  for(let i=0;i<3;i++){
   fluids.push(randomVesicle(fluids))
-  traits.push(adaptationChoices(false,null,rollRun,traits)[0])
+  stock.push(i===2&&!has(member)?member:stockTrait(stock))
  }
- const prices={traits:traits.map(id=>stockPrice('traits',id)),fluids:fluids.map(id=>stockPrice('fluids',id))}
- return {genes,fluids,traits,prices,pruned:false}
+ const prices={traits:stock.map(id=>stockPrice('traits',id)),fluids:fluids.map(id=>stockPrice('fluids',id))}
+ return {genes,fluids,traits:stock,prices,pruned:false,sale:Math.floor(rollRun()*genes.length),welcome:has(member)}
 }
-// Previously visited shops keep the original two vesicles and their price.
-const legacyVesiclePrice=8
-function priceOf(kind,index){
- if(kind!=='genes')return S.shop.prices?.[kind][index]??legacyVesiclePrice
- const id=S.shop.genes[index]
- return id==null?0:[12,20,32][tiers.indexOf(genes[base(id)].tier)]-(traitRules().discount||0)
+function shopPrice(n,sale=false){
+ return Math.floor(n*(has(lens)?4:5)/(5*(has(member)?2:1)*(sale?2:1)))
+}
+function priceOf(kind,index,original=false){
+ const id=S.shop[kind][index]
+ if(id==null)return 0
+ const n=kind==='genes'?genePrices[tiers.indexOf(genes[base(id)].tier)]:S.shop.prices?.[kind][index]??legacyVesiclePrice
+ return shopPrice(n,!original&&kind==='genes'&&S.shop.sale===index)
 }
 function purchase(kind,index){
  if(S.phase!=='shop'||busy)return
- const id=S.shop[kind][index],price=priceOf(kind,index)
+ const shop=S.shop,id=shop[kind][index],price=priceOf(kind,index)
  if(id==null||S.dna<price)return
- if(kind==='fluids'&&S.bag.length>=capacity)return inventory()
+ if(kind==='fluids'&&S.bag.length>=capacity())return inventory()
  S.dna-=price
- S.shop[kind][index]=null
- if(kind==='genes')S.deck.push(adaptedGene(id))
- else if(kind==='traits')gainTrait(id)
+ if(kind==='genes'){
+  S.deck.push(adaptedGene(id))
+  if(shop.sale===index)shop.sale=null
+ }else if(kind==='traits')gainTrait(id)
  else S.bag.push(id)
+ let replacement=null
+ if(has(lens)){
+  const exclude=shop[kind]
+  if(kind==='genes')replacement=geneChoices('Shop',shopSlots[index],exclude)[0]??null
+  else{
+   replacement=kind==='traits'?stockTrait(exclude):randomVesicle(exclude)
+   if(shop.prices)shop.prices[kind][index]=stockPrice(kind,replacement)
+  }
+ }
+ shop[kind][index]=replacement
  sound('buy');render()
 }
-function emptyShelf(type,index){
- const sold=type+' · Sold'
- if(S.dna>=legacyVesiclePrice||index!==S.shop.genes.indexOf(null))return '<div class="sold">'+sold+'</div>'
- const quip={Attack:'I only pinch the prices.',Skill:'No refunds after mitosis.',Power:'Mind the current.'}
- return `<div class="sold ledger"><span>${sold}</span>
- <svg viewBox="0 0 112 74" aria-hidden="true" stroke="#fcb28b" stroke-width="3" stroke-linecap="round">
+const crabArt=`<svg viewBox="0 0 112 74" aria-hidden="true" stroke="#fcb28b" stroke-width="3" stroke-linecap="round">
  <path d="M49 42L26 30M63 42L86 30M38 49L21 45L10 53M74 49L91 45L102 53M37 55L23 56L16 66M75 55L89 56L96 66M44 57L33 63L30 70M68 57L79 63L82 70" fill="none"/>
  <path d="M27 36Q37 29 26 14L21 23L9 12Q4 36 27 36M85 36Q75 29 86 14L91 23L103 12Q108 36 85 36" fill="#be5744"/>
  <ellipse cx="56" cy="46" rx="26" ry="16" fill="#e4764c"/>
  <path d="M45 37V24M67 37V24M51 48Q56 53 61 48" fill="none"/>
  <g fill="#0a1824"><circle cx="45" cy="23" r="6"/><circle cx="67" cy="23" r="6"/></g>
  <path d="M38 15L43 4H69L74 15Z" fill="#299c86" stroke="#b1efcc"/>
- </svg><em>“${quip[type]}”</em></div>`
+ </svg>`
+function shopkeeper(){
+ // Cosmetic seed only. Each merchant wears a different shell pattern.
+ const sample=rng(S.seed^Math.imul(S.n,7919))
+ const spots=Array.from({length:9},(_,i)=>{
+  const x=34+5.5*i,y=40+sample()*4
+  return `<circle cx="${x}" cy="${y}" r="${.6+sample()*1.2}"/>`
+ }).join('')
+ return crabArt.replace('#299c86',['#299c86','#7b549e','#345fbc'][Math.floor(sample()*3)])
+  .replace('</svg>',`<g stroke="none" fill="#ffdaa2">${spots}
+   <circle cx="44" cy="22" r="1.6"/><circle cx="66" cy="22" r="1.6"/>
+   <path d="M56 5l4 4-4 4-4-4z"/></g></svg>`)
+}
+function welcomeMember(){
+ if(!S.shop.welcome)return
+ S.shop.welcome=false;save()
+ if(!motion||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
+ const shower=document.createElement('div')
+ shower.className='shower'
+ shower.innerHTML=Array.from({length:48},(_,i)=>'<i style="left:'+i*2.1+'%;animation-delay:'+i%7*.09+'s"></i>').join('')
+ document.body.append(shower);setTimeout(()=>shower.remove(),2600)
+}
+function inspectStock(kind,i){
+ const id=S.shop[kind][i]
+ if(id==null)return
+ if(kind==='genes')return popup('Gene · '+priceOf(kind,i)+' DNA','<div class="hand">'+face(adaptedGene(id))+'</div>')
+ const [name,desc]=(kind==='traits'?traits:vesicles)[id]
+ const price=priceOf(kind,i),full=kind==='fluids'&&S.bag.length>=capacity()
+ popup(name,`<small>${kind==='traits'?traitLabel(id):fluidLabel(id)} · ${price} DNA</small>
+ <p>${keywordText(desc)}</p>
+ <div class="journal"><button class="gold" ${S.dna<price||full?'disabled':''} onclick="closeBox();purchase('${kind}',${i})">${full?'Vesicles full':S.dna<price?'Need '+(price-S.dna)+' DNA':'Confirm'}</button>
+ ${btn('Cancel','closeBox()')}</div>`)
 }
 function shopView(){
- const {genes,fluids,traits:stock=[],pruned}=S.shop,fee=prunePrice()
+ const {genes,fluids,traits:stock=[],pruned,sale,open}=S.shop,fee=prunePrice()
  const buy=(kind,i)=>{
-   const price=priceOf(kind,i)
-   return '<button onclick="purchase(\''+kind+'\','+i+')" '+(S.dna<price?'disabled':'')+'>Buy · '+price+' DNA</button>'
+  const price=priceOf(kind,i),cut=kind==='genes'&&sale===i
+  return `<button onclick="purchase('${kind}',${i})" ${S.dna<price?'disabled':''}>${cut?'<s>'+priceOf(kind,i,true)+'</s> ':''}${price} DNA</button>`
  }
- const sold='<div class="sold">Sold</div>'
- return `<section><small>Shop　·　◇ ${S.dna} DNA</small><h2 class="big">The floating market</h2><div class="prune-service">
-   <button onclick="refine('cut',${fee})" ${serviceAllowed('cut',fee)?'':'disabled'}>Prune a gene · ${fee} DNA</button>
-   <span>${pruned?'Used · Next shop '+fee+' DNA':S.deck.length<=6?'Keep at least six genes':S.dna<fee?'Need '+(fee-S.dna)+' more DNA':'Once per shop · Next prune '+(fee+15)+' DNA'}</span>
-  </div></section>
- <div class="market"><div class="shelves">${genes.map((id,i)=>'<div class="stock">'+(id==null?emptyShelf(shopSlots[i],i):face(adaptedGene(id))+buy('genes',i))+'</div>').join('')}</div>
- <div class="supplies">
- ${stock.length?'<h3>Adaptations</h3>':''}
- ${stock.map((id,i)=>id==null?sold:
-   '<div class="slot trait-stock">'+traitIcon(id)+'<section><small data-tier="'+tiers[traitInfo[id].tier].name+'">'+traitLabel(id)+'</small><h3>'+traits[id][0]+'</h3><p>'+keywordText(traits[id][1])+'</p></section>'+buy('traits',i)+'</div>').join('')}
- <h3>Vesicles · ${S.bag.length}/${capacity} carried</h3>
- ${fluids.map((id,i)=>id==null?sold:
-   '<div class="slot">'+bubble(id)+'<section><small data-tier="'+tiers[vesicles[id][5]].name+'">'+fluidLabel(id)+'</small><h3>'+vesicles[id][0]+'</h3><p>'+vesicles[id][1]+'</p></section>'+buy('fluids',i)+'</div>').join('')}
- </div></div>
- ${btn('Leave shop　›','advance()','gold')}`
+ const soon='<div class="classless" aria-label="Classless gene coming soon">'+crabArt+'<strong>Coming soon!</strong></div>'
+ const sold='<div class="sold ledger">'+crabArt+'Sold</div>'
+ const goods=(kind,id,i)=>{
+  if(id==null)return sold
+  const t=kind==='traits',[name,desc]=(t?traits:vesicles)[id]
+  const price=priceOf(kind,i),detail=name+' · '+desc
+  return `<div class="${t?'trait-stock':'fluid-stock'}"><button class="merch" data-detail="${detail}" aria-label="${detail} · ${price} DNA" onclick="inspectStock('${kind}',${i})">${t?traitIcon(id):bubble(id)}<span>${price} DNA</span></button></div>`
+ }
+ const cave=Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%101}%;${i%2?'top':'bottom'}:-10%;width:${14+i%5}%;height:${17+(i*17)%28}%;transform:rotate(${i*23%60-30}deg)"></i>`).join('')
+ return `<div class="grotto">${cave}</div>
+ <div class="till">${has(member)?'<b>✦ VALUED MEMBER ✦</b>':'<strong>Shell Exchange</strong>'}<span>◇ ${S.dna} DNA</span>
+ ${open?'':btn('Leave shop','advance()','gold')}</div>
+ ${!open?`<button class="keeper" onclick="S.shop.open=true;render()">${shopkeeper()}<strong>Browse the market ›</strong></button>`:
+ `<div class="market"><div class="shelves">${genes.map((id,i)=>`<div class="stock">${id==null?sold:face(adaptedGene(id),"inspectStock('genes',"+i+")")+buy('genes',i)+(sale===i?'<b>SALE!</b>':'')}</div>`).join('')}</div>
+ <div class="countertop">
+  ${soon}${soon}
+  <div class="supplies">${fluids.map((id,i)=>goods('fluids',id,i)).join('')}${stock.map((id,i)=>goods('traits',id,i)).join('')}</div>
+  <div class="prune-service">
+   <button onclick="refine('cut',${fee})" ${serviceAllowed('cut',fee)?'':'disabled'}>${pileArt('purge')}<strong>${pruned?'Purged':'Purge'}</strong><span>${pruned?'Used':fee+' DNA'}</span></button>
+   <button class="leave-shop" onclick="advance()"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26Q6 7 37 11L30 3M37 11L27 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Leave Shop</button>
+  </div>
+ </div></div>`}`
 }
-
 function procession(){
  if(zone()!==1&&zone()!==2)return ''
  const fish=`<path d="M0 0Q14 -13 31 -2L39 -8L37 0L39 8L31 2Q14 13 0 0Z" fill="#8ef4e1"/><circle cx="8" cy="-1" r="2" fill="#122b44"/>`
@@ -527,6 +582,7 @@ const undertow={id:15,reward:28,outcomes:['reward','trait','remove','hurt','heal
 function eventForRun(id){
  if(encounters[id]&&encounters[id].choices.every((_,i)=>eventOption(i,id).blocked))return 3
  if(bargains[id]?.upgrade&&!S.bargain&&!S.deck.some(canUpgrade))return 3
+ if(id===4&&!S.deck.some(canCopy))return 2
  if(S.dna<(minimumDNA[id]??0))return 2 // Plasmid cache
  if(id===9&&S.max<=membraneCost)return 3 // Lipid spring
  if((id===5||id===11)&&S.deck.length<=6)return 3
@@ -536,12 +592,12 @@ function eventForRun(id){
 const discoveries=[
  ['Silica reef','A vesicle glints in a thicket of glass.'],
  ['Warm current','A drifting vesicle catches on your membrane.'],
- ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=21;advance()'],
+ ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=dnaDrop(21);advance()'],
  ['Lipid spring','Build a larger, tougher membrane.','+7 max HP · Heal 7','S.max+=7;heal(7);advance()'],
- ['Symbiotic bloom','Copy a strand of your genome.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
+ ['Symbiotic bloom','Copy a non-Basic gene from your genome.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
  ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
- ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=14;advance()'],
- ['Ancestral Pool','Recover one of the four genes from your starting deck.','Explore pool','ancestralPool()'],
+ ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=dnaDrop(14);advance()'],
+ ['Ancestral Pool','Choose a Basic gene to add and gain 7 max HP.','Explore pool','ancestralPool()'],
  ['Pearl archive','Choose a rare gene for free.','Open archive','rareDiscovery()'],
  ['Thin membrane','Choose one of three rare genes.',`Trade ${membraneCost} max HP`,'rareDiscovery(membraneCost)'],
  ['Hunter’s wager','Fight an elite for its normal rewards and a guaranteed vesicle.','Accept challenge','challenge()'],
@@ -600,7 +656,7 @@ function acceptBargain(index){
  }else if(offer.trait){
   result.trait=offeredTrait()
   gainTrait(result.trait)
- }else if(offer.dna)S.dna+=offer.dna
+ }else if(offer.dna)S.dna+=dnaDrop(offer.dna)
  else if(offer.hp){S.max+=offer.hp;heal(offer.hp)}
  result.curse=offer.cost??randomCurse()
  S.deck.push(result.curse)
@@ -618,7 +674,7 @@ function bargainView(offer){
   reward=result?card(result.gene).name:'Upgrade one gene'
   detail=result?'Upgraded in your deck.':'Choose a gene from your deck.'
  }else if(offer.dna){
-  reward='+'+offer.dna+' DNA';detail='Spend at any shop.'
+  reward='+'+dnaDrop(offer.dna)+' DNA';detail='Spend at any shop.'
  }else{
   reward='+'+offer.hp+' max HP';detail='Heal '+offer.hp+' HP.'
  }
@@ -641,14 +697,14 @@ function resolveUndertow(){
  const outcomes=undertow.outcomes
  S.tideResult=outcomes[Math.floor(rollRun()*outcomes.length)]
  switch(S.tideResult){
-  case 'reward':S.dna+=undertow.reward;break
+  case 'reward':S.dna+=dnaDrop(undertow.reward);break
   case 'trait':
    S.tideTrait=adaptationChoices(false)[0]
    gainTrait(S.tideTrait)
    break
   case 'remove':break
   case 'hurt':
-   S.tideDamage=Math.ceil(S.max/10)
+   S.tideDamage=Math.floor(S.max/10)
    loseHP(S.tideDamage)
    if(!S.hp)S.phase='lost'
    break
@@ -724,7 +780,7 @@ function tideWheel(spinning){
 function tideView(spinning=false){
  const trait=traits[S.tideTrait],affliction=curseOf(S.tideCurse??curse.dead)
  const messages={
-  reward:`You surfaced with ${undertow.reward} DNA.`,
+  reward:`You surfaced with ${dnaDrop(undertow.reward)} DNA.`,
   trait:trait&&`<strong>${trait[0]}</strong> · ${traitLabel(S.tideTrait)} · ${keywordText(trait[1])}`,
   remove:'The current pulls a gene loose. Choose one to remove.',
   hurt:`The current tore your membrane. You lost ${S.tideDamage??8} HP.`,
@@ -816,10 +872,15 @@ encounter(3,'The toll keeper','A pale ribbon of muscle blocks the trench. It tas
  {trait:1,dna:-15,heal:15},{guard:16,energy:1})
 encounter(3,'Cradle of salt','Soft crystals grow between the segments of an ancient shell.',
  {gene:'Skill',tier:2},{trait:0,max:6})
-encounter(0,'First impressions','A chalk wall holds the shape of your earliest membrane.',{basic:'Upgrade'},{basic:'Add'})
+encounter(0,'First impressions','A chalk wall holds the shape of your earliest membrane.',{basic:'Upgrade'},{basic:'Add',dna:30})
 encounter(1,'Skin of salt','The salt draws an old pattern from your shell.',{basic:'Remove'},{basic:'Upgrade'})
 encounter(2,'Fossil exchange','Trade a primitive strand for a new adaptation to the dark.',{basic:'Trade'},{basic:'Remove'})
 encounter(3,'Origin spring','A warm eddy echoes your first division.',{basic:'Upgrade'},{basic:'Trade'})
+const hiddenEvolution=20+Object.keys(encounters).length
+const corruptedEvolution=hiddenEvolution+1
+sharedEvents.push(hiddenEvolution,corruptedEvolution)
+encounters[hiddenEvolution]={title:'Hidden Evolution',story:'A closed shell hides each adaptation. Choose a rarity or swim on.',choices:[24,34,44].map((price,trait)=>({trait,hidden:true,dna:-price}))}
+encounters[corruptedEvolution]={title:'Corrupted Evolution',story:'Each adaptation carries a removable curse.',choices:[curse.husk,curse.brittle,curse.bleed].map((curse,trait)=>({trait,curse}))}
 const eventPools=localEvents.map(ids=>[...ids,...sharedEvents])
 
 // An offer has its own deterministic stream. Viewing, leaving or resuming
@@ -827,17 +888,20 @@ const eventPools=localEvents.map(ids=>[...ids,...sharedEvents])
 function eventOption(index,event=S.event){
  const choice=encounters[event]?.choices[index]
  if(!choice)return
- const {dna=0,max=0,hp=0,heal:restore,fluid,cleanse,trait,gene,tier,enhanced,guard,energy,draw,curse}=choice
+ const dna=dnaDrop(choice.dna||0)
+ const {max=0,hp=0,heal:restore,fluid,cleanse,trait,gene,tier,enhanced,guard,energy,draw,curse}=choice
  const random=rng(Math.imul(S.seed^S.n,2654435761)^Math.imul(event,9173)^index)
  const parts=[]
  let blocked='',detail='',id
  if(dna<0&&S.dna<-dna)blocked='Need '+(-dna)+' DNA'
  if(S.max+max<=0||S.hp<=hp)blocked='Not enough HP'
- if(fluid!=null&&S.bag.length>=capacity)blocked='Vesicles full'
- if(cleanse&&!S.deck.some(curseOf))blocked='No curse'
+ if(fluid!=null&&S.bag.length>=capacity())blocked='Vesicles full'
+ if(cleanse&&!S.deck.some(removableCurse))blocked='No curse'
  if(trait!=null){
-  id=adaptationChoices(false,trait,random)[0]
+  const pool=availableTraits(trait)
+  id=pool[Math.floor(random()*pool.length)]
   if(id==null)blocked='No '+tiers[trait].name+' adaptations left'
+  else if(choice.hidden)parts.push('Random '+traitGrade(trait)+' adaptation')
   else{parts.push(traitLabel(id)+' · '+traits[id][0]);detail=traits[id][1]}
  }
  if(choice.basic){
@@ -845,12 +909,12 @@ function eventOption(index,event=S.event){
   const candidates=S.deck.filter(id=>geneOf(id).effects.basic&&(op!=='Upgrade'||canUpgrade(id)))
   const strand=candidates[Math.floor(random()*candidates.length)]
   if(op!=='Add'&&(strand==null||op==='Remove'&&S.deck.length<=1))blocked='No eligible Basic'
-  id=op==='Add'?adaptedGene(starters[S.kind].main):strand
-  parts.push(op+' Basic'+(id!=null?' · '+card(id).name:''))
+  id=op==='Add'?adaptedGene(Object.values(starters[S.kind])[Math.floor(random()*4)]):strand
+  parts.push(op==='Add'?'Add 1 random Basic '+card(id).type+(upgraded(id)?' +':''):op+' Basic'+(id!=null?' · '+card(id).name:''))
   if(op==='Trade'){
    const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&g.tier===tiers[1])
    const result=adaptedGene(pool[Math.floor(random()*pool.length)].id)
-   return {choice,blocked,id,result,title:parts.join(''),detail:'Receive '+card(result).name}
+   return {choice,blocked,id,result,title:parts.join(''),detail:'Receive 1 random Uncommon '+card(result).type+(upgraded(result)?' +':'')}
   }
  }
  if(gene){
@@ -859,13 +923,12 @@ function eventOption(index,event=S.event){
   const baseID=pool[Math.floor(random()*pool.length)].id
   id=enhanced?baseID+upgradeOffset:adaptedGene(baseID)
   const c=card(id)
-  parts.push(c.tier.name+' '+c.type+' · '+c.name)
-  detail=c.cost+' energy · '+c.text
+  parts.push('1 random '+c.tier.name+' '+c.type+(upgraded(id)?' · Upgraded':''))
  }
  if(guard||energy||draw)parts.push('Next fight · '+[guard&&'+'+guard+' Guard',energy&&'+'+energy+' energy',draw&&'Draw '+draw+' extra'].filter(Boolean).join(', '))
  if(restore)parts.push('Heal '+restore)
  if(fluid!=null){parts.push(fluidLabel(fluid)+' · '+vesicles[fluid][0]+' vesicle');detail=vesicles[fluid][1]}
- if(cleanse)parts.push('Remove first curse'+(blocked?'':' · '+curseOf(S.deck.find(curseOf)).name))
+ if(cleanse)parts.push('Remove first curse'+(blocked?'':' · '+curseOf(S.deck.find(removableCurse)).name))
  if(max)parts.push((max>0?'+':'')+max+' max HP'+(max>0?' and HP':''))
  if(dna)parts.push((dna>0?'+':'')+dna+' DNA')
  if(hp)parts.push('Lose '+hp+' HP')
@@ -889,10 +952,10 @@ function chooseEvent(index){
   else S.deck[slot]=c.basic==='Upgrade'?id+upgradeOffset:option.result
  }
  if(c.gene)S.deck.push(id)
- if(c.cleanse)S.deck.splice(S.deck.findIndex(curseOf),1)
+ if(c.cleanse)S.deck.splice(S.deck.findIndex(removableCurse),1)
  if(c.fluid!=null)S.bag.push(c.fluid)
  if(c.curse)S.deck.push(c.curse)
- S.dna+=c.dna||0
+ S.dna+=dnaDrop(c.dna||0)
  if(c.hp)loseHP(c.hp)
  S.max+=c.max||0
  heal(Math.max(0,c.max||0)+(c.heal||0))
@@ -901,6 +964,7 @@ function chooseEvent(index){
   for(const key of Object.keys(S.prepared))S.prepared[key]+=c[key]||0
  }
  advance()
+ if(c.hidden&&document.createElement)popup('Adaptation gained',traitRow(id))
 }
 function encounterView({title,story,choices}){
  const actions=choices.map((_,i)=>{
@@ -922,5 +986,5 @@ function eventView(){
  let details=''
  if(S.event===9)details=`<p>HP after trade · ${Math.min(S.hp,S.max-membraneCost)} / ${S.max-membraneCost}</p>`
  return head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}</section>
- ${S.sample!=null?sampleReward():btn(action,fn,'gold')}${btn('Leave event','advance()')}`
+ ${S.sample!=null?sampleReward():btn(action.replace(/Gain (\d+) DNA/,(_,n)=>'Gain '+dnaDrop(+n)+' DNA'),fn,'gold')}${btn('Leave event','advance()')}`
 }

@@ -890,3 +890,90 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
  .rail .pile,.rail .spent,.rail .banished,.rail #energy,.rail .gold{grid-row:1}
  .rail .banished{transform:translateY(calc(-100% - 5px))}
 }
+
+/* Shell Exchange. The same tracks remain in place when a purchase sells out. */
+#game[data-scene=shop]{height:100dvh;min-height:0;padding:6px 2vw 44px;gap:1.2vh;justify-content:flex-start;isolation:isolate}
+#game[data-scene=shop] header{position:static;width:100%;margin:0;padding:0;min-height:0;flex:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;font-size:13px}
+#game[data-scene=shop] header>small,#game[data-scene=shop] header>.adaptations{display:none}
+body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right:0;left:0;margin:0;padding:0;justify-content:center}
+.grotto,.shower{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.grotto{background:radial-gradient(ellipse at 48% 37%,#4fffe735,#02526166 35%,#041323ce 76%)}
+.grotto i{position:absolute;border-radius:38% 66% 36% 75%;background:radial-gradient(ellipse at 33% 6%,#255267,#08182d 65%);border:3px solid #183d50;box-shadow:0 0 2em #010916,inset -1em -2em 2em #010d1b}
+.keeper{margin:auto;border:none;background:radial-gradient(ellipse,#20ffba29,transparent 68%);color:var(--gold);font:clamp(20px,4vh,40px) Georgia}
+.keeper svg{display:block;width:min(65vw,58vh);margin:auto;filter:drop-shadow(0 15px 12px #02091b99)}
+@media(prefers-reduced-motion:no-preference){body:not(.still) .keeper svg{animation:float 4s infinite}}
+.till{display:flex;align-items:center;justify-content:center;gap:2vw;color:var(--gold);font-size:clamp(14px,2.2vh,22px)}
+.till b{background:linear-gradient(#fff5c0,#e7a847);color:#50230f;padding:.35em .95em;clip-path:polygon(0 0,100% 0,95% 50%,100% 100%,0 100%,5% 50%);font:bold .86em Georgia}
+.till button{min-width:0;padding:.55em .9em;font-size:.94em}
+
+.shower{z-index:20}
+.shower i{position:absolute;top:-12px;width:6px;height:11px;background:#ffd661;animation:confetti 1.9s ease-in forwards}
+.shower i:nth-child(3n){background:var(--h)}
+@keyframes confetti{to{transform:translate(-3vw,108vh) rotate(570deg) rotateY(500deg)}}
+#game .market{flex:1;min-height:0;width:min(96vw,1370px);display:grid;grid-template-rows:minmax(0,1fr) clamp(110px,29vh,280px);gap:1.4vh;align-items:stretch;max-height:730px;margin:auto}
+#game .market :is(.shelves,.countertop,.supplies){display:grid;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:min(.8vw,1vh)}
+
+#game .stock{position:relative;display:grid;width:100%;height:100%;grid-template-rows:minmax(0,1fr) auto;gap:4px}
+#game .stock>b{position:absolute;right:-2px;top:36%;background:#ef5940;color:white;font-weight:800;padding:.22em .5em;transform:rotate(8deg);box-shadow:0 2px 6px #0008;pointer-events:none}
+#game .stock:has(s)>button:last-of-type{background:#84291f;color:#fff1b3;opacity:1}
+.stock s{color:#ffb59e;font-weight:400}
+#game .stock .card{height:100%;min-height:0;font-size:clamp(12px,min(1.25vw,2.05vh),18px);cursor:zoom-in;padding:.65em .4em;gap:.32em}
+#game .stock .art{height:36%;flex:1 1 36%;min-height:0}
+#game .market .sold{grid-row:span 2;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;min-height:0;height:100%;padding:0}
+#game .supplies .sold{grid-row:auto}
+#game .market .sold svg{height:55%;max-width:70%}
+
+#game .countertop .supplies{grid-column:span 3;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;min-height:0}
+.countertop .classless,.countertop .prune-service button{display:flex;align-items:center;flex-direction:column;justify-content:center;color:var(--gold);gap:.3em}
+.countertop .classless{border:1px dashed #82eece70;border-radius:.7em;background:#0416258c;font:clamp(14px,1.6vw,24px) Georgia;min-height:0}
+.classless svg{width:80%;max-height:60%;transform:rotate(-6deg)}
+.classless+.classless svg{transform:rotate(6deg)}
+.countertop .prune-service{display:grid;width:100%;grid-template-rows:minmax(0,1.6fr) minmax(0,1fr);margin:0;gap:.3vh;align-items:stretch;justify-content:stretch;font-size:clamp(12px,1.15vw,17px)}
+.countertop .prune-service button{min-width:0;min-height:0;padding:2px;border:none;background:transparent;font-weight:600}
+.countertop .prune-service svg{width:100%;height:55%;min-height:0}
+.countertop .prune-service .leave-shop{color:var(--h)}
+.countertop .prune-service span{color:var(--gold);white-space:nowrap}
+.countertop .prune-service button:disabled{opacity:.7}
+#game .supplies>div{width:100%;min-height:0}
+#game .merch{background:none;border:0;box-shadow:none;height:100%;width:100%;padding:4px;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:6px;color:var(--gold);font-size:14px}
+#game .merch svg{width:88%;height:62%;fill:#347876;stroke:#9bfdec;stroke-width:1}
+#game .merch .bubble{height:54%;width:auto}
+#game .merch:focus-visible{outline:2px solid var(--gold)}
+#game .merch:hover{filter:brightness(1.24)}
+#game .merch span{text-shadow:0 1px 4px #020a16;white-space:nowrap;font-weight:600}
+#game .stock button:not(.card){min-height:32px;padding:.43em;font-weight:600;font-size:14px;color:var(--gold)}
+@media(max-width:720px),(max-height:500px){
+ #game[data-scene=shop]{gap:5px;padding:4px 1vw 42px}
+ #game[data-scene=shop] header{font-size:11px;gap:3px;justify-content:center}
+ #game[data-scene=shop] header>div{position:static;width:auto;display:flex;align-items:center;font-size:0;gap:4px}
+ #game[data-scene=shop] header button{font-size:11px;min-height:28px;padding:4px}
+ .till{font-size:12px;gap:1vw;flex-wrap:wrap}
+ .till button{min-height:30px;padding:4px 7px}
+ .till strong{display:none}
+ #game .market{gap:5px;max-height:none;grid-template-rows:minmax(0,1fr) clamp(91px,24vh,184px)}
+ #game .stock button:not(.card),#game .merch{font-size:11px;padding:2px;min-height:26px}
+ .countertop .prune-service,.countertop .classless{font-size:11px}
+ .countertop .prune-service button{gap:0;line-height:1.05}
+ #game .merch{gap:2px}
+ #game .merch .bubble{max-width:85%;height:auto;width:min(82%,4.7vh)}
+ #game .merch svg{height:61%;max-width:84%}
+ #game .stock .card{padding:6px;font-size:11px;gap:2px}
+ #game .stock .card strong{font-size:12px}
+ #game .stock>b{font-size:10px}
+}
+@media(max-width:720px) and (orientation:portrait){
+ #game .market .shelves{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .till b{font-size:10px;padding:.4em .65em}
+}
+@media(max-height:440px),(max-width:720px) and (max-height:735px){
+ #game .stock .card span{line-height:1.13;min-height:0}
+ #game .stock .card small{display:none}
+ #game .stock .card .art{max-height:30%}
+ #game .stock>b{top:38%}
+ #game .stock .card{padding:3px}
+ #game .stock .card .art{flex:1 1 26%}
+ #game .merch{gap:0}
+ #game .merch .bubble{height:auto;width:min(78%,5.8vh)}
+}
+
+@media(max-height:355px){#game .stock .card span{display:none}}

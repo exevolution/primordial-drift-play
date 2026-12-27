@@ -94,12 +94,13 @@ function eliteGroup(region,id){
  const escort=({42:1,44:6,48:0,46:2,25:0,29:1})[id]
  return escort==null?[id]:[id,region.residents[escort]]
 }
-const firstEliteStep=version=>version<9?4:version===9?5:6
-function eliteChance(depth){return depth>=1 ? 0.12 : 0.08}
+const firstEliteStep=(version=runVersion)=>version>=13||version<9?4:version===9?5:6
+// Account for lost eligibility after an Elite so realized frequency rises by ~60%.
+function eliteChance(depth){return depth>=1 ? 0.1335 : 0.08}
 function rollRoomType(choices,run,roll){
  // Older save links need the original weighted roll and random stream.
  if((run.version??11)>=11&&choices.some(([type])=>type==='elite')){
-  const chance=eliteChance(run.depth)
+  const chance=run.version<13&&run.depth?0.12:eliteChance(run.depth)
   if(roll<chance)return 'elite'
   // Reuse the remainder of this roll for the other legal room types.
   roll=(roll-chance)/(1-chance)
@@ -179,11 +180,12 @@ function roomOutcome(streak,roll){
 }
 function treasure(){
  S.treasureDNA=rollRun()<.5?5+zone()+Math.floor(rollRun()*(11-zone())):0
+ S.treasureDNA=dnaDrop(S.treasureDNA)
  S.dna+=S.treasureDNA
  S.rank='Hunt'
  offerAdaptation()
 }
-const floorBoss=()=>S.waters[floorEnd(zone())-1][0].ids[0]
+const floorBoss=()=>S.secondBoss?S.id:S.waters[floorEnd(zone())-1][0].ids[0]
 const nodeNames={treasure:"Treasure",rare:'Rare discovery',hunt:'Hunt',elite:'Elite combat',find:'Event',camp:'Thermal Spring',shop:'Shop',boss:'Boss'}
 const nodeShapes={
  treasure:'M2 10l3-6h14l3 6v10H2z M2 10h20 M10 10v4h4v-4',
