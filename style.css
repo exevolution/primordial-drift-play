@@ -762,7 +762,11 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
  #game .play-strip{top:70%;height:var(--mini)}
 }
 @media(max-height:520px){#game .play-strip{--mini:72px;height:65px}}
-.resolving :is(header,.rail){pointer-events:none;opacity:.82}
+.resolving :is(header,.rail .pile-button){pointer-events:none;opacity:.82}
+.resolving .rail{opacity:1;position:relative;z-index:5;pointer-events:none}
+.resolving .end-turn{pointer-events:auto}
+.rail .end-turn:disabled{cursor:wait;background:#163b49;color:#ffda92;border-color:#ffda92}
+#game:has(.end-turn:disabled) .hand .card{cursor:wait;opacity:.58}
 .queued,.swept{outline:2px solid #f9dc94;filter:saturate(.4)}
 .vesicle-membrane{display:grid;place-items:center;position:relative}
 .vesicle-membrane::after{content:"";position:absolute;inset:0;margin:auto;max-width:100%;height:100%;aspect-ratio:1;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 28% 31%,#bcffa4 2%,#6bd76588 4%,transparent 7%),radial-gradient(circle at 78% 72%,#9aff7c 3%,transparent 6%),#62ff9222;box-shadow:inset 0 0 16px #8eff9d66;animation:vesicle-orbit 5s linear infinite}

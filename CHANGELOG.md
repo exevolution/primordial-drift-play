@@ -4,6 +4,10 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.3 Alpha · 2026-12-26
+
+- Tap End Turn or press E while genes resolve to queue the end of your turn. The button shows “End pending” and locks new plays. Queued genes and their triggered effects finish before the enemy acts once. Winning the fight cancels the request.
+
 ## v0.7.2 Alpha · 2026-12-26
 
 - Draw sits on the left. Exhaust sits above Discard at the far right. Tap a pile to inspect it. Card movement leaves short trails. Contaminations arrive together and the gene-added notice fades at screen center.

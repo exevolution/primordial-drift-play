@@ -344,7 +344,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.2 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.3 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -560,7 +560,7 @@ function draw(energyLoss=0,drawLoss=0){
    present(batch.filter(e=>!e.kind.startsWith('Draw ')&&e.kind!=='Start energy'),()=>{},false)
  }else{render();deal()}
 }
-let journal=null,playing=null,previewing=false,resolving=false,manual=[],serial=0
+let journal=null,playing=null,previewing=false,resolving=false,endPending=false,manual=[],serial=0
 function emit(kind,amount,foe=null,details={}){
  if(!previewing&&(details.hpLoss||kind==='Heal'))soundtrack.health(S,foe)
  if(previewing&&forecastLog&&details.hpLoss)forecastLog.push({kind,target:foe?S.group.indexOf(foe):-1,...details})
@@ -951,7 +951,7 @@ function chooseHand(action,callback,abort){
  window.pickHand=i=>finish(()=>callback(i))
 }
 function play(i){
- if(busy||S.phase!=='fight'||S.hand[i]==null||manual.some(q=>q.i===i))return
+ if(busy||endPending||S.phase!=='fight'||S.hand[i]==null||manual.some(q=>q.i===i))return
  const c=card(S.hand[i],true),error=blocked(c)||(c.cost>availableEnergy()?'Energy already queued':'')
  if(error){sound('error');return flash(error)}
  cancelAim()
@@ -962,7 +962,7 @@ function play(i){
 // Keep the clicked DOM node alive until the browser dispatches the tap.
 let combatPointer=null,afterTap=null
 document.addEventListener('pointerdown',e=>{
- if(resolving&&e.target.closest('.hand,.arena'))combatPointer=e.pointerId
+ if(resolving&&!endPending&&e.target.closest('.hand,.arena,.end-turn'))combatPointer=e.pointerId
 },true)
 function finishTap(e){
  if(combatPointer!==e.pointerId)return
@@ -981,7 +981,12 @@ function restoreAim(){
 }
 function drainPlays(){
  const q=manual.shift()
- if(!q)return restoreAim()
+ if(!q){
+  if(!endPending)return restoreAim()
+  // Consume the request before calling the ordinary turn resolver, even in instant mode.
+  endPending=false
+  return end()
+ }
  const {i,target:index}=q
  if(index!=null&&S.group[index]?.eh>0)aim(index)
  if(S.hand[i]==null||index!=null&&!(S.group[index]?.eh>0)||blocked(card(S.hand[i],true))){
@@ -1026,10 +1031,9 @@ function drainPlays(){
      carryAim=picked?.i??null
      resolving=false
      if(document.createElement)root.classList.remove('resolving')
-     if(!S.hp||!alive().length)manual=[]
+     if(!S.hp||!alive().length){manual=[];endPending=false}
      check()
-     if(manual.length)drainPlays()
-     else restoreAim()
+     drainPlays()
    }
    present(batch,()=>{
      if(combatPointer==null)finish()
@@ -1181,7 +1185,18 @@ function expireRinse(){
  for(const pile of ['hand','spent','pile','banished','incomingCards'])S[pile]=S[pile].filter(id=>id!==rinse)
 }
 function end(){
- if(resolving||busy||S.phase!=='fight')return
+ if(endPending||busy||S.phase!=='fight'||!S.hp||!alive().length)return
+ if(resolving){
+  endPending=true
+  carryAim=null
+  cancelAim()
+ }
+ const button=document.createElement&&$('.end-turn')
+ if(button){
+  button.disabled=true
+  button.textContent=endPending?'End pending':'Enemy turn'
+ }
+ if(endPending)return
  busy=true;journal=[];phaseBanner('Enemy')
  cancelAim();sound('turn')
  if(S.kind===0)S.power=Math.min(S.power,S.rules.keepMass||0)
@@ -1639,7 +1654,7 @@ function suggestTarget(i){
   ' · Guard '+p.guard+(p.cost?' · '+(p.cost>0?'−':'+')+Math.abs(p.cost)+' HP':'')+' · Next volley −'+p.loss+' HP'
 }
 function selectGene(i,restored=false){
- if(busy||S.phase!=='fight'||S.hand[i]==null||S.hp<=0||!alive().length||manual.some(q=>q.i===i))return
+ if(busy||endPending||S.phase!=='fight'||S.hand[i]==null||S.hp<=0||!alive().length||manual.some(q=>q.i===i))return
  const same=picked?.i===i
  cancelAim();hideTip()
  if(same)return sound('back')
@@ -1731,7 +1746,7 @@ function battleView(){
  ${dress.has(S.kind)?'<div class="dressed">'+cell(S.kind,h)+regalia(S.kind)+'</div>':cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max,S.guard,plan,-1)}<div class="icons">${statuses()}</div></div>
  <div class="turn"><small>Turn ${S.turn}${pressure?'<span class="pressure">'+pressure+'</span>':''}</small><div aria-live="polite"><strong class="incoming">${total} incoming${penalty.loss?' · Lose '+penalty.loss+' HP':''}</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
  <div class="lineup">${lineup}</div></div>
- <div class="rail">${pileButton('pile','Draw')}<strong id="energy">ϟ ${availableEnergy()}</strong>${btn('End turn　›','end()','gold')}${pileButton('spent','Discard')}${pileButton('banished','Exhaust')}</div>
+ <div class="rail">${pileButton('pile','Draw')}<strong id="energy">ϟ ${availableEnergy()}</strong><button class="gold end-turn" aria-live="polite" onclick="end()" ${endPending?'disabled':''}>${endPending?'End pending':'End turn　›'}</button>${pileButton('spent','Discard')}${pileButton('banished','Exhaust')}</div>
  <div class="hand" style="--count:${Math.max(5,S.hand.length)}">${S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')||btn('Draw a new hand　›','end()')}</div>`
 }
 function info(){
