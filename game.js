@@ -377,7 +377,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.10</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.11</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -1330,7 +1330,7 @@ function end(){
  const retained=[]
  const cards=motion&&document.createElement?document.querySelectorAll('.hand .card'):[]
  for(const [i,id] of S.hand.entries()){
-  const exhaust=id===corruption||id===970||contaminant(id)?.once||id===curse.husk||id===curse.ballast
+  const exhaust=id===corruption||id===970||contaminant(id)?.once||id===curse.husk||id===curse.ballast||card(id).ethereal
   const pile=exhaust?S.banished:geneOf(id).effects.retain?retained:S.spent
   pile.push(id)
   if(cards[i]&&pile!==retained)transferCard(id,exhaust?'banished':'spent',cards[i].getBoundingClientRect())

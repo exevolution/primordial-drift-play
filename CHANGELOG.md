@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.11 Alpha · 2026-12-28
+
+- Chain Reaction costs 3 energy at both levels. The base Power is Ethereal. Upgrading removes Ethereal.
+- Incubate applies 4 Toxin each turn to one random living prey. Incubate+ applies 5 and remains Innate.
+- Hide in Silt costs 2 and grants 12 Guard (18 upgraded) now, with no delayed Guard. It keeps Retain.
+- Wet Whip costs 2 and deals 5 damage three times (four upgraded). Wet Whip and Afterglow now Retain.
+
 ## v0.7.10 Alpha · 2026-12-28
 
 - Added button name tooltips and shortened the Energy tooltip to available energy and energy per turn.

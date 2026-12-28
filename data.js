@@ -117,7 +117,7 @@ pool(0, 0, "Attack", [
  ["Tidal Slap",1,{hit:[6,8],area:true}],
  ["Digest",1,{hit:[6,9],add:1}],
  ["Bite",1,{hit:[10,14]}],
- ["Wet Whip",1,{hit:3,hits:[3,4]}],
+ ["Wet Whip",2,{hit:5,hits:[3,4],retain:true}],
  ["Plunge",2,{hit:[18,24]}],
  ["Hooked Arm",1,{hit:[5,7],weak:2}],
  ["Razor Fold",0,{hit:[3,5],pierce:true,impulse:[1,2]}],
@@ -243,7 +243,7 @@ pool(1, 1, "Attack", [
  ["Late Afternoon",1,{hit:[5,8],by:"used"}],
  ["Sunburn",0,{hit:[14,20],innate:true,once:true}],
  ["Dawn Spiral",2,{hit:[4,6],hits:3,add:4}],
- ["Afterglow",1,{hit:[6,9],by:"surplus"}],
+ ["Afterglow",1,{hit:[6,9],by:"surplus",retain:true}],
  ["Luminous Echo",1,{hit:[8,10],recover:true,nextDraw:1}],
  ["Magnetic Storm",1,{hit:[3,4],hits:3,by:"lit",draw:1}]
 ])
@@ -329,7 +329,7 @@ pool(2, 0, "Skill", [
  ["Rot",1,{add:[6,8]}],
  ["Baffle",1,{sap:[2,3],block:6}],
  ["Feint",1,{block:[5,8],expose:2}],
- ["Hide in Silt",1,{block:[6,9],nextGuard:4,retain:true}]
+ ["Hide in Silt",2,{block:[12,18],retain:true}]
 ])
 pool(2, 1, "Attack", [
  ["Constrict",0,{hit:[14,20],innate:true,once:true}],
@@ -364,7 +364,7 @@ pool(2, 1, "Skill", [
  ["Shed Coat",1,{block:[7,10],randomBurn:[true,false],purgeHand:1}]
 ])
 pool(2, 1, "Power", [
- ["Incubate",1,{rule:"incubate",innate:[false,true],amount:[4,6]}],
+ ["Incubate",1,{rule:"incubate",innate:[false,true],amount:[4,5]}],
  ["Alkaloid Skin",1,{rule:"dexterity",amount:[2,3]}],
  ["Spore Vent",1,{rule:"mistTurn",amount:[2,3]}],
  ["Nerve Lattice",1,{rule:"debuffGuard",amount:[3,5]}],
@@ -391,7 +391,7 @@ pool(2, 2, "Skill", [
 ])
 pool(2, 2, "Power", [
  ["Contagion",1,{rule:"spread",amount:[50,100]}],
- ["Chain Reaction",[2,1],{rule:"chain",amount:1}],
+ ["Chain Reaction",3,{rule:"chain",amount:1,ethereal:[true,false]}],
  ["Fever Cycle",2,{rule:"toxinAmp",amount:[1,2]}],
  ["Venom Engine",2,{rule:"poisonEnergy",amount:[1,2]}],
  ["Carrion Cloud",1,{rule:"deathMist",amount:[4,7]}],
@@ -711,6 +711,7 @@ function geneText(c,resolved=false,markup=false){
  if(c.rule)text.push(powerTexts[c.rule](c.amount,stat).slice(0,-1))
  if(c.innate)text.push('Innate')
  if(c.innate&&!c.rule)text.push('Exhaust')
+ if(c.ethereal)text.push('Ethereal')
  if(c.retain)text.push('Retain')
  if(!resolved&&!c.boosted&&!c.scaled){
   if(bonus)text.push('+'+bonuses[bonus][0])

@@ -210,12 +210,16 @@ function trigger(handlers,trace=true){
   }else if(intrinsic[key])apply(intrinsic[key],slot)
   else apply(typeof key==='string'?bossRules[key]:traitInfo[key].rules,slot,true)
  }
+ let hasIncubate=false
  for(const id of activePowers()){
   const {rule,amount}=genes[base(id)].effects
   if(!handlers[rule])continue
   const n=Array.isArray(amount)?amount[+upgraded(id)]:amount
   if(remaining[rule]>=n)apply({[rule]:n},-1,true)
+  if(rule==='incubate')hasIncubate=true
  }
+ // Only Incubate supplies this rule. A saved +6 total must not roll another target after the +5 change.
+ if(hasIncubate)delete remaining.incubate
  apply(remaining)
 }
 function onEffect(fn,enabled){
