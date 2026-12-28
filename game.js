@@ -1362,7 +1362,7 @@ function claimGene(i){
 }
 function openReward(kind){
  if(busy||S.phase!=='reward'||!S.rewards?.[kind])return
- if(kind==='gene')popup('Choose a card','<div class="hand loot reward-picks">'+S.choices.map((id,i)=>face(id,'claimGene('+i+')')).join('')+'</div>'+btn('Skip','closeBox()','skip-draft'))
+ if(kind==='gene')popup('Choose a gene','<div class="hand loot reward-picks">'+S.choices.map((id,i)=>face(id,'claimGene('+i+')')).join('')+'</div>'+btn('Skip','closeBox()','skip-draft'))
  if(kind==='adaptation')popup('Adaptation','<div class="reward-adapt">'+adaptationView()+'</div>')
 }
 function rewardWindow(){

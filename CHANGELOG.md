@@ -6,7 +6,7 @@ Browser releases are listed newest first. Dates use Pacific time.
 
 ## v0.7.6 Alpha · 2026-12-27
 
-- Pick combat rewards in any order. Skip closes the gene draft. Skip rewards forfeits remaining items. Neither heals you. Sugar Capsule offers a separate exchange for 7 HP.
+- Pick combat rewards in any order. Skip closes the “Choose a gene” draft. Skip rewards forfeits remaining items. Neither heals you. Sugar Capsule offers a separate exchange for 7 HP.
 - Adaptations appear below the header in acquisition order. Use the arrows to browse long collections. Shared triggers resolve adaptations before Powers and card effects.
 - New runs begin with Contractile Core, Solar Stigma or Venom Pore. Floor 1 bosses can offer an upgrade that replaces your starter.
 - The third shop slot has a 50% chance to offer an available shop exclusive, including on Vacuole Lens restocks.
