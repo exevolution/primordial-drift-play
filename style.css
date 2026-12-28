@@ -1276,3 +1276,46 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
  .drift-leave{grid-column:2;grid-row:3;padding-top:6px}
  .drift-menu .retire{grid-column:1;grid-row:3;margin:auto}
 }
+
+/* Keep the run controls in a single band, including in the shop. */
+#game[data-scene] header.run-bar{
+ display:grid;grid-template-columns:auto auto auto auto minmax(0,1fr) auto auto;
+ align-items:center;justify-items:center;gap:clamp(6px,1.6vw,30px);
+ padding:5px 2vw;font-size:clamp(13px,1.1vw,19px);font-variant-numeric:tabular-nums;
+ background:linear-gradient(180deg,#04101df5,#061b28e8)
+}
+.run-bar :is(.run-hp,.run-dna,.session){display:flex;align-items:center;gap:.3em;white-space:nowrap}
+.run-bar .run-hp i{font:normal 1.4em/1 Georgia;color:#ff7980}
+.run-bar .run-dna{color:var(--gold)}
+.run-bar .run-dna svg,.run-bar .session svg{width:1.35em;height:1.35em}
+.run-bar .run-location{font:1.22em Georgia,serif;color:#a4f8e4;text-wrap:balance}
+.run-location span{display:inline-block;font:600 .7em/1.3 'Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffdf9d;margin-left:.65em}
+#game header.run-bar :is(.route-icon,.genome-icon){position:relative;display:grid;place-items:center;width:clamp(38px,3.5vw,54px);height:clamp(38px,3.5vw,54px);padding:0;background:transparent;border:1px solid transparent}
+#game header.run-bar :is(.route-icon,.genome-icon):is(:hover,:focus-visible){background:#74e2dc1c;border-color:#9ee6d588}
+.route-icon svg{width:84%}
+.genome-icon svg{position:absolute;height:110%}
+.genome-icon span{position:absolute;bottom:0;right:-2px;background:#021321;border:1px solid #89c7ce;border-radius:6px;padding:0 3px;font:600 11px/1.25 system-ui}
+@media(max-width:850px),(max-height:500px){
+ #game[data-scene] header.run-bar{gap:6px;padding:3px 1vw;font-size:12px}
+ #game header.run-bar .session{padding:5px 8px}
+ #game header.run-bar :is(.route-icon,.genome-icon){width:36px;height:36px}
+ #game header.run-bar .vial-bar{--slot:29px}
+}
+@media(max-width:660px){
+ #game[data-scene] header.run-bar{grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-rows:20px 20px;gap:0 1vw;padding:4px 1vw}
+ .run-bar>:is(button,.vial-bar,.run-location){grid-row:1/3}
+ .run-bar .run-hp,.run-bar .run-dna{grid-column:2;justify-self:start;gap:2px}
+ .run-bar .run-dna{grid-row:2}
+ .run-bar .run-hp i,.run-bar .run-dna svg{width:14px;font-size:15px}
+ .run-bar .session span,.run-bar .run-dna span{display:none}
+ .run-bar .run-location{font-size:1.05em;line-height:1.08}
+ .run-location span{display:block;font-size:10px;margin:2px 0 0}
+}
+@media(max-width:370px){
+ #game[data-scene] header.run-bar{font-size:11px;gap:0 2px}
+ #game header.run-bar .vial-bar{--slot:24px}
+ #game header.run-bar .session{padding:4px}
+ #game header.run-bar :is(.route-icon,.genome-icon){width:31px}
+}
+
+#tip.brief-tip{width:max-content;max-width:min(90vw,300px);padding:.42em .75em;font-size:13px;border-radius:8px;overflow-wrap:anywhere}

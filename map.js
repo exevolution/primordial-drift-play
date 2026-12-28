@@ -310,7 +310,7 @@ function chart(overlay=false){
  const crossing=from>1&&S.version>=9
  if(crossing){
   const boss=S.waters[from-2][0].ids[0],label=foes[boss][0]+' · Defeated'
-  nodes+='<button disabled class="node boss fallen" style="left:4%;top:50%" title="'+label+'" aria-label="'+label+'">'+nodeIcon('boss')+'</button>'
+  nodes+='<button disabled class="node boss fallen" style="left:4%;top:50%" aria-label="'+label+'">'+nodeIcon('boss')+'</button>'
  }
  const pos=p=>crossing?{x:11+(p.x-4)*85/92,y:p.y}:p
  for(let n=from;n<=floorEnd(zone());n++){
@@ -331,7 +331,7 @@ function chart(overlay=false){
      const label=n+' · '+nodeNames[type]
      nodes+=`<button style="left:${x}%;top:${y}%" class="node ${type} ${current?'reachable':''} ${selected?'marked':''} ${visited?'visited':''}"
        ${current&&!overlay?'aria-pressed="'+selected+'" onclick="selectRoute('+lane+')"':'disabled'}
-       title="${label}" aria-label="${label}">${nodeIcon(type)}</button>`
+       aria-label="${label}">${nodeIcon(type)}</button>`
    }
  }
  return `<div class="map-scroll"><div class="chart${S.version>=15?' organic':''}"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>

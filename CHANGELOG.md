@@ -4,6 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.10 Alpha · 2026-12-28
+
+- Added button name tooltips and shortened the Energy tooltip to available energy and energy per turn.
+- Reordered the run header. The floor name now shows only the current node. A folded map opens the route and a helix-backed deck opens the genome.
+
 ## v0.7.9 Alpha · 2026-12-28
 
 - Redesigned organism selection. Guide and Settings are available on the main screen and through Menu during a run.

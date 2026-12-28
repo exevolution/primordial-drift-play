@@ -377,7 +377,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.9</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.10</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -582,7 +582,7 @@ function energyReadout(){
  trigger(recurringEnergy(n=>rate+=n),false)
  rate=Math.max(1,rate)
  const current=availableEnergy()
- return {value:current+'/'+rate,tip:'Energy · '+current+' available after queued genes. Gain '+rate+' per turn before temporary or conditional effects. Bonus energy can exceed this amount.'}
+ return {value:current+'/'+rate,tip:'Energy · '+current+' available · '+rate+' per turn'}
 }
 function draw(energyLoss=0,drawLoss=0){
  const opening=journal===null
@@ -1781,7 +1781,21 @@ function sessionMenu(){
  </section>`)
  $('#modal .close').setAttribute('aria-label','Return to game')
 }
-function header(){return `<header><button class="session" onclick="sessionMenu()">☰ Menu</button><small>${zones[zone()]} · ${S.n}/${runLength(S)} <span class="apex-label">· ${foes[floorBoss()][0]}</span></small>${adaptationBar()}<div>${btn('Map','viewMap()')} ${vesicleBar()}　♥ ${Math.max(0,S.hp)}/${S.max}　◇ ${S.dna} DNA　${btn('Genome · '+S.deck.length,'deck()')}</div></header>`}
+function header(){
+ const hp=Math.max(0,S.hp)
+ return `<header class="run-bar">
+  <button class="session" aria-label="Menu" onclick="sessionMenu()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Menu</span></button>
+  <span class="run-hp" aria-label="${hp} of ${S.max} HP"><i aria-hidden="true">♥</i>${hp}/${S.max}</span>
+  <span class="run-dna" aria-label="${S.dna} DNA">${menuIcon('gene')}${S.dna}<span> DNA</span></span>
+  ${vesicleBar()}
+  <span class="run-location">${zones[zone()]} <span>Node ${S.n}</span></span>
+  <button class="route-icon" aria-label="Map" data-detail="Map · View routes on this floor" onclick="viewMap()">
+   <svg aria-hidden="true" viewBox="0 0 40 36" fill="none" stroke-linejoin="round"><path d="M2 7L14 3L26 7L38 3V29L26 33L14 29L2 33Z" fill="#f0d89f" stroke="#ffedc6"/><path d="M14 3L26 7V33L14 29Z" fill="#c4a370"/><path d="M6 26Q10 16 17 21T31 12" stroke="#125257" stroke-width="2" stroke-dasharray="3 2"/><path d="M28 9l6 6m0-6-6 6" stroke="#a53428" stroke-width="2.5"/><circle cx="6" cy="26" r="2" fill="#125257"/></svg>
+  </button>
+  <button class="genome-icon" aria-label="Genome · ${S.deck.length} genes" data-detail="Genome · Inspect your genes" onclick="deck()">${pileArt('pile')}<span>${S.deck.length}</span></button>
+  ${adaptationBar()}
+ </header>`
+}
 function closeBox(){hideTip();$('#modal').close()}
 function popup(title,body){
  cancelAim();hideTip()
@@ -1979,7 +1993,7 @@ function battleView(){
    let i=S.group.indexOf(e),a=intent(0,e),id=e.id
    const poisonedOut=e.toxin>=e.eh
    if(!poisonedOut)total+=(a.damage?a.damage+3*heldCount(974):0)*a.hits
-   return `<button class="foe ${e.venom?'venom':''} ${i===S.target?'target':''}" data-foe="${i}" style="--h:${foeColor(id)}" onclick="if(!busy)clickFoe(${i})" title="${foes[id][3]+specialNote(id)}"><span class="prediction"></span>
+   return `<button class="foe ${e.venom?'venom':''} ${i===S.target?'target':''}" data-foe="${i}" style="--h:${foeColor(id)}" onclick="if(!busy)clickFoe(${i})" data-hint="${foes[id][0]} · ${foes[id][3]+specialNote(id)}"><span class="prediction"></span>
     ${intentIcons(e,a)}${e.venom?'<div class="vesicle-membrane">'+enemy(id)+'</div>':enemy(id)}<h2>${foes[id][0]}</h2>${hpbar(e.eh,e.em,e.shell,plan,i)}
     <div class="icons">${statuses(e)}</div></button>`
  }).join('')
@@ -2220,17 +2234,23 @@ function hideTip(){
  clearTimeout(timer);$('#tip')?.remove()
  owner?.removeAttribute('aria-describedby');owner=null
 }
+function buttonHint(el){
+ if(!el.matches('button'))return ''
+ const name=el.dataset.hint||el.getAttribute('aria-label')||el.querySelector(':scope > h2,:scope > strong,:scope.pile-button > span')?.textContent||(el.childElementCount&&el.innerText)||el.textContent
+ return name.trim().replace(/\s+/g,' ')
+}
 function showTip(el,tapped=false){
  if(!el||owner===el||picked||!tapped&&matchMedia("(pointer: coarse)").matches)return
  hideTip()
- const keyword=el.dataset.detail||el.dataset.keyword,c=keyword?{}:card(+el.dataset.gene)
- let words=keyword||c.text+(c.once?' Once':'')
+ const label=buttonHint(el)
+ const keyword=el.dataset.detail||el.dataset.keyword,c=keyword||!el.hasAttribute('data-gene')?{}:card(+el.dataset.gene)
+ let words=keyword||(c.text||'')+(c.once?' Once':'')
  if(c.hits>1)words+=' Flurries'
  if(c.hit&&c.kind===0)words+=' Mass'
  const terms=Object.keys(glossary).filter(k=>new RegExp('\\b'+k+'\\b','i').test(words))
  const current=el.querySelector('.live-text')
  const changed=current&&current.textContent!==c.text&&c.type!=='Curse'
- if(!el.dataset.detail&&!changed&&!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
+ if(!label&&!el.dataset.detail&&!changed&&!terms.length&&!c.rule&&!c.spend&&!c.spendAfter)return
  owner=el
  timer=setTimeout(()=>{
    if(!el.isConnected)return hideTip()
@@ -2240,8 +2260,17 @@ function showTip(el,tapped=false){
    if(c.rule)tip.innerHTML+='<div><strong>Ongoing effect</strong>Lasts until combat ends. Playing another copy stacks the effect.</div>'
    if(c.spend||c.spendAfter)tip.innerHTML+='<div><strong>Spend all</strong>Requires at least one stack. Consumes '+(c.kind===2?'the selected prey’s Toxin':'your '+cells[c.kind][3])+'.</div>'
    if(el.dataset.detail)tip.textContent=el.dataset.detail
+   else if(label){
+    if(!tip.childElementCount)tip.textContent=label
+    else{
+     const heading=document.createElement('strong')
+     heading.textContent=label
+     tip.prepend(heading)
+    }
+   }
+   if(!tip.childElementCount&&tip.textContent.length<=55)tip.className='brief-tip'
    el.setAttribute('aria-describedby','tip')
-   ;(el.closest('dialog')||document.body).append(tip)
+   ;(el.closest('[popover],dialog')||document.body).append(tip)
    let r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight
    let left=r.left+(r.width-w)/2,top=r.top-h-16
    const header=el.closest('dialog')?.querySelector('.popup-title')?.getBoundingClientRect()
@@ -2251,11 +2280,15 @@ function showTip(el,tapped=false){
    tip.style.top=Math.max(8,Math.min(innerHeight-h-8,top))+'px'
  },tapped?0:170)
 }
-for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>showTip(e.target.closest?.('[data-detail],[data-keyword],[data-gene]')))
+for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>{
+ const target=e.target.closest?.('[data-detail],[data-keyword],button,[data-gene]')
+ if(evt==='focusin'&&target?.matches('button')&&!target.matches(':focus-visible'))return
+ showTip(target)
+})
 // Reading a keyword inside an offer must never take it or play the card.
 document.addEventListener('click',e=>{
  const word=e.target.closest(picked?'[data-keyword]':'[data-keyword],[data-detail]')
- if(word?.matches('.merch,.adaptations,.vial-slot'))return
+ if(word?.matches('.merch,.adaptations,.vial-slot,.route-icon,.genome-icon'))return
  if(word){
   e.preventDefault();e.stopPropagation()
   showTip(word,true)
