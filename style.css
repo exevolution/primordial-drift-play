@@ -76,7 +76,7 @@ main:has(.arena){padding:9vh 1vw 4.7vh;gap:1.5vh;justify-content:center}
 .odds tbody th,.odds thead th:first-child{text-align:left}
 .rule-list{font-size:.8em;color:var(--gold);padding:.25em .7em;border-color:#dfae5655}
 @media(max-width:600px){.odds{font-size:.77em}.tier-counts{font-size:.86em;gap:.55em}.card .rarity{letter-spacing:.07em}}
-.arena~.hand .card{width:min(calc(88vw / var(--count)),20.5vh);font-size:min(calc(6.3vw / var(--count)),1.64vh)}
+.rail~.hand .card{width:min(calc(88vw / var(--count)),20.5vh);font-size:min(calc(6.3vw / var(--count)),1.64vh)}
 .loot .card{margin:0 .7em}
 dialog{max-height:85vh;max-width:1300px;padding:3em}
 #modal{--gutter:min(3em,3vw);padding:0 var(--gutter) 1.5em;scroll-padding-top:5em}
@@ -210,7 +210,18 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .slot h3{font-size:1.25em}
 .slot button,.stock>button:not(.card){padding:.75em 1em;font-size:.95em;min-width:0}
 .sold{text-align:center;color:#96b3bc}
-.bag{color:#aef1ee}
+#game header .vial-bar{display:inline-flex;align-items:center;flex:none;border:1px solid #6bbbbc57;background:#03131e99;border-radius:30px;padding:1px;--slot:clamp(30px,3vw,38px)}
+#game header .vial-bar .vial-slot{display:grid;place-items:center;width:var(--slot);height:var(--slot);min-height:0;min-width:0;padding:0;background:none;border:0;border-radius:50%;font-size:12px}
+.vial-slot .bubble,.vial-slot.empty:before{width:72%;aspect-ratio:1}
+.vial-slot.empty:before{content:"";border-radius:50%;border:1px dashed #96cbc69c;box-shadow:inset 0 0 5px #0009}
+#game header button.vial-slot:is(:hover,:focus-visible){background:#a0ffea25}
+.vial-menu{position:fixed;inset:auto;margin:0;width:min(245px,95vw);padding:13px;border-radius:14px;border:1px solid #54858f;background:#071c2c;color:#e5f6fa;font:14px/1.4 "Segoe UI",sans-serif;text-align:left;box-shadow:0 8px 28px #0009}
+.vial-menu strong{color:var(--gold);font-size:17px}
+.vial-menu p{margin:6px 0 12px}
+#game header .vial-menu button{min-width:0;width:48%;min-height:36px;padding:5px;font-size:14px}
+.vial-menu button+button{margin-left:4%}
+.vial-menu button:disabled{opacity:.45;cursor:default}
+@media(max-width:370px){#game header .vial-bar{--slot:26px}}
 .bubble{display:inline-block;border:1px solid var(--fluid);color:var(--fluid);border-radius:50%;width:2.2em;aspect-ratio:1;vertical-align:middle;background:radial-gradient(circle at 34% 28%,#fff 2%,transparent 17%),radial-gradient(circle at 60% 63%,currentColor 12%,transparent 48%),#08172a;box-shadow:inset 0 0 .7em,0 0 .8em color-mix(in srgb,currentColor 35%,transparent);flex:none}
 .sample{padding:.7em 1.25em;background:#081b29e8}
 .sample .bubble{width:1.65em}
@@ -218,7 +229,7 @@ dialog .bubble{margin-right:.5em}
 @media(max-width:1100px){
  header{font-size:12px}.foe .status,.sub{font-size:.8em}.arena .turn{min-width:80px;font-size:.85em}
  .size5 .foe h2,.size4 .foe h2{font-size:1em}.arena>div.hero{width:21vw}.status{font-size:.8em}
- .arena~.hand .card,.card{font-size:min(calc(7vw / var(--count,5)),1.7vh)}
+ .rail~.hand .card,.card{font-size:min(calc(7vw / var(--count,5)),1.7vh)}
  .destination{width:94vw}.destination .gold{padding:1em}.legend{gap:1em}
 }
 @media(max-aspect-ratio:1/1){
@@ -229,7 +240,7 @@ dialog .bubble{margin-right:.5em}
  .arena>div.lineup{width:96vw;flex-wrap:wrap}
  .arena .foe{width:28vw}.arena.size5 .foe,.arena.size4 .foe{width:18.2vw;font-size:10px}
  .arena .turn{width:32vw;gap:.4em}.foe h2{font-size:1.1em}
- .hand{min-height:0}.arena~.hand .card,.card{width:27vw;height:38vw;font-size:2.1vw}
+ .hand{min-height:0}.rail~.hand .card,.card{width:27vw;height:38vw;font-size:2.1vw}
  .chart{height:29vh;width:95vw}.destination{font-size:12px;gap:.8em;padding:1em}.destination h2{font-size:1.35em}
  .legend{font-size:.85em;gap:.5em 1em}
  .stock,.stock .card{width:27vw}.supplies .slot,.supplies .sold{width:90vw}
@@ -317,9 +328,9 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .arena .turn{gap:.28em}
  .arena .hero .cell{max-height:23vh;object-fit:contain}
  .arena.size4 .foe{width:14vw}
- .card,.arena~.hand .card{font-size:clamp(10px,1.28vw,14px);height:auto;min-height:178px}
+ .card,.rail~.hand .card{font-size:clamp(10px,1.28vw,14px);height:auto;min-height:178px}
  .card .art{flex:0 1 auto;max-height:60px}
- .arena~.hand .card{width:min(calc(89vw / var(--count)),18vw)}
+ .rail~.hand .card{width:min(calc(89vw / var(--count)),18vw)}
  .hand.loot .card,.stock .card{width:26vw}
  .stock{width:26vw}
  .supplies .slot{width:80vw}
@@ -345,8 +356,8 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .rail .gold{min-width:7em;font-size:12px}
  #aim-note{font-size:12px;min-height:66px;padding:4px 8px}
  .big{font-size:23px}
- .arena~.hand{width:97vw;flex-wrap:wrap;gap:1em .6em}
- .arena~.hand .card{width:clamp(102px,16vw,145px);min-height:162px;font-size:11px}
+ .rail~.hand{width:97vw;flex-wrap:wrap;gap:1em .6em}
+ .rail~.hand .card{width:clamp(102px,16vw,145px);min-height:162px;font-size:11px}
  .hand .card.raised{transform:translateY(-32px) scale(1.07)}
  .aiming .raised:before{height:32px}
  .foe .status,.foe .sub,.foe h2,.arena .size4 .foe h2{font-size:12px}
@@ -363,7 +374,7 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .map-scroll .chart{min-width:810px;height:330px}
  #tools{right:5px;top:4px}
  body:has(header) #tools{position:static;justify-content:center;padding-bottom:10px;margin-top:-42px}
- .arena~.hand .card:hover:not(.raised){transform:none}
+ .rail~.hand .card:hover:not(.raised){transform:none}
 }
 @media(max-width:600px){
  main:has(.title){padding-top:56px;gap:2.5vh}
@@ -386,7 +397,7 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .arena .foe h2,.arena .foe .status,.arena .foe .sub{font-size:11px}
  .arena .foe .cell{max-height:83px}
  .arena.size4 .foe .status{min-height:5em}
- .arena~.hand .card{width:29.8vw;min-height:158px}
+ .rail~.hand .card{width:29.8vw;min-height:158px}
  .hand.loot,.hand{flex-wrap:wrap;gap:12px}
  .rail{width:98vw}
  .rail div button{margin:1px;padding:.4em}
@@ -412,9 +423,9 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
 #game .lineup .foe{scroll-margin-top:82px}
 #game .foe .cell{pointer-events:none}
 @media(max-width:600px){
- #game .arena~.hand{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:41px 9px 10px;margin-top:-30px;gap:12px;scrollbar-color:#5c9899 transparent;scroll-snap-type:x proximity;}
- #game .arena~.hand .card{pointer-events:auto;scroll-snap-align:center;font-size:12px;min-height:172px;width:clamp(115px,33vw,161px)}
- #game .arena~.hand:has(.card){pointer-events:auto}
+ #game .rail~.hand{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:41px 9px 10px;margin-top:-30px;gap:12px;scrollbar-color:#5c9899 transparent;scroll-snap-type:x proximity;}
+ #game .rail~.hand .card{pointer-events:auto;scroll-snap-align:center;font-size:12px;min-height:172px;width:clamp(115px,33vw,161px)}
+ #game .rail~.hand:has(.card){pointer-events:auto}
  .rail{position:relative;z-index:1}
  .hero .cell{max-height:70px}
  .turn .hint{display:none}
@@ -423,7 +434,7 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .arena .hero h2{font-size:16px}
  .arena .hero .sub{min-height:0}
  .arena.size4 .foe .cell{height:61px}
- .arena~.hand .card.raised{transform:translateY(-23px)}
+ .rail~.hand .card.raised{transform:translateY(-23px)}
  .hand .card.raised:before{height:22px}
  .arena .lineup .foe{min-height:130px}
  .hand .gold{pointer-events:auto}
@@ -438,29 +449,29 @@ main:has(.arena){padding-top:max(76px,9vh);padding-bottom:max(54px,6vh)}
  .arena .hero .cell{margin:auto}
  .arena .hero .bar{margin:auto}
  .arena .rail{margin:0}
- #game .arena~.hand{gap:10px;flex-wrap:nowrap;justify-content:safe center;width:96vw;overflow-x:auto;padding:36px 9px 7px;margin-top:-28px}
+ #game .rail~.hand{gap:10px;flex-wrap:nowrap;justify-content:safe center;width:96vw;overflow-x:auto;padding:36px 9px 7px;margin-top:-28px}
  .rail{position:relative;z-index:1}
- #game .arena~.hand .card{font-size:11px;min-height:117px;height:auto;width:135px;padding:.5em}
- .arena~.hand .card .art{max-height:34px}
- .arena~.hand .card:not([data-tier=Curse]) small{display:none}
- .arena~.hand .card[data-tier=Curse] .art{max-height:18px}
- .arena~.hand .card span{min-height:2.3em}
- .arena~.hand .card.raised{transform:translateY(-20px)}
+ #game .rail~.hand .card{font-size:11px;min-height:117px;height:auto;width:135px;padding:.5em}
+ .rail~.hand .card .art{max-height:34px}
+ .rail~.hand .card:not([data-tier=Curse]) small{display:none}
+ .rail~.hand .card[data-tier=Curse] .art{max-height:18px}
+ .rail~.hand .card span{min-height:2.3em}
+ .rail~.hand .card.raised{transform:translateY(-20px)}
  .map-scroll .chart{height:264px}
 }
 
 @media(max-height:520px) and (min-width:601px){
  #aim-note{min-height:44px;font-size:12px}
  .arena .turn button{padding:.35em}
- #game .arena~.hand .card{min-height:105px}
- .arena~.hand .card .art{max-height:27px}
+ #game .rail~.hand .card{min-height:105px}
+ .rail~.hand .card .art{max-height:27px}
  .arena .turn .incoming{font-size:14px}
  .arena .foe .cell,.arena .hero .cell{max-height:58px}
  .arena .lineup .foe{padding:1px}
 }
 @media(max-width:600px){
- .arena~.hand{scroll-padding-inline:8px}
- .arena~.hand .card.raised{z-index:2}
+ .rail~.hand{scroll-padding-inline:8px}
+ .rail~.hand .card.raised{z-index:2}
  .arena .hero .bar,.arena .foe .bar{font-size:12px}
  .rail .gold,.rail div button{min-height:40px}
 }
@@ -784,9 +795,9 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 .gene-browser .cell{height:30px;width:30px}
 .gene-browser #catalog-cards .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px}
 @media(max-width:600px){
- #game .arena~.hand:not(:has(.card:nth-child(6))){gap:3px;padding-inline:1px}
- #game .arena~.hand:not(:has(.card:nth-child(6))) .card{width:calc((96vw - 16px)/5);font-size:clamp(9px,2.45vw,12px);min-width:0;padding:.4em .18em;overflow-wrap:anywhere;white-space:normal;min-height:133px;height:auto}
- #game .arena~.hand .card .rarity{font-size:.8em}
+ #game .rail~.hand:not(:has(.card:nth-child(6))){gap:3px;padding-inline:1px}
+ #game .rail~.hand:not(:has(.card:nth-child(6))) .card{width:calc((100% - 18px)/5);font-size:clamp(9px,2.45vw,12px);min-width:0;padding:.4em .18em;overflow-wrap:anywhere;white-space:normal;min-height:133px;height:auto}
+ #game .rail~.hand .card .rarity{font-size:.8em}
  .gene-browser label{flex-wrap:wrap}
 }
 .modifications{inset:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:10px}
@@ -801,7 +812,9 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 @keyframes flipIn{0%,45%{transform:rotateY(-90deg);opacity:0}60%{filter:drop-shadow(0 0 22px gold) brightness(2.5)}to{transform:none;opacity:1}}
 @keyframes flipOut{45%,100%{transform:rotateY(90deg);opacity:0}}
 .modifications .Removed .card{animation:dissolve 1.2s .75s both}
-.modifications .Added{background:transparent;border:0;text-shadow:0 1px 3px #000,0 0 6px #00141e}
+.modifications :is(.Added,.Upgraded){background:transparent;border:0;text-shadow:0 1px 3px #000,0 0 6px #00141e}
+.modifications .Upgraded:has(.card){position:relative}
+.modifications .Upgraded:has(.card)>strong{position:absolute;bottom:calc(100% + 4px);inset-inline:0;text-wrap:balance}
 .modifications .Added:has(.card){animation:gene-added 2.4s ease-in-out both}
 @keyframes gene-added{0%,100%{opacity:0}15%,78%{opacity:1}}
 @keyframes dissolve{to{filter:blur(12px);opacity:0;scale:.7}}
@@ -816,8 +829,8 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 @media(max-height:490px){.modifications .art{display:none}.modifications section>div{height:33dvh}}
 
 @media(max-width:600px){
- #game .arena~.hand:not(:has(.card:nth-child(6))) .rarity{font-size:0}
- #game .arena~.hand:not(:has(.card:nth-child(6))) .rarity i{font-size:10px}
+ #game .rail~.hand:not(:has(.card:nth-child(6))) .rarity{font-size:0}
+ #game .rail~.hand:not(:has(.card:nth-child(6))) .rarity i{font-size:10px}
 }
 
 @media(max-height:520px) and (min-width:550px){
@@ -844,22 +857,30 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 .arena .badge{position:relative;cursor:help;font:600 1em/1 system-ui;display:grid;place-items:center;flex:none;min-width:1.6em;height:1.6em;padding:0 .06em;border-radius:.42em;background:#001522ba;border:1px solid #aacbda50}
 .badge sub,.pile-button b{position:absolute;right:-.19em;bottom:-.28em;background:#04131e;border-radius:.4em;padding:0 .18em;font:bold .74em/1.1 system-ui;color:white}
 .badge:hover,.intent-icons:hover{background:#48708050}
-.rail{width:100%;display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-rows:auto auto;row-gap:4px}
-.rail .pile{grid-area:2/1;justify-self:start}
-.rail .spent,.rail .banished{grid-column:4;justify-self:end}
-.rail .spent{grid-row:2}
-.rail .banished{grid-row:1}
-.rail #energy,.rail .gold{grid-row:1/3}
-.rail #energy{grid-column:2}
-.rail .gold{grid-column:3}
-.rail #energy{margin-left:auto;min-width:3em}
-.rail .gold{margin-right:auto}
+.combat-dock{--side:clamp(116px,10vw,170px);position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:1.4vh}
+#game .combat-dock .rail{position:static;justify-content:center;width:100%;gap:.8em}
+.combat-dock .rail>aside{position:absolute;bottom:9px;z-index:2;display:grid;justify-items:stretch;width:calc(var(--side) - 10px);gap:8px}
+.combat-dock .draw-side{left:0}
+.combat-dock .discard-side{right:2px}
+.combat-dock .rail aside button{margin:0;min-width:0;justify-content:center}
+.rail #energy{padding:.42em .1em;white-space:nowrap;color:#ffe19a;font:bold 1.15em system-ui;background:radial-gradient(ellipse at top,#594829,#161c25);border-color:#d5aa57;cursor:help}
+.rail #energy:before{content:'ϟ ';color:#ffd05d}
+.combat-dock .rail .end-turn{font-size:clamp(12px,1.05vw,17px);padding:.75em .1em}
+#game .combat-dock .hand{width:calc(100% - 2 * var(--side));min-width:0}
+@media(min-width:601px){
+ #game .combat-dock .hand{flex-wrap:nowrap;justify-content:safe center;gap:8px;padding-inline:6px}
+ #game .combat-dock .hand .card{width:min(calc((100% + 8px) / var(--count) - 8px),20.5vh);min-width:0}
+}
 .pile-button{position:relative;display:flex;align-items:center;gap:.32em;font-size:.88em;padding:.2em .7em .2em .35em;border-color:#74d1d946}
 .pile-button svg{height:clamp(31px,4.4vh,56px);width:auto}
 .pile-button b{font-size:1.04em;min-width:1.36em;bottom:-.1em;right:-.2em;border:1px solid #7cb3c0}
-@media(max-width:760px),(max-height:540px){
+@media(max-width:1000px),(max-height:620px){
+ .combat-dock{--side:46px}
  .rail .pile-button{padding:0 4px;font-size:12px}
  .pile-button span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+ .rail .pile-button svg{height:32px}
+}
+@media(max-width:760px),(max-height:540px){
  .arena .icons,.arena .foe .intent-icons{font-size:13px;gap:2px}
  .arena .icons{scrollbar-width:none}
  .rail{gap:4px}
@@ -882,15 +903,86 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 @media(min-width:920px) and (min-height:621px){
  #game .arena{min-height:40vh}
  #game:has(.arena){gap:1vh}
- .rail .spent,.rail .banished{min-width:8em}
+}
+@media(max-width:600px){
+ .combat-dock{--side:36px;gap:4px;margin-top:auto}
+ #game .combat-dock .hand:not(:has(.card:nth-child(6))) .card{min-height:clamp(133px,20svh,184px)}
+ .combat-dock .rail .pile-button{width:32px;margin:0;justify-content:center;padding:0}
+ .combat-dock .pile-button svg{height:29px}
+ .combat-dock .rail>aside{width:32px}
 }
 @media(max-height:520px) and (min-width:601px){
- #game .arena{width:calc(100% - 102px)}
- #game .rail{grid-template-rows:auto}
- .rail .pile,.rail .spent,.rail .banished,.rail #energy,.rail .gold{grid-row:1}
- .rail .banished{transform:translateY(calc(-100% - 5px))}
+ .combat-dock{gap:4px}
+ #game .combat-dock .hand .card{width:min(calc((100% + 8px) / var(--count) - 8px),135px)}
+
 }
 
+.hand-scroll:not([hidden]){display:flex;align-items:center;gap:3px;font-size:12px;color:var(--h);white-space:nowrap}
+.rail .hand-scroll button{min-width:30px;min-height:32px;padding:0;margin:0;font-size:22px}
+.hand-scroll button:disabled{opacity:.3}
+@media(max-width:600px){
+ #game .combat-dock .hand:has(.card:nth-child(6)){width:calc(100% - 2 * var(--side));scrollbar-width:thin}
+ #game .combat-dock .hand:not(:has(.card:nth-child(6))) .card strong{font-size:1em}
+ #game .combat-dock .hand .card.combo:after{right:0}
+}
+@media(min-width:601px) and (max-width:1100px){
+ #game .combat-dock .hand:has(.card:nth-child(7)){gap:4px}
+ #game .combat-dock .hand:has(.card:nth-child(7)) .card{width:calc((100% + 4px) / var(--count) - 4px);font-size:clamp(9px,1.18vw,12px);overflow-wrap:anywhere;padding:.4em .2em}
+}
+@media(orientation:portrait) and (min-width:601px){
+ #game .combat-dock .hand:has(.card:nth-child(6)){overflow-x:auto;padding:48px 8px 12px;margin-top:-38px;scroll-snap-type:x proximity}
+ #game .combat-dock .hand:has(.card:nth-child(6)) .card{min-width:115px;scroll-snap-align:center}
+}
+
+#game .combat-dock .hand:has(.card:nth-child(8)) .card{overflow-wrap:anywhere}
+@media(max-width:1100px) and (orientation:landscape){
+ #game .combat-dock .hand:has(.card:nth-child(8)) .rarity{font-size:0}
+ #game .combat-dock .hand:has(.card:nth-child(8)) .rarity i{font-size:10px}
+}
+@media(max-height:400px) and (orientation:landscape){
+ #game:has(.combat-dock){gap:3px}
+ #game .combat-dock .hand .card{min-height:98px}
+ #game .combat-dock .hand .card .art{max-height:22px}
+}
+@media(max-width:1000px),(max-height:620px){
+ .combat-dock .rail>aside{gap:6px}
+ .combat-dock .rail #energy{font-size:12px;min-height:30px}
+ .rail #energy:before{content:none}
+ .combat-dock .rail .end-turn{min-height:34px;font:700 10px/1.05 "Segoe UI",sans-serif;padding:3px 1px;text-transform:none;overflow-wrap:anywhere}
+ .combat-dock .rail .end-turn:disabled{font-size:9px}
+}
+@media(max-height:520px) and (min-width:601px){
+ .combat-dock .rail .pile-button{min-height:28px}
+ .combat-dock .rail .pile-button svg{height:26px}
+ .combat-dock .rail>aside{bottom:7px}
+}
+@media(max-width:600px) and (max-height:700px){
+ #game .combat-dock .hand:has(.card:nth-child(6)) .card{min-height:140px;height:150px}
+ #game .arena .cell{max-height:60px}
+ #game .arena .foe{min-height:112px}
+}
+/* The arena fills the space between the header and hand. */
+#game .arena{flex:1 0 auto;align-content:space-evenly}
+#game .combat-dock{flex:none}
+@media(min-width:761px) and (min-height:521px){
+ #game .arena .hero .cell{max-height:33vh;object-fit:contain}
+ #game .arena .foe .cell{max-height:30vh}
+ #game .arena.size1 .foe{width:min(29vw,40vh)}
+ #game .arena.size2 .foe{width:min(25vw,36vh)}
+}
+@media(max-width:600px) and (min-height:701px){
+ #game .arena .hero .cell{width:34vw;max-height:14svh}
+ #game .arena .foe .cell{height:auto;max-height:min(16svh,32vw)}
+ #game .arena.size1 .foe{width:58vw}
+ #game .arena.size1 .foe .cell{max-height:18svh}
+ #game .arena.size4 .foe .cell{height:21vw}
+ #game .combat-dock .hand:has(.card){height:calc(20svh + 51px)}
+ #game .combat-dock .hand:has(.card) .card{height:20svh;min-height:0}
+}
+@media(max-height:520px) and (min-width:601px){
+ #game .arena .hero .cell,#game .arena .foe .cell{max-height:clamp(55px,calc(100svh - 323px),106px)}
+ #game .arena .hero .cell{max-height:clamp(64px,calc(100svh - 294px),126px)}
+}
 /* Shell Exchange. The same tracks remain in place when a purchase sells out. */
 #game[data-scene=shop]{height:100dvh;min-height:0;padding:6px 2vw 44px;gap:1.2vh;justify-content:flex-start;isolation:isolate}
 #game[data-scene=shop] header{position:static;width:100%;margin:0;padding:0;min-height:0;flex:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;font-size:13px}
@@ -914,7 +1006,7 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
 #game .market :is(.shelves,.countertop,.supplies){display:grid;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:min(.8vw,1vh)}
 
 #game .stock{position:relative;display:grid;width:100%;height:100%;grid-template-rows:minmax(0,1fr) auto;gap:4px}
-#game .stock>b{position:absolute;right:-2px;top:36%;background:#ef5940;color:white;font-weight:800;padding:.22em .5em;transform:rotate(8deg);box-shadow:0 2px 6px #0008;pointer-events:none}
+#game .stock>b{position:absolute;z-index:4;right:-2px;top:36%;background:#ef5940;color:white;font-weight:800;padding:.22em .5em;transform:rotate(8deg);box-shadow:0 2px 6px #0008;pointer-events:none}
 #game .stock:has(s)>button:last-of-type{background:#84291f;color:#fff1b3;opacity:1}
 .stock s{color:#ffb59e;font-weight:400}
 #game .stock .card{height:100%;min-height:0;font-size:clamp(12px,min(1.25vw,2.05vh),18px);cursor:zoom-in;padding:.65em .4em;gap:.32em}
@@ -1001,7 +1093,12 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
 .skip-all{justify-self:end;display:flex;align-items:center;gap:6px;color:var(--gold);border:0;background:none;padding:8px}
 .skip-all svg{width:32px}
 #modal:has(.reward-picks,.reward-adapt){width:min(96vw,1060px)}
-#modal .reward-picks{gap:1vw;margin:1em 0;flex-wrap:nowrap}
+/* Reserve half the 9% zoom on each edge, plus the raised energy badge. */
+#modal .reward-picks{gap:1vw;margin:max(30px,calc(1.31vh + 13px)) 0 max(20px,1.6vh);flex-wrap:nowrap}
+#modal .reward-picks .card:is(:hover,:focus-visible){transform:scale(1.09)}
+@media(max-height:520px){
+ #modal .reward-picks{margin:21px 0 12px}
+}
 #modal .reward-picks .card{margin:0;width:min(26vw,220px);font-size:clamp(11px,1.4vw,16px)}
 .reward-adapt .species{margin:1em 0}
 .replacement svg{height:8vh}
@@ -1071,4 +1168,111 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
  .travel-map:has(.organic) .destination .seal{display:none}
  .travel-map:has(.organic) .destination button{width:100%;margin-top:6px;padding:9px 2px}
  body:has(.travel-map .organic) #tools{position:static;margin:0;padding:5px;justify-content:center}
+}
+
+/* Organism selection and consolidated settings */
+.play-options{display:flex;justify-content:center;gap:.6em}
+#game[data-scene=fight]:has(.arena),#game[data-scene=shop],#game[data-scene=reward]{padding-bottom:clamp(7px,1.35svh,16px)}
+#game[data-scene=menu]{padding:2svh 2vw;gap:clamp(10px,2.4svh,30px);justify-content:safe center}
+.menu-top,.run-setup,.organism-label,#game[data-scene=menu] :is(.menu-top,.run-setup,.journal) :is(span,button){display:flex;align-items:center;justify-content:center;gap:.55em}
+.menu-top{width:min(94vw,1280px)}
+.menu-top span{margin-right:auto;color:#aadad9;font-size:.86em;letter-spacing:.12em;text-transform:uppercase}
+#game[data-scene=menu] :is(.menu-top,.run-setup,.journal) svg{width:1.4em;height:1.4em;flex:none;color:#84e5da}
+#game[data-scene=menu] :is(.menu-top,.run-setup,.journal) button{padding:.58em .9em}
+#game[data-scene=menu] :is(.journal,.run-setup) button:not(:hover,:focus-visible){background:transparent;border-color:transparent}
+#game[data-scene=menu] .title h1{font-size:min(9vw,10svh);line-height:1.12}
+.title em{color:#88efde}
+.organism-label{margin:.9em auto;color:var(--gold);text-transform:uppercase;font-size:.8em;letter-spacing:.29em;gap:1.4em}
+.organism-label:before,.organism-label:after{content:"";width:9vw;height:1px;background:linear-gradient(90deg,#ffd79599,transparent)}
+.organism-label:before{transform:rotate(180deg)}
+#game[data-scene=menu] .species{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(94vw,125svh,1200px);align-items:stretch}
+#game .species .specimen:not(.adaptation){width:100%;padding:1.6svh 1vw 2.6svh;display:flex;flex-direction:column;align-items:center}
+.species .halo{width:min(22svh,73%);aspect-ratio:1;margin:0 auto 1svh;display:grid;place-items:center}
+.species .halo:before,.species .halo:after{content:"";position:absolute;inset:1%;border:1px solid var(--h);opacity:.26;border-radius:50%;pointer-events:none}
+.species .halo:after{inset:6%;border-style:dashed;opacity:.17}
+.species .halo .cell{position:absolute;width:112%;height:112%;max-height:none}
+#game .species .specimen small{letter-spacing:.12em;margin:.62em 0}
+#game .species .specimen p{width:96%;min-height:0;margin:0;line-height:1.4}
+#game[data-scene=menu] footer{margin-top:1.3svh}
+#game[data-scene=menu] footer button{padding:.86em 1.6em}
+.resume-drift{font-weight:600;color:#abffed;border-color:#6de1cb;background:#0a3a41}
+.run-setup{font-size:.94em;color:#c7dee9}
+#game[data-scene=menu] .journal{border-top:1px solid #9ddcd833;padding-top:1.2svh;font-size:.92em;gap:.25em;max-width:95vw}
+@media(max-width:620px) and (orientation:portrait){
+ #game[data-scene=menu]{gap:1.7svh}
+ .menu-top,.run-setup{font-size:12px;gap:0}
+ #game[data-scene=menu] :is(.menu-top,.run-setup,.journal) button{padding:.6em .42em}
+ .menu-top span{letter-spacing:.06em}
+ #game[data-scene=menu] .title h1{font-size:10vw}
+ .organism-label{font-size:10px;margin-bottom:.3em}
+ #game[data-scene=menu] .species{grid-template-columns:1fr;width:91vw;gap:1.4svh}
+ #game .species .specimen:not(.adaptation){display:grid;grid-template-columns:28% 1fr;column-gap:3%;padding:.85em .9em .85em .4em}
+ .species .halo{width:96%;margin:auto}
+ #game .species .specimen small{margin:.35em 0}
+ #game .species .specimen p{font-size:12px;width:100%}
+ #game[data-scene=menu] footer button{min-width:0;padding:.92em .85em;font-size:13px}
+ #game[data-scene=menu] footer{margin-top:0}
+ #game[data-scene=menu] .journal{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #game[data-scene=menu]{gap:1.35svh;font-size:11px;padding:1svh 1vw}
+ #game[data-scene=menu] .species{width:94vw}
+ #game .species .specimen:not(.adaptation){padding:1svh .7vw 2svh}
+ .species .halo{width:17svh}
+ #game .species .specimen h2{font-size:18px}
+ #game .species .specimen p{font-size:11px;line-height:1.15}
+ #game .species .specimen small{margin:.3em 0}
+ .organism-label{margin:.5em auto}
+ #game[data-scene=menu] :is(.menu-top,.run-setup,.journal,footer) button{font-size:11px;min-height:26px;padding:.4em .65em}
+ #game[data-scene=menu] .journal{padding-top:.5svh}
+}
+
+/* In-game menu */
+#modal:has(.drift-menu){
+ --gutter:clamp(12px,4vw,26px);width:min(94vw,510px);max-height:94svh;padding-bottom:10px;
+ background:radial-gradient(ellipse at top,#10405070,transparent 74%),#061522;
+ border:1px solid #68cfbf77;box-shadow:0 22px 90px #000a,inset 0 0 36px #0c525333;border-radius:20px
+}
+#modal:has(.drift-menu) .popup-title{background:#0a2331;margin-bottom:14px;color:#fff1cf}
+#modal:has(.drift-menu) .close{border-radius:50%;background:transparent;color:#abefe7;width:38px;height:38px}
+.run-portrait{display:flex;gap:12px;align-items:center;text-align:left;padding:6px 16px 6px 6px;border-radius:14px;background:linear-gradient(105deg,color-mix(in srgb,var(--h) 13%,transparent),#02121d66);border:1px solid color-mix(in srgb,var(--h) 23%,transparent)}
+.run-portrait .cell{width:68px;height:68px;flex:none}
+.run-portrait strong{font:24px Georgia,serif;color:var(--h)}
+.run-portrait span{display:block;color:#c3dce4;font-size:.9em;margin-top:4px}
+.run-portrait div:last-child{margin-left:auto;text-align:center;white-space:nowrap}
+.run-portrait small{margin-bottom:5px}
+.drift-links,.drift-leave{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.drift-links{margin-top:16px}
+.drift-menu button{display:flex;align-items:center;gap:.7em;text-align:left;padding:.8em .95em;min-height:44px;border-radius:10px}
+.drift-links button:not(:hover,:focus-visible){background:#10304070;border-color:#74bdc72e}
+.drift-menu button svg{width:1.45em;height:1.45em;flex:none;color:#79e3d6}
+.drift-menu details{color:#aacbd5;font-size:.93em}
+.drift-menu summary{cursor:pointer;padding:14px 0}
+.drift-menu details button{margin:10px auto}
+.drift-leave{grid-template-columns:2fr 1fr;border-top:1px solid #8bd4d42e;padding-top:16px}
+.drift-leave button,.drift-menu .retire{justify-content:center}
+.drift-leave .go-home{background:linear-gradient(135deg,#166363,#124851);border-color:#72efda99;font-weight:600}
+.drift-menu .retire{margin:6px auto 0;background:transparent;color:#ffb3a3}
+.drift-menu .retire:not(:hover,:focus-visible){border-color:transparent}
+.drift-menu .retire svg{color:inherit}
+.drift-menu button:is(:hover,:focus-visible){border-color:var(--gold);color:var(--gold)}
+@media(max-width:460px){
+ .drift-menu{font-size:clamp(12px,3.4vw,14px)}
+ .drift-menu button{padding:.7em .52em;gap:.48em}
+ .run-portrait{gap:6px;padding-right:10px}
+ .run-portrait .cell{width:54px;height:54px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #modal:has(.drift-menu){width:min(94vw,800px);font-size:12px;padding-bottom:6px}
+ #modal:has(.drift-menu) .popup-title{margin-bottom:8px;padding:3px 10px}
+ .drift-menu{display:grid;grid-template-columns:32% 1fr;gap:6px 14px;align-items:center}
+ .run-portrait{flex-wrap:wrap;gap:5px;justify-content:center;padding:4px;text-align:center}
+ .run-portrait .cell{width:48px;height:48px}
+ .run-portrait div:last-child{width:100%}
+ .run-portrait small{display:inline;margin-right:6px}
+ .drift-links{grid-column:2;grid-row:1/3;margin:0;gap:5px}
+ .drift-menu button{min-height:37px;padding:.45em .6em}
+ .drift-menu summary{padding:6px 0}
+ .drift-leave{grid-column:2;grid-row:3;padding-top:6px}
+ .drift-menu .retire{grid-column:1;grid-row:3;margin:auto}
 }

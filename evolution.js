@@ -469,7 +469,7 @@ const vesicles=[
  ['Sediment','Gain 15 Guard next turn.','#c5a5ff',1,()=>{S.nextGuard+=15},0],
  ['Relay','Draw 1 card now and 2 extra next turn.','#e1bbfd',6,()=>{take(1);S.nextDraw+=2},0],
  ['Flotation','Gain 6 Guard and draw 1 card.','#87bffd',1,()=>{gainGuard(6);take(1)},0],
- ['Coagulant','Heal 4 HP and gain 5 Guard.','#f48794',5,()=>{heal(4);gainGuard(5)},0],
+ ['Coagulant','Heal 4 HP and gain 5 Guard.','#f48794',5,()=>{heal(4);if(S.phase==='fight')gainGuard(5)},0],
  ['Plankton','Gain 4 Guard per living prey.','#7eda9f',1,()=>gainGuard(4*alive().length),0],
  ['Thermal vent','Deal 16 damage to all prey at the start of your next turn.','#ff9976',0,()=>{S.delay+=16},0],
  ['Pseudogel','Gain 3 Mass and 4 Guard.','#56f5d3',1,()=>{gainStacks(3);gainGuard(4)},0,0],
@@ -505,17 +505,58 @@ function randomVesicle(exclude=[]){
 function bubble(id){
  return '<i class="bubble" style="--fluid:'+vesicles[id][2]+'" aria-hidden="true"></i>'
 }
-function fluidLocked(id){
- return [0,6,31].includes(id)&&S.hp===S.max||id===3&&(S.hand.length>=9||!S.pile.length&&!S.spent.length)
+function vesiclesLocked(){
+ if(S.phase!=='find')return false
+ const event=encounters[S.event]
+ return !!(event?.locksVesicles||event?.choices.some(c=>c.tradeVesicle!=null))
+}
+function fluidEffect(id){
+ if(S.phase!=='fight')return id===19?'Heal 4 HP. Guard only applies in combat.':vesicles[id][1]
+ if(id===1)return 'Gain '+guardGain(22)+' Guard.'
+ return id===5?vesicles[id][1].replace('28',outgoing(28)):vesicles[id][1]
+}
+function vesicleBar(){
+ const count=Math.max(capacity(),S.bag.length)
+ const chance=S.event===10&&S.phase==='fight'?100:S.vesicleChance??30
+ const slots=Array.from({length:count},(_,i)=>{
+  const id=S.bag[i]
+  if(id==null)return '<span class="vial-slot empty" role="img" aria-label="Empty vesicle slot" data-detail="Empty vesicle slot · Drop chance '+chance+'%"></span>'
+  const detail=vesicles[id][0]+' · '+fluidEffect(id)
+  return '<button class="vial-slot" data-detail="'+detail+'" aria-label="'+detail+'" aria-haspopup="dialog" onclick="openVesicle('+i+',this)">'+bubble(id)+'</button>'
+ }).join('')
+ return '<span class="vial-bar" role="group" aria-label="Vesicles · '+S.bag.length+' of '+count+'">'+slots+'<section class="vial-menu" role="dialog" popover></section></span>'
+}
+function openVesicle(i,anchor){
+ const id=S.bag[i],menu=$('.vial-menu')
+ if(id==null||!menu)return
+ hideTip()
+ const locked=vesiclesLocked(),name=vesicles[id][0]
+ menu.setAttribute('aria-label',name)
+ menu.innerHTML='<strong>'+name+'</strong> · '+fluidLabel(id)+'<p>'+fluidEffect(id)+'</p>'+
+  (locked?'<p>Reserved for this event.</p>':'')+
+  '<button class="gold" '+(canUseVesicle(id)?'':'disabled')+' onclick="useVesicle('+i+')">Use</button>'+
+  '<button '+(locked?'disabled':'')+' onclick="discardVesicle('+i+')">Discard</button>'
+ menu.showPopover()
+ const r=anchor.getBoundingClientRect()
+ menu.style.left=Math.max(6,Math.min(innerWidth-menu.offsetWidth-6,r.left+(r.width-menu.offsetWidth)/2))+'px'
+ menu.style.top=Math.max(6,Math.min(innerHeight-menu.offsetHeight-6,r.bottom+6))+'px'
+}
+function refreshVesicleBar(){
+ const bar=$('.vial-bar')
+ if(bar?.isConnected)bar.outerHTML=vesicleBar()
+}
+function canUseVesicle(id){
+ if(busy||resolving||endPending||id==null||vesiclesLocked())return false
+ if(S.phase!=='fight')return [0,6,19,31].includes(id)&&S.hp>0&&!['won','lost','retired'].includes(S.phase)
+ return !([0,6,31].includes(id)&&S.hp===S.max||id===3&&(S.hand.length>=handLimit||!S.pile.length&&!S.spent.length))
 }
 function vesicleSlots(swap=false){
- const canUse=!swap&&S.phase==='fight'&&!busy
+ const combat=S.phase==='fight'
  const slots=S.bag.map((id,i)=>{
-   const [name,baseText]=vesicles[id]
-   const text=!canUse?baseText:id===1?'Gain '+guardGain(22)+' Guard.':id===5?baseText.replace('28',outgoing(28)):baseText
-   const locked=fluidLocked(id)
+   const name=vesicles[id][0],text=fluidEffect(id)
+   const usable=canUseVesicle(id)
    return '<div class="slot">'+bubble(id)+'<section><small>'+fluidLabel(id)+'</small><h3>'+name+'</h3><p>'+text+'</p></section>'+
-    (canUse?'<button class="gold" onclick="useVesicle('+i+')" '+(locked?'disabled':'')+'>Use</button>':'')+
+    (usable||combat&&!busy?'<button class="gold" onclick="useVesicle('+i+','+swap+')" '+(usable?'':'disabled')+'>'+(swap?'Use &amp; take':'Use')+'</button>':'')+
     (swap?btn('Swap','collectVesicle('+i+')'):btn('Discard','discardVesicle('+i+')'))+'</div>'
  }).join('')
  return slots
@@ -523,18 +564,30 @@ function vesicleSlots(swap=false){
 function inventory(){
  const slots=vesicleSlots()
  popup('Vesicles · '+S.bag.length+' / '+capacity(),
-   '<p>Use once during combat without spending energy. Find vesicles after battles, in events or at shops. Combat drop chance · '+(S.event===10&&S.phase==='fight'?100:S.vesicleChance??30)+'%.</p>'+
+   '<p>Healing vesicles can be used between fights, even at full HP. Other vesicles require combat. Combat drop chance · '+(S.event===10&&S.phase==='fight'?100:S.vesicleChance??30)+'%.</p>'+
    (slots||'<p>Your vesicle slots are empty.</p>'))
 }
 function discardVesicle(i){
- if(S.bag[i]==null||busy)return
- closeBox();S.bag.splice(i,1);render();inventory()
+ if(!Number.isInteger(i)||S.bag[i]==null||vesiclesLocked())return
+ closeBox();S.bag.splice(i,1)
+ if(busy||resolving||endPending)return refreshVesicleBar()
+ render()
 }
-function useVesicle(i){
- if(S.phase!=='fight'||busy||S.bag[i]==null||fluidLocked(S.bag[i]))return
- const id=S.bag[i],[name,,,model,apply]=vesicles[id]
+function useVesicle(i,take=false){
+ const id=S.bag[i]
+ if(!Number.isInteger(i)||!canUseVesicle(id))return
+ const [name,,,model,apply]=vesicles[id]
+ if(take&&(S.sample==null||!['find','reward'].includes(S.phase)||S.bag.length<capacity()))return
+ if(S.phase!=='fight'){
+  apply()
+  if(take)return collectVesicle(i)
+  S.bag.splice(i,1)
+  closeBox();sound('select');render()
+  return
+ }
  closeBox()
  S.bag.splice(i,1)
+ refreshVesicleBar()
  journal=[]
  apply();settle();logEntry(name+' vesicle')
  const batch=journal;journal=null
@@ -543,7 +596,7 @@ function useVesicle(i){
  present(batch,()=>{busy=false;check()})
 }
 function collectVesicle(replace=-1){
- if(busy||S.sample==null||!['find','reward'].includes(S.phase))return
+ if(busy||S.sample==null||!['find','reward'].includes(S.phase)||vesiclesLocked())return
  if(S.bag.length<capacity())S.bag.push(S.sample)
  else if(replace<0){
    return popup('Replace a vesicle?', '<p>All slots are full. Choose a vesicle to give up for '+vesicles[S.sample][0]+'.</p>'+
@@ -1042,7 +1095,13 @@ function eventOption(index,event=S.event){
  let blocked='',detail='',id
  if(dna<0&&S.dna<-dna)blocked='Need '+(-dna)+' DNA'
  if(S.max+max<=0||S.hp<=hp)blocked='Not enough HP'
- if(fluid!=null&&S.bag.length>=capacity())blocked='Vesicles full'
+ // Reserve the bag so a trade's zero-based slot cannot shift before acceptance.
+ if(choice.tradeVesicle!=null){
+  const offered=S.bag[choice.tradeVesicle]
+  if(offered==null)blocked='No vesicle to trade'
+  else parts.push('Trade '+vesicles[offered][0])
+ }
+ if(fluid!=null&&choice.tradeVesicle==null&&S.bag.length>=capacity())blocked='Vesicles full'
  if(cleanse&&!S.deck.some(removableCurse))blocked='No curse'
  if(trait!=null){
   const pool=availableTraits(trait)
@@ -1100,6 +1159,7 @@ function chooseEvent(index){
  }
  if(c.gene)S.deck.push(id)
  if(c.cleanse)S.deck.splice(S.deck.findIndex(removableCurse),1)
+ if(c.tradeVesicle!=null)S.bag.splice(c.tradeVesicle,1)
  if(c.fluid!=null)S.bag.push(c.fluid)
  if(c.curse)S.deck.push(c.curse)
  S.dna+=dnaDrop(c.dna||0)

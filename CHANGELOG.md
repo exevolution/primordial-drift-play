@@ -4,6 +4,19 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.9 Alpha · 2026-12-28
+
+- Redesigned organism selection. Guide and Settings are available on the main screen and through Menu during a run.
+- The in-game menu groups libraries and run details, separates Abandon run from saved exits, and returns to play with ×.
+- Hands hold 10 genes. At capacity, draws stop and other additions go to Discard. Overflowing hands show swipe controls.
+- The arena fills the space above the hand. Energy above Draw shows current energy / recurring energy with a tooltip. Exhaust, Discard and End Turn stack on the right of the hand.
+- The header shows one slot per vesicle capacity. Hover for details or select a vesicle to use or discard it. Events can reserve vesicles for trades.
+- Use healing vesicles between fights, even at full HP. When slots are full, Use & take consumes one and collects the new vesicle.
+- Enemies place Silt on top of or shuffled into the draw pile, or in the discard pile. Silt now takes up a normal draw.
+- Upgrade flips stay centered on the screen without a background panel. Simultaneous upgrades appear together.
+- Shop sale ribbons stay visible when highlighting a gene.
+- Zoomed genes and their energy costs stay below the Choose a gene title in combat rewards and Pearl Cache.
+
 ## v0.7.8 Alpha · 2026-12-27
 
 - Choose a starting route on each floor. Six paths weave through seven lanes, merging and splitting without crossing. Branches offer different room types outside fixed milestones.
