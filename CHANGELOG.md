@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.8 Alpha · 2026-12-27
+
+- Choose a starting route on each floor. Six paths weave through seven lanes, merging and splitting without crossing. Branches offer different room types outside fixed milestones.
+- New runs span four floors of 14 nodes. Treasure is at node 7, the Thermal Spring at 13 and the boss at 14. Elites and springs start at node 5. Depth 10 retains its second final boss.
+- Shops can appear from node 2 with a 5% base roll where eligible. Branch rules can force a room type. Existing saves keep their original routes.
+- The layout stays stable across reloads and rotation. On short landscape screens, travel controls sit beside the map.
+
 ## v0.7.7 Alpha · 2026-12-27
 
 - Pearl Cache is a shop-exclusive adaptation. Review all five offers together, then choose one of three genes from each at the current shop rarity odds. Offers are saved on purchase and leave your rare meter unchanged.

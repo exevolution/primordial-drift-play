@@ -726,6 +726,8 @@ function rollRun(){
 }
 function localEncounter(id,n,rank,easy=false){
  const z=regionOf(n),boss=rank==='Boss',elite=rank==='Elite'
+ // Preserve the 13-step combat difficulty curve across the longer floor.
+ if(S?.version>=15)n=13*z+1+(n-firstNode(z))*12/13
  const index=regions[z].residents.indexOf(id)
  const weight=index<0?1:index<3?.8:index<6?1:1.19
  let hp=boss?[103,190,297,460][z]:(30+n*2.16+z*7)*(elite?1.22:weight)

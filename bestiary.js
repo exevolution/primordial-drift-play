@@ -65,7 +65,7 @@ const regions=[
  {end:52,name:'The Hadal Rift',theme:'Disruption and metamorphosis',residents:[41,18,22,19,20,21,23,24],elites:[29,47,48],bosses:[34,54,55]}
 ]
 const legacyEnds=[12,24,37,50]
-const floorEnd=(z,run=S)=>run?.version<9?legacyEnds[z]:regions[z].end
+const floorEnd=(z,run=S)=>run?.version>=15?14*(z+1):run?.version<9?legacyEnds[z]:regions[z].end
 const regionOf=(n,run=S)=>regions.findIndex((r,z)=>n<=floorEnd(z,run))
 const firstNode=(z,run=S)=>z?floorEnd(z-1,run)+1:1
 const runLength=run=>floorEnd(3,run)

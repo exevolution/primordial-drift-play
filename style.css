@@ -1045,3 +1045,30 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
 @media(orientation:portrait){
  #game[data-scene=reward]{padding:128px 0 80px}
 }
+
+/* Keep hit areas apart even at the closest jittered lane spacing. */
+.map-scroll .chart.organic{min-width:964px;height:clamp(386px,49vh,540px)}
+.map-scroll .organic .node{width:clamp(36px,9.3cqh,46px)}
+.map-scroll .organic .boss{width:clamp(42px,11cqh,54px)}
+@media (max-height:500px){
+ .map-scroll .chart.organic{height:324px;min-width:852px}
+ .map-scroll .organic .node{width:31px}
+ .map-scroll .organic .boss{width:36px}
+}
+
+@media (orientation:landscape) and (max-height:540px){
+ #game:has(.travel-map .organic){padding:0 1vw 3px;gap:23px;justify-content:flex-start}
+ #game:has(.travel-map .organic) header{position:relative;flex:none;font-size:11px;padding:3px 0;gap:4px;justify-content:center}
+ .travel-map:has(.organic){display:grid;grid-template-columns:minmax(0,1fr) clamp(145px,21vw,215px);grid-template-rows:1fr auto 1fr;gap:5px;padding:3px}
+ .travel-map:has(.organic) .map-scroll{grid-area:1/1/4/2}
+ .travel-map:has(.organic) .chart{height:clamp(268px,calc(100svh - 83px),410px)}
+ .travel-map .organic .node{width:clamp(25px,9.5cqh,38px)}
+ .travel-map .organic .boss{width:clamp(31px,11cqh,44px)}
+ .travel-map:has(.organic)>section{grid-area:1/2;align-self:end;font-size:11px}
+ .travel-map:has(.organic) .big{font-size:19px}
+ .travel-map:has(.organic) .legend{grid-area:2/2;font-size:10px;gap:4px 8px;margin:5px}
+ .travel-map:has(.organic) .destination{grid-area:3/2;width:100%;display:block;padding:6px;font-size:11px;text-align:center;align-self:start}
+ .travel-map:has(.organic) .destination .seal{display:none}
+ .travel-map:has(.organic) .destination button{width:100%;margin-top:6px;padding:9px 2px}
+ body:has(.travel-map .organic) #tools{position:static;margin:0;padding:5px;justify-content:center}
+}

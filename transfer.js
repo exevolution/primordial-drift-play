@@ -22,7 +22,7 @@ function checkSave(data){
  const gene=id=>combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
- const bossOption=k=>boss(k)||k==='replace'&&r.origin===1&&r.n===13&&r.rank==='Boss'
+ const bossOption=k=>boss(k)||k==='replace'&&r.origin===1&&r.n===floorEnd(0,r)&&r.rank==='Boss'
  const prey=id=>int(id,0,foes.length-1)
  const fluid=id=>int(id,0,vesicles.length-1)&&(vesicles[id][6]==null||vesicles[id][6]===r.kind)
  // Save strings include combat log entries and move names displayed in HTML.
@@ -57,33 +57,38 @@ function checkSave(data){
  check(list(p.seen,prey)&&obj(p.imprints)&&Object.entries(p.imprints).every(([k,v])=>/^[012]$/.test(k)&&boss(v)&&imprints[v]))
  check(list(r.deck,gene,1)&&list(r.traits,trait)&&list(r.bossTraits,boss)&&list(r.bag,fluid,0,r.version===12?3:capacity(r)))
  if(r.version>=13&&r.depth>=5)check(r.deck.filter(id=>id===corruption).length===1)
- check(list(r.path,x=>int(x,0,4),r.n-1,total)&&r.path.length===(r.phase==='map'?r.n-1:r.n))
- check(list(r.waters,col=>list(col,node=>obj(node)&&int(node.lane,0,4)&&list(node.from,x=>int(x,0,4))&&
+ const lane=x=>int(x,0,r.version>=15?6:4)
+ check(list(r.path,lane,r.n-1,total)&&r.path.length===(r.phase==='map'?r.n-1:r.n))
+ check(list(r.waters,col=>list(col,node=>obj(node)&&lane(node.lane)&&list(node.from,lane)&&
   typeof node.x==='number'&&typeof node.y==='number'&&Object.hasOwn(nodeNames,node.type)&&
   (!['hunt','elite','boss'].includes(node.type)&&!(r.version>=9&&node.type==='find')||list(node.ids,prey,1,5))&&
-  (node.type!=='find'||r.version>=9||int(node.event,0,19)||Object.hasOwn(encounters,node.event)),1,5),total,total))
+  (node.type!=='find'||r.version>=9||int(node.event,0,19)||Object.hasOwn(encounters,node.event)),1,r.version>=15?6:5),total,total))
  for(const [i,col] of r.waters.entries()){
   check(col.some(node=>(i===0||i>r.path.length||node.from.includes(r.path[i-1]))&&(i>=r.path.length||node.lane===r.path[i])))
  }
  check(regions.every((region,z)=>r.waters[floorEnd(z,r)-1][0].type==='boss'))
  check(!r.visits||list(r.visits,v=>int(v.floor,0,3)&&int(v.id)&&int(v.n,1,total)))
- check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5)&&int(r.rareMeter,-5,40))
- check(['pile','spent','hand','banished'].every(k=>list(r[k],combatGene))&&list(r.log,v=>typeof v==='string'))
- check(r.impulse==null||int(r.impulse))
- check(r.attacksPlayed==null||int(r.attacksPlayed))
- check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
- check(list(r.group,e=>obj(e)&&prey(e.id)&&Number.isSafeInteger(e.eh)&&int(e.em,1)&&
-  list(e.moves,m=>Array.isArray(m)&&m.length===5&&typeof m[0]==='string'&&Number.isFinite(m[1])&&m[1]>=0&&int(m[2],1,100)&&typeof m[3]==='string'&&int(m[4]),1,24),1,16))
- check(r.activePowers==null||list(r.activePowers,id=>combatGene(id)&&!!card(id).rule&&r.banished.includes(id)))
- check((r.exposure==null||typeof r.exposure==='boolean')&&(r.cleanseTurn==null||int(r.cleanseTurn,0,r.turn)))
- check((r.slots==null||int(r.slots,1,5))&&r.group.every(e=>!e.boss||Object.hasOwn(bossForms,e.id)))
- check(list(r.incomingCards,id=>!!contaminant(id))&&int(r.playerToxin)&&int(r.playerWeak))
- check(list(r.seeds,seed=>obj(seed)&&int(seed.index,0,r.group.length-1)&&int(seed.amount,1,6)))
- for(const {waste} of r.group)if(waste!=null){
-  check(obj(waste)&&int(waste.id,970,977)&&int(waste.dest,0,3)&&int(waste.qty,waste.dest===3?2:1,[2,2,5,4][waste.dest]))
+ check(int(r.rareMeter,-5,40))
+ if(r.version>=15&&r.n===1&&r.phase==='map')check(r.group==null&&r.sample==null)
+ else{
+  check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5))
+  check(['pile','spent','hand','banished'].every(k=>list(r[k],combatGene))&&list(r.log,v=>typeof v==='string'))
+  check(r.impulse==null||int(r.impulse))
+  check(r.attacksPlayed==null||int(r.attacksPlayed))
+  check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
+  check(list(r.group,e=>obj(e)&&prey(e.id)&&Number.isSafeInteger(e.eh)&&int(e.em,1)&&
+   list(e.moves,m=>Array.isArray(m)&&m.length===5&&typeof m[0]==='string'&&Number.isFinite(m[1])&&m[1]>=0&&int(m[2],1,100)&&typeof m[3]==='string'&&int(m[4]),1,24),1,16))
+  check(r.activePowers==null||list(r.activePowers,id=>combatGene(id)&&!!card(id).rule&&r.banished.includes(id)))
+  check((r.exposure==null||typeof r.exposure==='boolean')&&(r.cleanseTurn==null||int(r.cleanseTurn,0,r.turn)))
+  check((r.slots==null||int(r.slots,1,5))&&r.group.every(e=>!e.boss||Object.hasOwn(bossForms,e.id)))
+  check(list(r.incomingCards,id=>!!contaminant(id))&&int(r.playerToxin)&&int(r.playerWeak))
+  check(list(r.seeds,seed=>obj(seed)&&int(seed.index,0,r.group.length-1)&&int(seed.amount,1,6)))
+  for(const {waste} of r.group)if(waste!=null){
+   check(obj(waste)&&int(waste.id,970,977)&&int(waste.dest,0,3)&&int(waste.qty,waste.dest===3?2:1,[2,2,5,4][waste.dest]))
+  }
+  check(int(r.target,0,r.group.length-1)&&(r.sample==null||fluid(r.sample)))
+  if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  }
- check(int(r.target,0,r.group.length-1)&&(r.sample==null||fluid(r.sample)))
- if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  if(r.origin!=null)check(int(r.origin,1,2))
  if(r.order!=null)check(list(r.order,key=>trait(key)||boss(key)))
  if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,r.phase==='reward'&&r.rewards&&!r.rewards.gene?0:1,4))

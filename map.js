@@ -94,22 +94,122 @@ function eliteGroup(region,id){
  const escort=({42:1,44:6,48:0,46:2,25:0,29:1})[id]
  return escort==null?[id]:[id,region.residents[escort]]
 }
-const firstEliteStep=(version=runVersion)=>version>=13||version<9?4:version===9?5:6
+const firstEliteStep=(version=runVersion)=>version>=15?5:version>=13||version<9?4:version===9?5:6
 // Account for lost eligibility after an Elite so realized frequency rises by ~60%.
-function eliteChance(depth){return depth>=1 ? 0.1335 : 0.08}
+function eliteChance(depth,version=runVersion){
+ if(!depth)return .08
+ // Account for sibling and parent exclusions while preserving old seeds.
+ return version>=15 ? .1385 : version>=13 ? .1335 : .12
+}
 function rollRoomType(choices,run,roll){
+ // Keep the top 5% of the same roll for an eligible shop, even on node 2.
+ // The elite band stays at the low end. Other rooms split the remainder.
+ const shop=run.version>=14&&choices.some(([type])=>type==='shop')?mapWeights.shop/100:0
+ if(shop){
+  if(roll>=1-shop)return 'shop'
+  choices=choices.filter(([type])=>type!=='shop')
+ }
+ let remaining=1-shop
  // Older save links need the original weighted roll and random stream.
  if((run.version??11)>=11&&choices.some(([type])=>type==='elite')){
-  const chance=run.version<13&&run.depth?0.12:eliteChance(run.depth)
-  if(roll<chance)return 'elite'
+  const chance=eliteChance(run.depth,run.version)
+  if(roll<chance||choices.length===1)return 'elite'
   // Reuse the remainder of this roll for the other legal room types.
-  roll=(roll-chance)/(1-chance)
+  roll-=chance
+  remaining-=chance
   choices=choices.filter(([type])=>type!=='elite')
  }
- let ticket=roll*choices.reduce((sum,[,w])=>sum+w,0)
+ let ticket=roll/remaining*choices.reduce((sum,[,w])=>sum+w,0)
  return choices.find(([,w])=>(ticket-=w)<0)[0]
 }
+// Version 15: independent random streams for topology, rooms, encounters and art.
+function tracePaths(random,z){
+ const columns=Array.from({length:13},()=>new Map())
+ const pick=list=>list[Math.floor(random()*list.length)]
+ let first
+ for(let pass=0;pass<6;pass++){
+  let y=Math.floor(random()*(pass===1?6:7))
+  if(pass===1&&y>=first)y++
+  if(!pass)first=y
+  for(let x=0;x<13;x++){
+   const here=columns[x],next=columns[x+1]
+   if(!here.has(y))here.set(y,{lane:y,from:z&&x===0?[3]:[]})
+   if(!next)break
+   // A diagonal conflicts only with its mirror ending in the current lane.
+   const candidates=[y-1,y,y+1].filter(v=>v>=0&&v<7&&(v===y||!next.get(y)?.from.includes(v)))
+   const dest=pick(candidates)
+   if(!next.has(dest))next.set(dest,{lane:dest,from:[]})
+   const parents=next.get(dest).from
+   if(!parents.includes(y))parents.push(y)
+   y=dest
+  }
+ }
+ const grid=columns.map(col=>[...col.values()].sort((a,b)=>a.lane-b.lane))
+ grid.push([{lane:3,from:grid[12].map(n=>n.lane)}])
+ return grid
+}
+function fillRooms(grid,run,random){
+ const fixed={0:'hunt',6:'treasure',12:'camp',13:'boss'}
+ const weights=Object.entries(mapWeights)
+ for(const [x,type] of Object.entries(fixed))for(const node of grid[x])node.type=type
+ // Solve independent intervals between fixed columns. A forced third sibling
+ // may require revisiting a parent's type, including in the previous column.
+ for(const start of [1,7]){
+  const jobs=[]
+  for(let x=start;x<start+5;x++){
+   const order=sample(Math.floor(random()*4294967296),grid[x])
+   const legal=weights.filter(([type])=>!(x<4&&(type==='elite'||type==='camp')||x===11&&type==='camp'))
+   for(const [i,node] of order.entries()){
+    const parents=grid[x-1].filter(p=>node.from.includes(p.lane))
+    const siblings=order.slice(0,i).filter(n=>n.from.some(y=>node.from.includes(y)))
+    jobs.push({node,parents,siblings,legal})
+   }
+  }
+  function assign(i){
+   if(i===jobs.length)return true
+   const {node,parents,siblings,legal}=jobs[i]
+   const choices=legal.filter(([t])=>!siblings.some(n=>n.type===t)&&
+    (t==='hunt'||t==='find'||!parents.some(n=>n.type===t)))
+   while(choices.length){
+    const type=choices.length===1?choices[0][0]:rollRoomType(choices,run,random())
+    node.type=type
+    if(assign(i+1))return true
+    choices.splice(choices.findIndex(([t])=>t===type),1)
+   }
+   return false
+  }
+  if(!assign(0))return false
+ }
+ return true
+}
+function organicMap(run){
+ const waters=[]
+ for(const [z,region] of regions.entries()){
+  const seed=Math.imul(run.seed^0x4731bd83,2654435761)+z*7919
+  const paths=rng(seed),rooms=rng(seed^0x15baceda),art=rng(seed^0x64bcde43),content=rng(seed^0x431a5c9e)
+  const pick=list=>list[Math.floor(content()*list.length)]
+  let grid
+  do{grid=tracePaths(paths,z)}while(!fillRooms(grid,run,rooms))
+  const forms=sample(run.seed+z*977,huntForms)
+  const guest=pick(grid[pick([4,5,7,8,9,10])])
+  const jitter=()=>(art()-.5)*.3
+  for(const [x,col] of grid.entries())for(const node of col){
+   node.x=4+(x+(x===13?0:jitter()))*92/13
+   node.y=x===13?50:8+(node.lane+jitter())*14
+   if(!x)Object.assign(node,openingFight(run,z,0))
+   else if(node.type==='boss')node.ids=[pick(region.bosses)]
+   else if(node.type==='elite')node.ids=eliteGroup(region,pick(region.elites))
+   else if(node.type==='hunt'||node.type==='find'){
+    if(node===guest)Object.assign(node,{ids:alliances[z].ids,link:alliances[z].name})
+    else node.ids=forms[2*x+Math.floor(content()*2)].map(i=>region.residents[i])
+   }
+  }
+  waters.push(...grid)
+ }
+ return waters
+}
 function buildMap(run){
+ if(run.version>=15)return organicMap(run)
  if(run.version<9)return legacyMap(run)
  // Compact saves reconstruct the original map, including its random rolls.
  const previousRules=run.version===9,treasureStep=previousRules?6:7
@@ -234,11 +334,11 @@ function chart(overlay=false){
        title="${label}" aria-label="${label}">${nodeIcon(type)}</button>`
    }
  }
- return `<div class="map-scroll"><div class="chart"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>
+ return `<div class="map-scroll"><div class="chart${S.version>=15?' organic':''}"><svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>
  <div class="legend">${Object.entries(nodeNames).filter(([k])=>k!==(S.version>=9?'rare':'treasure')).map(([k,name])=>'<span class="'+k+'">'+nodeIcon(k)+name+'</span>').join('')}</div>`
 }
 function selectRoute(lane){
- if(busy||S.phase!=='map')return
+ if(busy||S.phase!=='map'||!S.waters[S.n-1].some(p=>p.lane===lane&&openRoute(p)))return
  preview=lane;sound('route');render()
 }
 // Commit the encounter actually shown, including a substitution, on entry.
