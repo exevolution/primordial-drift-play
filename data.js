@@ -492,7 +492,7 @@ function rewardOdds(rank,meter,type=null,depth=S?.depth||0){
 function geneChoices(rank,slot=null,exclude=[]){
  const shop=rank==='Shop',combat=!shop&&rank!=='Archive',ids=[]
  const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&!g.effects.starter&&!g.effects.generated)
- for(const type of shop?(slot?[slot]:shopSlots):[null,null,null]){
+ for(const type of Array.isArray(slot)?slot:shop?(slot?[slot]:shopSlots):[null,null,null]){
   const [c,u]=rewardOdds(rank,S.rareMeter),roll=rollRun()*100
   const rolled=roll<c?0:roll<c+u?1:2
   const valid=pool.filter(g=>(!type||g.type===type)&&!ids.includes(g.id)&&!exclude.includes(g.id)&&

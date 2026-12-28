@@ -94,6 +94,7 @@ function checkSave(data){
  }
  if(r.phase==='evolve')check(list(r.options,r.bossOffer?bossOption:trait,1,3))
  if(r.phase==='shop'){
+  if(r.shop.drafts!=null)check(r.traits.includes(pearlCache)&&list(r.shop.drafts,ids=>ids===null||list(ids,gene,3,3),5,5)&&r.shop.drafts.some(Boolean))
   check(r.shop.sale==null||int(r.shop.sale,0,5)&&r.shop.genes[r.shop.sale]!=null)
   check(list(r.shop.genes,id=>id===null||gene(id),6,6))
   if(!r.shop.prices)check(!r.shop.traits&&list(r.shop.fluids,id=>id===null||int(id,0,5),2,2))
@@ -106,7 +107,7 @@ function checkSave(data){
     if(prices[i]===stockPrice(kind,id))return
     // Already visited markets retain rolled prices, including Lens at its old tier.
     if(kind==='fluids')check(int(prices[i],...[[24,41],[48,62],[71,86]][vesicles[id][5]]))
-    else check(r.version===12&&id!==member&&int(prices[i],...[[98,134],[157,182],[216,254]][id===lens?1:traitInfo[id].tier]))
+    else check(r.version===12&&traitInfo[id].tier!==3&&int(prices[i],...[[98,134],[157,182],[216,254]][id===lens?1:traitInfo[id].tier]))
    })
   }
  }

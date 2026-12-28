@@ -243,7 +243,7 @@ window.addEventListener('resize',()=>{
 })
 const panel=html=>{
  const previous=root.dataset.scene
- const scene=html.includes('class="title"')?'menu':S?.phase
+ const scene=html.includes('class="title"')?'menu':S?.phase==='shop'&&S.shop?.drafts?'reward':S?.phase
  root.dataset.scene=scene
  soundtrack.visit(scene,S,S?zone():0)
  background()
@@ -351,7 +351,7 @@ function regalia(kind){
 function choose(i=0){
  if(busy)return
  clearEffects();selected=i;let run=cache()
- panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.6 Alpha 　✧</div><h1>Primordial Drift</h1>
+ panel(`<section class="title"><div class="overline">✧　 A microscopic odyssey · v0.7.7 Alpha 　✧</div><h1>Primordial Drift</h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
  <div class="label">Choose your organism</div></section>
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button class="specimen ${i==k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
@@ -1360,23 +1360,40 @@ function claimGene(i){
  S.rewards.gene=false
  closeBox();afterReward()
 }
+function geneDraft(ids,action,title='Choose a gene',back='Skip'){
+ popup(title,'<div class="hand loot reward-picks">'+ids.map((id,i)=>face(id,action(i))).join('')+'</div>'+btn(back,'closeBox()','skip-draft'))
+}
+function pearlReward(slot,i){
+ const drafts=S.shop?.drafts
+ if(S.phase!=='shop'||busy||!drafts)return
+ if(slot===-1){delete S.shop.drafts;render();return}
+ const ids=drafts[slot]
+ if(!ids)return
+ if(i===undefined)return geneDraft(ids,j=>'pearlReward('+slot+','+j+')','Choose a gene · '+(slot+1)+'/5','Back')
+ if(!Number.isInteger(i)||ids[i]==null)return
+ S.deck.push(ids[i])
+ drafts[slot]=null
+ if(!drafts.some(Boolean))delete S.shop.drafts
+ closeBox();render()
+}
 function openReward(kind){
  if(busy||S.phase!=='reward'||!S.rewards?.[kind])return
- if(kind==='gene')popup('Choose a gene','<div class="hand loot reward-picks">'+S.choices.map((id,i)=>face(id,'claimGene('+i+')')).join('')+'</div>'+btn('Skip','closeBox()','skip-draft'))
+ if(kind==='gene')geneDraft(S.choices,i=>'claimGene('+i+')')
  if(kind==='adaptation')popup('Adaptation','<div class="reward-adapt">'+adaptationView()+'</div>')
 }
 function rewardWindow(){
  const r=S.rewards,exchange=traitRules().exchange
  const row=(art,text,fn)=>btn('<i>'+art+'</i><span>'+text+'</span>',fn,'reward-line')
+ const drafts=S.phase==='shop'&&S.shop.drafts
  const label=S.bossOffer?(finalePending()?'First boss · ':'Boss · '):S.rank==='Elite'?'Elite · ':''
  return `<section class="rewards">
- <small>${label}Combat complete${S.food?' · Fed +'+S.food+' HP':''}</small><h2>Rewards</h2>
+ ${drafts?'<small>Pearl Cache</small><h2>Review rewards</h2>'+drafts.map((ids,k)=>ids?row(pileArt('pile'),'Gene reward '+(k+1),'pearlReward('+k+')'):'').join(''):`<small>${label}Combat complete${S.food?' · Fed +'+S.food+' HP':''}</small><h2>Rewards</h2>
  ${r.dna?row('◇',r.dna+' DNA','claimDNA()'):''}
  ${r.gene?row(pileArt('pile'),'Gene reward',"openReward('gene')"):''}
  ${S.sample!=null?row(bubble(S.sample),vesicles[S.sample][0]+' vesicle'+(S.bag.length>=capacity()?' · Swap':''),'collectVesicle()'):''}
  ${r.adaptation?row('✦',S.bossOffer?'Boss adaptation':'Elite adaptation',"openReward('adaptation')"):''}
- ${r.gene&&exchange?row('♥','Sugar capsule · Exchange gene for '+exchange+' HP',"claimGene('exchange')"):''}
- <button class="skip-all" onclick="finishRewards()"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26Q6 7 37 11L30 3M37 11L27 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Skip rewards</button></section>`
+ ${r.gene&&exchange?row('♥','Sugar capsule · Exchange gene for '+exchange+' HP',"claimGene('exchange')"):''}`}
+ <button class="skip-all" onclick="${drafts?'pearlReward(-1)':'finishRewards()'}"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26Q6 7 37 11L30 3M37 11L27 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Skip rewards</button></section>`
 }
 function advance(){
  if(S.version>=9){
@@ -1940,7 +1957,7 @@ function render(){
  if(S.phase==='map')ui+=mapView()
  if(S.phase==='find')ui+=eventView()
  if(S.phase==='camp')ui+=campView()
- if(S.phase==='shop')ui+=shopView()
+ if(S.phase==='shop')ui+=S.shop.drafts?rewardWindow():shopView()
  if(S.phase==='reward')ui+=rewardWindow()
  if(S.phase==='ancestral')ui+=`<small>Rare discovery　·　Ancestral Pool</small><h2 class="big">Add a Basic · +7 max HP</h2><div class="hand">${S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')}</div>`+btn('Leave the pool','reclaim(-1)')
  if(S.phase==='archive')ui+='<small>Rare discovery</small><h2 class="big">Choose a rare gene</h2><div class="hand loot">'+S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')+'</div>'+btn('Leave','reclaim(-1)')

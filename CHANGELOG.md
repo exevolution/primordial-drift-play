@@ -4,6 +4,10 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.7 Alpha · 2026-12-27
+
+- Pearl Cache is a shop-exclusive adaptation. Review all five offers together, then choose one of three genes from each at the current shop rarity odds. Offers are saved on purchase and leave your rare meter unchanged.
+
 ## v0.7.6 Alpha · 2026-12-27
 
 - Pick combat rewards in any order. Skip closes the “Choose a gene” draft. Skip rewards forfeits remaining items. Neither heals you. Sugar Capsule offers a separate exchange for 7 HP.

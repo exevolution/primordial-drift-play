@@ -140,6 +140,8 @@ const lens=traits.findIndex(t=>t[0]==='Vacuole lens')
 traitInfo[lens].tier=0
 const member=traits.length
 addTraits(null,3,[['Valued Member','50% off all shop prices, including purging.',{}]])
+const pearlCache=traits.length
+addTraits(null,3,[['Pearl Cache','Review 5 gene rewards before choosing. Take 1 of 3 genes from each at current shop rarity odds.',{}]])
 const traitGrade=t=>t===3?'Shop exclusive':tiers[t].name
 const origins=[
  ['Contractile core','Gain 1 Mass at the start of each turn.','Gain 2 Mass at the start of each turn.','<path d="M4 11Q2 2 12 6T24 12Q29 19 20 22T7 22Q1 20 4 11Z" fill="#58cbbc"/><circle cx="13" cy="14" r="5" fill="#133856"/>'],
@@ -381,7 +383,7 @@ function adaptationLibrary(){
   for(const [key,info] of traitInfo.entries()){
    if(grade&&grade!==traitGrade(info.tier)||kind&&info.kind!=null&&info.kind!==+kind||!traits[key][0].toLowerCase().includes(query))continue
    const events=Object.values(encounters).filter(e=>e.choices.some(c=>c.trait===info.tier)).map(e=>e.title)
-   rows.push(traitRow(key,key===member?'Only available in shops':(info.kind!=null?'Level '+info.level+' · ':'')+'Shops, elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
+   rows.push(traitRow(key,info.tier===3?'Only available in shops':(info.kind!=null?'Level '+info.level+' · ':'')+'Shops, elite rewards, treasure, Undertow, Thorn Crown, Borrowed heart · '+events.join(', ')))
   }
   if(!grade||grade==='Boss')for(const [id,keys] of Object.entries(bossPools))for(const key of keys){
    if(bossAdaptations[key][0].toLowerCase().includes(query))rows.push(traitRow(key,'Defeat '+foes[id][0]+' · '+regions.find(r=>r.bosses.includes(+id)).name+(imprints[key]?' · Cosmetic halo':'')))
@@ -593,7 +595,7 @@ function priceOf(kind,index,original=false){
  return shopPrice(n,!original&&kind==='genes'&&S.shop.sale===index)
 }
 function purchase(kind,index){
- if(S.phase!=='shop'||busy)return
+ if(S.phase!=='shop'||busy||S.shop.drafts)return
  const shop=S.shop,id=shop[kind][index],price=priceOf(kind,index)
  if(id==null||S.dna<price)return
  if(kind==='fluids'&&S.bag.length>=capacity())return inventory()
@@ -613,6 +615,9 @@ function purchase(kind,index){
   }
  }
  shop[kind][index]=replacement
+ if(kind==='traits'&&id===pearlCache){
+  shop.drafts=Array.from({length:5},()=>geneChoices('Shop',[null,null,null]).map(adaptedGene))
+ }
  sound('buy');render()
 }
 const crabArt=`<svg viewBox="0 0 112 74" aria-hidden="true" stroke="#fcb28b" stroke-width="3" stroke-linecap="round">
