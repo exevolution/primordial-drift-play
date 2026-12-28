@@ -25,7 +25,7 @@ addTraits(null,0,[
  ['Feeding groove','Gain 4 Guard when you play a Power.',{powerGuard:4}],
  ['Shell ridges','Genes that grant Guard directly grant 1 more.',{blockBonus:1}],
  ['Thermal blanket','Resting at a Thermal Spring heals 9 extra HP.',{camp:9}],
- ['Sugar capsule','Skipping a combat gene heals 3 extra HP.',{skip:3}]
+ ['Sugar capsule','Exchange an unclaimed combat gene reward to heal 7 HP.',{exchange:7}]
 ])
 addTraits(null,1,[
  ['Hunting eyes','Hits on weakened prey deal +3 damage.',{huntWeak:3}],
@@ -141,12 +141,93 @@ traitInfo[lens].tier=0
 const member=traits.length
 addTraits(null,3,[['Valued Member','50% off all shop prices, including purging.',{}]])
 const traitGrade=t=>t===3?'Shop exclusive':tiers[t].name
+const origins=[
+ ['Contractile core','Gain 1 Mass at the start of each turn.','Gain 2 Mass at the start of each turn.','<path d="M4 11Q2 2 12 6T24 12Q29 19 20 22T7 22Q1 20 4 11Z" fill="#58cbbc"/><circle cx="13" cy="14" r="5" fill="#133856"/>'],
+ ['Solar stigma','Begin combat with 2 Light.','Begin combat with 2 Light. Every 2 current Light adds 1 damage per Attack hit.','<path d="M14 1l3 7 8-2-4 8 5 7-9-1-3 7-3-7-9 1 5-7-4-8 8 2Z" fill="#ffcf60"/><circle cx="14" cy="14" r="4" fill="#933c12"/>'],
+ ['Venom pore','The first Toxin application each turn adds 1 extra Toxin.','The first Toxin application each turn adds 2 extra Toxin.','<path d="M14 2Q-5 23 14 26Q33 23 14 2Z" fill="#c587ff"/><path d="M9 16q-1 5 4 6" stroke="white" fill="none"/>']
+]
+function originRow(kind,level){
+ const o=origins[kind]
+ return '<article class="trait-row"><div>'+originArt(kind)+'</div><section><strong>'+o[0]+(level===2?'+':'')+'</strong> · '+cells[kind][0]+'<div>'+o[level]+'</div><small>'+(level===1?'Starting adaptation':'Floor 1 boss · Replaces '+o[0])+'</small></section></article>'
+}
+const originArt=kind=>'<svg viewBox="0 0 28 28" aria-hidden="true">'+origins[kind][3]+'</svg>'
+// Saves without a timeline use the old boss-first display order. Match
+// individual occurrences so that repeatable Polyploidy keeps its place.
+function acquisitionOrder(run=S){
+ const left=[...run.bossTraits,...run.traits],keys=run.origin?['origin']:[]
+ for(const key of run.order||[]){
+  const index=left.indexOf(key)
+  if(index>=0)keys.push(...left.splice(index,1))
+ }
+ return keys.concat(left)
+}
+function acquire(key){
+ S.order=acquisitionOrder().filter(k=>k!=='origin')
+ S.order.push(key)
+ ;(typeof key==='string'?S.bossTraits:S.traits).push(key)
+}
 function traitRules(){
  const rules={}
  for(const bonus of [...S.traits.map(i=>traitInfo[i].rules),...S.bossTraits.map(k=>bossRules[k])]){
   if(bonus)for(const [key,value] of Object.entries(bonus))rules[key]=(rules[key]||0)+value
  }
  return rules
+}
+// Numeric legacy adaptations and the original boss keys predate rule tables.
+const intrinsic={
+ 0:{startStacks:2},1:{armor:3},2:{fullDraw:1},3:{extraEnergy:1},4:{attackBonus:2},
+ 6:{addBonus:1},7:{halveGuard:1},8:{chloroplast:1},9:{startGuard:12},
+ 11:{repeatFirst:2},13:{openingEnergy:2},14:{openDraw:2},15:{thirdGuard:5},
+ 16:{lowGuard:6},17:{onceGuard:5},furnace:{extraEnergy:2},glass:{attackBonus:5,incoming:3},
+ tide:{doubleGuard:1,fullDraw:-1},fusion:{regen:4,energyTax:1},echo:{fullDraw:1,extraEnergy:1},
+ amber:{startGuard:18,carryGuard:10},hunger:{attackBonus:3,extraEnergy:1}
+}
+function trigger(handlers,trace=true){
+ // Derive the passive remainder from the existing totals. This preserves
+ // vesicles and in-flight legacy Powers that no longer have a catalog entry.
+ const remaining={}
+ for(const name in handlers)if(S.rules[name])remaining[name]=S.rules[name]
+ function apply(rules,slot=-1,subtract=false){
+  let flashed=false
+  function mark(){
+   if(slot<0||flashed||!trace)return
+   flashed=true
+   if(Array.isArray(trace)){trace.push(slot);return}
+   emit('Adaptation',1,null,{slot})
+  }
+  for(const name in rules){
+   const n=rules[name]
+   if(!handlers[name]||!n)continue
+   if(subtract)remaining[name]=(remaining[name]||0)-n
+   handlers[name](n,mark)
+  }
+ }
+ for(const [slot,key] of acquisitionOrder().entries()){
+  if(key==='origin'){
+   apply(S.kind===0?{regen:S.origin}:S.kind===1?{startStacks:2,solar:S.origin===2?1:0}:{firstVenom:S.origin},slot)
+  }else if(intrinsic[key])apply(intrinsic[key],slot)
+  else apply(typeof key==='string'?bossRules[key]:traitInfo[key].rules,slot,true)
+ }
+ for(const id of activePowers()){
+  const {rule,amount}=genes[base(id)].effects
+  if(!handlers[rule])continue
+  const n=Array.isArray(amount)?amount[+upgraded(id)]:amount
+  if(remaining[rule]>=n)apply({[rule]:n},-1,true)
+ }
+ apply(remaining)
+}
+function onEffect(fn,enabled){
+ if(arguments.length===1)enabled=true
+ return (n,mark)=>{if(enabled){mark();fn(n)}}
+}
+function orderedGuard(n,trace){
+ trigger({blockBonus:onEffect(x=>n+=x),doubleGuard:onEffect(()=>n*=2),dexterity:onEffect(x=>n+=x)},trace)
+ return guardGain(Math.max(0,n)*(S.fray?.5:1))
+}
+function remainingGuard(){
+ let guard=S.guard
+ trigger({halveGuard:onEffect(()=>guard=Math.floor(guard/2),guard>0),carryGuard:onEffect(n=>guard=Math.min(n,guard),guard>0)})
+ return has(7)||bossTrait('amber')?guard:0
 }
 function traitLabel(i){
  const {tier,kind}=traitInfo[i]
@@ -162,7 +243,14 @@ function availableTraits(rarity){
 // Roll rarity separately from catalog size. Redistribute only when a tier
 // is completely exhausted. A forced tier can never fall through to another.
 function adaptationChoices(boss,rarity,random=rollRun,exclude=[]){
- if(boss)return (bossPools[S.id]||[]).filter(k=>!bossTrait(k))
+ if(boss){
+  const pool=(bossPools[S.id]||[]).filter(k=>!bossTrait(k))
+  if(S.origin===1&&zone()===0&&regions[0].bosses.includes(S.id)){
+   pool.push('replace')
+   while(pool.length>3)pool.splice(Math.floor(random()*pool.length),1)
+  }
+  return pool
+ }
  const eligible=availableTraits(rarity).filter(id=>!exclude.includes(id))
  if(!eligible.length)return rarity==null||rarity===0?[polyploidy]:[]
  const pools=tiers.map((_,t)=>eligible.filter(i=>traitInfo[i].tier===t))
@@ -179,7 +267,7 @@ function offerAdaptation(rarity){
  render()
 }
 function gainTrait(i){
- S.traits.push(i)
+ acquire(i)
  if(i===fangs||i===fangs+1){
   const type=i===fangs?'Attack':'Skill'
   const slots=S.deck.flatMap((id,j)=>canUpgrade(id)&&geneOf(id).type===type?[j]:[])
@@ -189,11 +277,16 @@ function gainTrait(i){
  S.max+=hp;heal(hp)
 }
 function adapt(i){
- if(S.phase!=='evolve'||busy)return
+ const reward=S.phase==='reward'&&S.rewards?.adaptation
+ if(!reward&&S.phase!=='evolve'||busy)return
+ if(reward&&i===-1)return closeBox()
  if(i!==-1){
    if(!S.options.includes(i))return
-   if(S.bossOffer){
-     S.bossTraits.push(i)
+   if(i==='replace'){
+     if(!S.bossOffer||zone()!==0||S.origin!==1)return
+     S.origin=2
+   }else if(S.bossOffer){
+     acquire(i)
      if(imprints[i]){
       profile.imprints??={}
       profile.imprints[S.kind]=i
@@ -206,6 +299,13 @@ function adapt(i){
    }
  }
  delete S.mutation;delete S.options;delete S.bossOffer
+ if(reward){
+  closeBox();S.rewards.adaptation=false
+  return afterReward()
+ }
+ finishNode()
+}
+function finishNode(){
  if(finalePending()){
   const pool=regions[3].bosses.filter(id=>id!==S.id)
   S.secondBoss=true
@@ -219,6 +319,10 @@ function adaptationView(){
  const treasure=S.treasureDNA!=null
  const boss=S.bossOffer,final=boss&&S.n===runLength(S)
  const cards=S.options.map(i=>{
+   if(i==='replace'){
+    const [name,before,after]=origins[S.kind]
+    return btn('<small>Replacement · Starting adaptation</small>'+originArt(S.kind)+'<h2>'+name+'+</h2><p>'+before+'</p><div>↓</div><p>'+after+'</p><small>Replace '+name+'</small>',"adapt('replace')",'specimen adaptation apex replacement')
+   }
    const [name,desc,cost]=boss?bossAdaptations[i]:traits[i]
    const k=boss?Object.keys(bossAdaptations).indexOf(i):i
    const label=boss?(final?'Permanent halo':foes[S.id][0]):traitLabel(i)
@@ -229,7 +333,7 @@ function adaptationView(){
  }).join('')
  return `<small>${treasure?'Treasure · '+(S.treasureDNA?'+'+S.treasureDNA+' DNA':'No bonus DNA'):final&&finalePending()?'One more boss · No floor healing yet':final?'Victory · Choose a cosmetic halo or keep your current one':(boss?'Boss':'Elite')+' reward · Lasts for this drift'}</small>
  <h2 class="big">${treasure?'Treasure adaptation':final?'A mark of the Rift':boss?'Choose a boss adaptation':'Elite adaptation'}</h2>
- <div class="species">${cards}</div>${btn('Skip adaptation','adapt(-1)')}`
+ <div class="species">${cards}</div>${btn(S.phase==='reward'?'Back':'Skip adaptation','adapt(-1)')}`
 }
 const stiffGel=traitInfo.findIndex(t=>t.rules.gel)
 function adaptationDetails(i){
@@ -261,16 +365,19 @@ function traitRow(key,source=''){
 }
 function passives(){
  return '<div class="passives">'+(S.scars?'<div class="drawback">Borrowed heart · −'+S.scars+' opening energy</div>':'')+
- [...S.bossTraits,...S.traits].map(key=>traitRow(key)).join('')+'</div>'
+ acquisitionOrder().map(key=>key==='origin'?originRow(S.kind,S.origin):traitRow(key)).join('')+'</div>'
 }
 function adaptationLibrary(){
  popup('Adaptation library',`<div class="filters">
  <select id="organism" aria-label="Organism"><option value="">All organisms</option>${cells.map(([name],i)=>'<option value="'+i+'">'+name+'</option>').join('')}</select>
- <select id="grade" aria-label="Rarity"><option value="">All rarities</option>${[...tiers.map(t=>t.name),'Shop exclusive','Boss'].map(t=>'<option>'+t+'</option>').join('')}</select>
+ <select id="grade" aria-label="Rarity"><option value="">All rarities</option>${[...tiers.map(t=>t.name),'Starting','Shop exclusive','Boss'].map(t=>'<option>'+t+'</option>').join('')}</select>
  <input id="trait-search" aria-label="Search adaptations" placeholder="Search by name"></div><div id="trait-results"></div>`)
  function list(){
   const grade=$('#grade').value,kind=$('#organism').value,query=$('#trait-search').value.trim().toLowerCase()
   const rows=[]
+  if(!grade||grade==='Starting')origins.forEach(([name],k)=>{
+   if((!kind||+kind===k)&&name.toLowerCase().includes(query))rows.push(originRow(k,1),originRow(k,2))
+  })
   for(const [key,info] of traitInfo.entries()){
    if(grade&&grade!==traitGrade(info.tier)||kind&&info.kind!=null&&info.kind!==+kind||!traits[key][0].toLowerCase().includes(query))continue
    const events=Object.values(encounters).filter(e=>e.choices.some(c=>c.trait===info.tier)).map(e=>e.title)
@@ -284,18 +391,47 @@ function adaptationLibrary(){
  for(const id of ['organism','grade','trait-search'])$('#'+id).oninput=list
  list()
 }
+let stripOffset=0
 function adaptationBar(){
- const owned=[...S.bossTraits,...S.traits]
- const counting=S.phase==='fight'&&owned.includes(8)
- if(counting)owned.unshift(...owned.splice(owned.indexOf(8),1))
- if(!owned.length)return ''
- const icons=owned.slice(0,5).map(key=>{
-   const boss=typeof key==='string'
-   const text=(boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:adaptationDetails(key)).join(' · ')
-   return `<span title="${text}" class="${boss?'apex':''}">${traitIcon(key)}${counting&&key===8?'<b class="charge">'+(S.chloroplast||0)+'</b>':''}</span>`
+ const keys=acquisitionOrder()
+ if(!keys.length)return ''
+ const icons=keys.map((key,i)=>{
+  const boss=typeof key==='string'&&key!=='origin'
+  const origin=origins[S.kind]
+  const text=key==='origin'?origin[0]+(S.origin===2?'+':'')+' · '+origin[S.origin]:
+   (boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:adaptationDetails(key)).join(' · ')
+  const count=S.phase!=='fight'?null:key===8?S.chloroplast||0:key===15||traitInfo[key]?.rules.lateDraw?S.used%3:null
+  return `<button class="adaptations ${boss?'apex':''}" data-slot="${i}" data-detail="${text}" aria-label="${text}" onclick="popup('Adaptations',passives())">${key==='origin'?originArt(S.kind):traitIcon(key)}${count!=null?'<b class="charge">'+count+'</b>':''}</button>`
  }).join('')
- return `<button class="adaptations" aria-label="Inspect ${owned.length} adaptations" onclick="popup('Adaptations',passives())">${icons}${owned.length>5?'+'+(owned.length-5):''}</button>`
+ return `<nav class="perk-strip" aria-label="Adaptations"><section>${icons}</section><aside><button aria-label="Earlier adaptations" onclick="moveStrip(-1)">‹</button><button aria-label="Later adaptations" onclick="moveStrip(1)">›</button></aside></nav>`
 }
+function fitStrip(){
+ const bar=$('.perk-strip')
+ if(!bar?.firstElementChild)return
+ const track=bar.firstElementChild,w=track.firstElementChild.offsetWidth
+ if(!w)return
+ const overflow=track.children.length*w>bar.clientWidth
+ bar.lastElementChild.hidden=!overflow
+ const slots=Math.max(1,Math.floor((bar.clientWidth-bar.lastElementChild.offsetWidth)/w))
+ track.style.width=Math.min(track.children.length,slots)*w+'px'
+ track.scrollLeft=stripOffset
+ track.onscroll=()=>{stripOffset=track.scrollLeft}
+}
+function moveStrip(dir){
+ const track=$('.perk-strip section')
+ track.scrollLeft+=dir*track.clientWidth
+ stripOffset=track.scrollLeft
+}
+function glowTrait(index,done){
+ const icon=$('.perk-strip [data-slot="'+index+'"]')
+ if(!icon?.animate||!motion||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return done()
+ const track=icon.parentElement,x=index*icon.offsetWidth
+ if(x<track.scrollLeft||x+icon.offsetWidth>track.scrollLeft+track.clientWidth)track.scrollLeft=x
+ const duration=fast?115:230
+ icon.animate([{filter:'brightness(1)'},{filter:'brightness(2) drop-shadow(0 0 6px #ffdd80)'},{filter:'brightness(1)'}],{duration})
+ setTimeout(done,duration)
+}
+window.addEventListener('resize',fitStrip)
 
 // Single-use vesicles are carried between encounters. The player decides
 // which one to replace if a new specimen arrives when all slots are full.
@@ -405,16 +541,17 @@ function useVesicle(i){
  present(batch,()=>{busy=false;check()})
 }
 function collectVesicle(replace=-1){
- if(S.sample==null||!['find','reward'].includes(S.phase))return
+ if(busy||S.sample==null||!['find','reward'].includes(S.phase))return
  if(S.bag.length<capacity())S.bag.push(S.sample)
  else if(replace<0){
    return popup('Replace a vesicle?', '<p>All slots are full. Choose a vesicle to give up for '+vesicles[S.sample][0]+'.</p>'+
      vesicleSlots(true))
  }else{
-   closeBox();S.bag[replace]=S.sample
+   if(!Number.isInteger(replace)||S.bag[replace]==null)return
+  closeBox();S.bag[replace]=S.sample
  }
  S.sample=null;sound('select')
- if(S.phase==='find')advance();else render()
+ if(S.phase==='find')advance();else afterReward()
 }
 function sampleReward(){
  if(S.sample==null)return ''
@@ -429,14 +566,19 @@ function stockPrice(kind,id){
  if(id==null)return 0
  return kind==='fluids'?fluidPrices[vesicles[id][5]]:priceUnit*[7,9,11,8][traitInfo[id].tier]
 }
-function stockTrait(exclude){
+const exclusiveChance=.5
+function stockTrait(exclude,slot){
+ if(slot===2){
+  const pool=traitInfo.flatMap(({tier,kind},id)=>tier===3&&(kind==null||kind===S.kind)&&!has(id)&&!exclude.includes(id)?[id]:[])
+  if(pool.length&&rollRun()<exclusiveChance)return pool[Math.floor(rollRun()*pool.length)]
+ }
  return availableTraits().some(i=>!exclude.includes(i))?adaptationChoices(false,null,rollRun,exclude)[0]:null
 }
 function newShop(){
  const genes=geneChoices('Shop'),fluids=[],stock=[]
  for(let i=0;i<3;i++){
   fluids.push(randomVesicle(fluids))
-  stock.push(i===2&&!has(member)?member:stockTrait(stock))
+  stock.push(stockTrait(stock,i))
  }
  const prices={traits:stock.map(id=>stockPrice('traits',id)),fluids:fluids.map(id=>stockPrice('fluids',id))}
  return {genes,fluids,traits:stock,prices,pruned:false,sale:Math.floor(rollRun()*genes.length),welcome:has(member)}
@@ -466,7 +608,7 @@ function purchase(kind,index){
   const exclude=shop[kind]
   if(kind==='genes')replacement=geneChoices('Shop',shopSlots[index],exclude)[0]??null
   else{
-   replacement=kind==='traits'?stockTrait(exclude):randomVesicle(exclude)
+   replacement=kind==='traits'?stockTrait(exclude,index):randomVesicle(exclude)
    if(shop.prices)shop.prices[kind][index]=stockPrice(kind,replacement)
   }
  }

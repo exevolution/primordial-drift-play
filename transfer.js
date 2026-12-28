@@ -22,6 +22,7 @@ function checkSave(data){
  const gene=id=>combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
+ const bossOption=k=>boss(k)||k==='replace'&&r.origin===1&&r.n===13&&r.rank==='Boss'
  const prey=id=>int(id,0,foes.length-1)
  const fluid=id=>int(id,0,vesicles.length-1)&&(vesicles[id][6]==null||vesicles[id][6]===r.kind)
  // Save strings include combat log entries and move names displayed in HTML.
@@ -83,8 +84,15 @@ function checkSave(data){
  }
  check(int(r.target,0,r.group.length-1)&&(r.sample==null||fluid(r.sample)))
  if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
- if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,1,4))
- if(r.phase==='evolve')check(list(r.options,r.bossOffer?boss:trait,1,3))
+ if(r.origin!=null)check(int(r.origin,1,2))
+ if(r.order!=null)check(list(r.order,key=>trait(key)||boss(key)))
+ if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,r.phase==='reward'&&r.rewards&&!r.rewards.gene?0:1,4))
+ if(r.rewards!=null){
+  const state=r.rewards
+  check(r.phase==='reward'&&obj(state)&&int(state.dna,0,r.gain)&&typeof state.gene==='boolean'&&typeof state.adaptation==='boolean')
+  if(state.adaptation)check(list(r.options,r.bossOffer?bossOption:trait,1,3))
+ }
+ if(r.phase==='evolve')check(list(r.options,r.bossOffer?bossOption:trait,1,3))
  if(r.phase==='shop'){
   check(r.shop.sale==null||int(r.shop.sale,0,5)&&r.shop.genes[r.shop.sale]!=null)
   check(list(r.shop.genes,id=>id===null||gene(id),6,6))

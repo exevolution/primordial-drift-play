@@ -4,6 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.6 Alpha · 2026-12-27
+
+- Pick combat rewards in any order. Skip closes the gene draft. Skip rewards forfeits remaining items. Neither heals you. Sugar Capsule offers a separate exchange for 7 HP.
+- Adaptations appear below the header in acquisition order. Use the arrows to browse long collections. Shared triggers resolve adaptations before Powers and card effects.
+- New runs begin with Contractile Core, Solar Stigma or Venom Pore. Floor 1 bosses can offer an upgrade that replaces your starter.
+- The third shop slot has a 50% chance to offer an available shop exclusive, including on Vacuole Lens restocks.
+- Existing runs keep their inventory and starting conditions. Earlier saves use boss adaptations first when acquisition history is missing.
+
 ## v0.7.5 Alpha · 2026-12-27
 
 - Amoeba can bank Impulse across turns. Each stack adds 2 damage per hit to the next Attack. Razor Fold grants 1/2, Squeeze refunds it and Jaw Hinge grants 2/3 at turn start.

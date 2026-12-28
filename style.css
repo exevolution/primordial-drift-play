@@ -977,3 +977,71 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
 }
 
 @media(max-height:355px){#game .stock .card span{display:none}}
+
+/* Acquisition order is independent of the visible slice. */
+#game header .perk-strip{position:absolute;left:1vw;top:100%;width:98vw;display:flex;align-items:center;pointer-events:none;--perk:clamp(26px,4.2vh,42px);z-index:4}
+.perk-strip section{display:flex;overflow-x:auto;scrollbar-width:none;pointer-events:auto;overscroll-behavior:contain}
+.perk-strip aside:not([hidden]){display:flex;pointer-events:auto}
+#game header .perk-strip button{display:flex;align-items:center;justify-content:center;padding:2px;margin:0;position:relative;width:var(--perk);min-width:0;flex:none;height:var(--perk);min-height:0;background:transparent;border:0;color:var(--h);font-size:14px}
+#game header .perk-strip .apex{color:var(--gold)}
+#game header .perk-strip svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #02141e)}
+#game header .perk-strip .charge{font:700 11px/1.16 sans-serif;right:0;bottom:0}
+#game header .perk-strip aside button{font-size:22px;width:calc(var(--perk)*.8);color:var(--gold);background:#051b2be0}
+#game[data-scene=shop] header{position:relative}
+#game[data-scene=shop] .till{margin-top:clamp(24px,4.2vh,42px)}
+#game[data-scene=reward]{padding:calc(8vh + 48px) 0 56px;gap:0;justify-content:center}
+.rewards{width:clamp(295px,30vw,510px);max-width:96vw;padding:clamp(12px,1.4vw,28px);border:1px solid #82d7c780;border-radius:16px;background:linear-gradient(#0e3244f5,#041522f5);box-shadow:0 22px 72px #0009;display:grid;gap:8px}
+.rewards h2{color:var(--gold);margin-bottom:4px}
+.rewards small{letter-spacing:.12em}
+.reward-line{display:flex;align-items:center;text-align:left;gap:12px;padding:6px 10px;min-height:50px;background:#082837}
+.reward-line i:first-child{display:grid;place-items:center;flex:none;width:34px;color:var(--h);font:25px Georgia}
+.reward-line i svg{width:34px}
+.reward-line .bubble{width:25px}
+.reward-line:last-of-type{color:var(--gold)}
+.skip-all{justify-self:end;display:flex;align-items:center;gap:6px;color:var(--gold);border:0;background:none;padding:8px}
+.skip-all svg{width:32px}
+#modal:has(.reward-picks,.reward-adapt){width:min(96vw,1060px)}
+#modal .reward-picks{gap:1vw;margin:1em 0;flex-wrap:nowrap}
+#modal .reward-picks .card{margin:0;width:min(26vw,220px);font-size:clamp(11px,1.4vw,16px)}
+.reward-adapt .species{margin:1em 0}
+.replacement svg{height:8vh}
+@media(orientation:portrait){
+ .rewards{width:max(60vw,245px)}
+ #modal .reward-picks .card{padding:6px 4px;height:240px}
+ #modal .reward-picks .card span{font-size:10px}
+}
+@media(max-height:520px){
+ #game header .perk-strip{--perk:21px}
+ #game[data-scene=reward]{padding:4px 0 42px;gap:4px}
+ .rewards{gap:2px;padding:6px 10px}
+ .rewards h2{font-size:18px;margin:0}
+ .reward-line,.skip-all{padding:2px 6px;min-height:30px;font-size:12px}
+ .reward-line i:first-child,.reward-line i svg{width:24px;font-size:18px}
+ .reward-line .bubble{width:20px}
+ #modal .reward-picks .card{height:180px}
+ #game[data-scene=shop] .till{margin-top:0}
+ #game[data-scene=shop] header .perk-strip{width:30vw}
+}
+
+#game header .perk-strip{width:98%}
+#game[data-scene=reward] header{position:absolute;top:0}
+#game[data-scene=reward]{padding:128px 0 64px}
+#game[data-scene=reward] #tools{margin:0}
+body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;right:5px;padding:0}
+@media(max-height:520px){
+ #game[data-scene=reward]{padding:70px 0 45px}
+ #game[data-scene=reward] header{padding-block:2px}
+ #game[data-scene=reward] .reward-line{min-height:28px}
+}
+@media(max-height:370px){
+ .rewards h2{display:none}
+ .rewards{gap:1px}
+}
+
+@media(orientation:landscape) and (max-height:520px){
+ #game:has(.arena) header .perk-strip{width:48%}
+ #game[data-scene=reward] .perk-strip{width:28%}
+}
+@media(orientation:portrait){
+ #game[data-scene=reward]{padding:128px 0 80px}
+}

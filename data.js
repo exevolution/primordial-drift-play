@@ -617,12 +617,24 @@ function card(id,live=false){
   if(c.mist)c.mistValue=toxinAmount(c.mist)
   if(c.repeatPoison&&target().toxin)c.hits++
   if(c.genome)c.hit+=c.genome*S.deck.filter(id=>{const e=geneOf(id).effects;return e.add||e.mist||e.onHit||e.clean||e.seed||e.double||e.doubleAll||e.spreadHost||['incubate','wall','mistTurn','cycleMist','deathMist','firstToxin'].includes(e.rule)}).length
-  if(c.hits>1)c.hits+=S.rules.mouths||0
-  if(c.hit)c.hit+=(k===0?S.power:0)+2*has(4)+5*bossTrait('glass')+3*bossTrait('hunger')+
-   (k===1&&S.power>=6?S.rules.rayBoost||0:0)+(!S.struck?S.rules.firstHit||0:0)+
-   (c.cost>=2?S.rules.heavyHit||0:0)
-  if(c.weak)c.weak+=S.rules.weakBonus||0
-  if(c.delay)c.delay=(c.delay+(S.rules.delayBoost||0))*(1+(S.rules.echoDelay||0))
+  c.modifiers=[]
+  if(c.hit||c.weak||c.delay){
+   const change=fn=>onEffect(fn,!!c.hit)
+   trigger({
+    attackBonus:change(n=>c.hit+=n),
+    solar:onEffect(()=>c.hit+=Math.floor(S.power/2),c.type==='Attack'&&S.power>=2),
+    firstHit:onEffect(n=>c.hit+=n,c.hit&&!S.struck),
+    heavyHit:onEffect(n=>c.hit+=n,c.hit&&c.cost>=2),
+    rayBoost:onEffect(n=>c.hit+=n,c.hit&&k===1&&S.power>=6),
+    mouths:(n,mark)=>{if(c.hits>1){mark();c.hits+=n}},
+    repeatFirst:onEffect(n=>c.hits*=n,c.hit&&!S.struck),
+    weakBonus:onEffect(n=>c.weak+=n,!!c.weak),
+    delayBoost:onEffect(n=>c.delay+=n,!!c.delay),
+    echoDelay:onEffect(n=>c.delay*=1+n,!!c.delay),
+    strength:onEffect(n=>c.hit+=n,c.type==='Attack')
+   },c.modifiers)
+  }
+  if(c.hit&&k===0)c.hit+=S.power
   if(bonus){
    const value=bonuses[bonus][1](c)
    c.boosted=value>0
@@ -633,16 +645,15 @@ function card(id,live=false){
   if(c.scale)c.hit+=c.scale*S.power
   if(c.rays)c.hits+=Math.floor(S.power/3)
   if(c.hit){
-   if(c.type==='Attack')c.hit+=(S.rules.strength||0)+2*(S.impulse||0)
+   if(c.type==='Attack')c.hit+=2*(S.impulse||0)
    c.rawHit=c.hit
    c.hit=directDamage(c,target())
-   if(!S.struck&&has(11))c.hits*=2
    if(c.area){
     const amounts=alive().map(foe=>directDamage(c,foe))
     if(amounts.length&&Math.min(...amounts)!==Math.max(...amounts))c.range=[Math.min(...amounts),Math.max(...amounts)]
    }
   }
-  if(c.block)c.block=guardGain(Math.max(0,c.block+(S.rules.blockBonus||0)+(S.rules.dexterity||0))*(S.fray?.5:1)*(1+bossTrait('tide')))
+  if(c.block)c.block=orderedGuard(c.block,c.modifiers)
  }
  c.text=geneText(c)
  return c
