@@ -114,29 +114,29 @@ pool(0, 0, "Attack", [
  ["Pseudopod",1,{hit:[7,10],starter:"main"}],
  ["Spine",0,{hit:[4,6]}],
  ["Split Fang",1,{hit:[3,4],hits:2,starter:"special"}],
- ["Tidal Slap",1,{hit:[6,8],area:true}],
- ["Digest",1,{hit:[6,9],add:1}],
- ["Bite",1,{hit:[10,14]}],
+ ["Tidal Slap",1,{hit:[9,13],area:true}],
+ ["Digest",1,{hit:[7,10],add:1}],
+ ["Bite",1,{hit:[13,17]}],
  ["Wet Whip",2,{hit:5,hits:[3,4],retain:true}],
- ["Plunge",2,{hit:[18,24]}],
- ["Hooked Arm",1,{hit:[5,7],weak:2}],
+ ["Plunge",2,{hit:[26,34]}],
+ ["Hooked Arm",1,{hit:[7,10],weak:2}],
  ["Razor Fold",0,{hit:[3,5],pierce:true,impulse:[1,2]}],
- ["Clasp",1,{hit:[5,7],block:[5,7]}],
- ["Gulp",1,{hit:[7,9],draw:1}],
+ ["Clasp",1,{hit:[7,9],block:[5,7]}],
+ ["Gulp",1,{hit:[8,11],draw:1}],
  ["Skewer",1,{hit:[8,11],pierce:true}],
- ["Rolling Pin",2,{hit:[11,15],strip:true}],
- ["Serrated Lip",1,{hit:[4,6],expose:2}]
+ ["Rolling Pin",2,{hit:[16,22],strip:true}],
+ ["Serrated Lip",1,{hit:[7,9],expose:2}]
 ])
 pool(0, 0, "Skill", [
  ["Membrane",1,{block:[6,9],starter:"shield"}],
  ["Absorb",1,{block:[4,7],add:2,starter:"core"}],
- ["Cell Wall",2,{block:[17,23]}],
- ["Brace",1,{block:[9,13]}],
+ ["Cell Wall",2,{block:[18,24]}],
+ ["Brace",1,{block:[9,12]}],
  ["Polymorph",1,{block:6,draw:[1,2]}],
  ["Stretch",0,{block:[4,6]}],
  ["Shed Skin",0,{life:2,block:[8,10]}],
  ["Wrap",1,{block:[6,8],weak:2}],
- ["Cavity",1,{block:[4,6],nextGuard:6}],
+ ["Cavity",1,{block:[6,8],nextGuard:[5,7]}],
  ["Calcium Sink",1,{block:[5,8],strip:true}]
 ])
 pool(0, 1, "Attack", [
@@ -156,7 +156,7 @@ pool(0, 1, "Skill", [
  ["Roll Inward",0,{block:[12,18],innate:true,once:true}],
  ["Loose Strand",0,{spawn:[1,2],once:true}],
  ["Pocket",1,{recover:true,block:[4,7]}],
- ["Coil Up",1,{block:[5,8],guardBy:"wound"}],
+ ["Coil Up",2,{block:[12,15],nextDraw:2}],
  ["Slough",1,{block:[13,17],draw:2,life:3}],
  ["Divide Again",1,{spawn:[3,4],add:2}],
  ["Restitch",1,{heal:[6,9],recover:true,once:true}],
@@ -211,29 +211,29 @@ pool(1, 0, "Attack", [
  ["Sun Lance",1,{hit:[7,10],starter:"main"}],
  ["Solar Flare",1,{hit:[8,11],pay:1,plusWeak:2,starter:"special"}],
  ["Spark",0,{hit:[3,5],nextDraw:1,once:true}],
- ["Sun Shower",1,{hit:[6,9],area:true}],
- ["Photon Bite",1,{hit:[5,7],add:[1,2]}],
+ ["Sun Shower",1,{hit:[9,13],area:true}],
+ ["Photon Bite",1,{hit:[7,9],add:[1,2]}],
  ["Ray Fan",1,{hit:[3,4],hits:3}],
  ["Daybreak Dart",1,{hit:[8,11],pay:1,plusHit:6}],
- ["Prism Cut",1,{hit:[6,9],draw:1,pierce:true}],
- ["Glimmer",0,{hit:[2,4],add:1,once:true}],
- ["Corona",2,{hit:[10,14],area:true,block:[5,7]}],
- ["Backscatter",1,{hit:[4,6],block:[6,8]}],
- ["Glass Knife",1,{hit:[7,10],strip:[4,6]}],
- ["Diffusion",1,{hit:[5,7],area:true,draw:1}],
+ ["Prism Cut",1,{hit:[8,10],draw:[1,2]}],
+ ["Glimmer",0,{hit:[4,6],add:1,once:true}],
+ ["Corona",2,{hit:[14,19],area:true,block:[5,7]}],
+ ["Backscatter",1,{hit:[7,9],block:[6,8]}],
+ ["Glass Knife",1,{hit:[8,11],strip:[4,6]}],
+ ["Diffusion",1,{hit:[7,9],area:true,draw:1}],
  ["Warm Front",1,{hit:[8,10],nextGuard:[4,6]}]
 ])
 pool(1, 0, "Skill", [
  ["Pellicle",1,{block:[6,9],starter:"shield"}],
- ["Radiate",1,{block:[4,7],add:[1,2],once:true,starter:"core"}],
+ ["Radiate",2,{block:[8,12],add:1,starter:"core"}],
  ["Sun Bath",1,{block:[4,6],add:[1,2]}],
- ["Morning Mist",1,{block:[5,8],nextGuard:5}],
- ["Leaf Cover",1,{block:[8,11]}],
+ ["Morning Mist",1,{block:[8,11],draw:1}],
+ ["Leaf Cover",1,{block:[9,12]}],
  ["Luminous Veil",2,{block:[12,17],add:2}],
  ["Blind Spot",1,{weak:[3,4],add:1}],
  ["Chlorophyll",1,{add:[1,2],nextGuard:[6,8]}],
  ["Thermal Lift",0,{block:[2,4],pay:1,plusBlock:7,once:true}],
- ["Pending Charge",1,{nextDraw:[1,2],nextGuard:[6,9]}]
+ ["Pending Charge",1,{block:[6,9],nextDraw:[1,2]}]
 ])
 pool(1, 1, "Attack", [
  ["Bent Beam",2,{hit:[12,16],pay:2,plusHit:[10,14]}],
@@ -312,7 +312,7 @@ pool(2, 0, "Attack", [
  ["Gland Sting",1,{hit:[8,10],weak:[3,4]}],
  ["Filament Fan",0,{hit:[8,11]}],
  ["Bristle",1,{hit:[8,11],repeatPoison:true}],
- ["Viper Coil",1,{hit:[6,8],block:[6,8]}],
+ ["Viper Coil",1,{hit:[7,9],block:[6,8]}],
  ["Mucus Dart",0,{hit:1,clean:[5,6],once:true}]
 ])
 pool(2, 0, "Skill", [
@@ -324,11 +324,11 @@ pool(2, 0, "Skill", [
  ["Dilute",1,{weak:[3,5],block:4}],
  ["Blindside",1,{weak:[3,4],expose:2}],
  ["Mire",1,{add:[3,5],weak:2}],
- ["Thin Coat",0,{block:[3,5],add:1,once:true}],
- ["Cilia Screen",2,{block:[13,18],add:2}],
+ ["Thin Coat",0,{block:[4,7]}],
+ ["Cilia Screen",2,{block:[15,20],add:[2,3]}],
  ["Rot",1,{add:[6,8]}],
  ["Baffle",1,{sap:[2,3],block:6}],
- ["Feint",1,{block:[5,8],expose:2}],
+ ["Feint",1,{block:[6,9],draw:2}],
  ["Hide in Silt",2,{block:[12,18],retain:true}]
 ])
 pool(2, 1, "Attack", [
@@ -427,7 +427,7 @@ const lessons=[
   ['Mass storage','Double or preserve Mass to set up a bigger attack.',['Mitosis','Stored Pressure','Reassembly']],
   ['Attack engines','Gain Guard when paying HP, make Spines and gain Mass from attacks.',['Scab','Barbed skin','Colony mind']],
   ['Discard recovery','Retrieve discarded genes to repeat a combo.',['Pocket','Restitch','Double Take']],
-  ['Wounded','Turn low health into an advantage.',['Gnash','Coil Up','Predation']],
+  ['Wounded','Use low health for damage or prepare next turn with Coil Up.',['Gnash','Coil Up','Predation']],
   ['Strength and kills','Raise attack damage and heal from kills.',['Colony Collapse','Ravenous Heart','Bone Deposits']],
   ['Fission','Copy discarded genes or repeat your first reusable attack.',['Body Double','Fission','Endless Fission']]
  ],

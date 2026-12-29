@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.17 Alpha · 2026-12-29
+
+- Rebalanced Common genes across all three organisms. Amoeba and Euglena each have 12 Common Attacks and 8 Common Skills. Stentor has 8 and 12.
+- Amoeba’s Cavity grants Guard now and next turn. Coil Up costs 2 energy, grants 12 Guard (15 upgraded) and draws 2 extra genes next turn.
+- Euglena’s Radiate costs 2 energy for 8 Guard (12 upgraded) and 1 Light. It returns to circulation. Prism Cut draws 1 gene (2 upgraded) and no longer has Pierce. Pending Charge grants Guard now and draws next turn.
+- Stentor’s Thin Coat is a reusable zero-energy Guard skill. Cilia Screen grants 15 Guard and applies 2 Toxin (20 and 3 upgraded). Feint draws 2 instead of applying Expose.
+
 ## v0.7.16 Alpha · 2026-12-29
 
 - The discard tray is transparent. The button below the selected genes counts down the remaining choices, then changes to Confirm.
