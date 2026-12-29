@@ -4,6 +4,12 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.18 Alpha · 2026-12-29
+
+- Infuse explains all 21 Euglena genes that spend Light. The bonus activates automatically when you have enough Light. Nova Core spends up to 6.
+- A gold check marks a ready bonus. A gray × means too little Light. Pending means your discard choice can affect the outcome. The arrow shows the total after bonuses.
+- Tap, hover over or focus Infuse for help. Queued previews account for earlier Light spending. Gene costs and combat effects are unchanged.
+
 ## v0.7.17 Alpha · 2026-12-29
 
 - Rebalanced Common genes across all three organisms. Amoeba and Euglena each have 12 Common Attacks and 8 Common Skills. Stentor has 8 and 12.

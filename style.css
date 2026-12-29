@@ -1427,3 +1427,17 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
  #modal .reward-adapt .species .adaptation.apex{height:213px}
  #modal .reward-adapt .species .adaptation h2{font-size:15px}
 }
+
+/* A symbol carries the same information without color. */
+.infusion{font-style:normal;font-weight:600}
+.infusion.ready{color:#ffe18a;text-shadow:0 0 .45em #ffd26355}
+.infusion.short{color:#adb8c1;font-weight:400}
+.infusion.pending{color:#c5d8ef}
+.infusion [data-keyword]{color:inherit}
+[data-keyword="Infuse"]:focus-visible{outline:2px solid #ffc868;outline-offset:2px}
+#aim-note [data-keyword]{pointer-events:auto}
+.infusion i{font-style:normal;font-weight:800}
+@media(orientation:landscape) and (max-height:520px){
+ #game .combat-dock .hand:has(.card:nth-child(7)) .card:has(.infusion) .rarity{display:none}
+ #game .combat-dock .hand:has(.card:nth-child(7)) .card:has(.infusion){gap:1px;padding:4px 3px}
+}

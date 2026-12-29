@@ -546,7 +546,7 @@ const powerTexts={
  extraEnergy:n=>'Gain '+n+' more energy each turn.',
  lightPulse:n=>'Turn start deals '+n+' per Light to all.',
  furnacePulse:n=>'First spend of 3+ Light each turn deals '+n+' to all.',
- midnight:n=>'Turn start, spend 2 Light if able to deal '+n+' to all and gain '+n+' Guard.',
+ midnight:n=>'At turn start, Infuse 2: Deal '+n+' damage to all and gain '+n+' Guard.',
  echoDelay:n=>'Repeat the first delayed hit each turn.',
  toxinGuard:n=>'Gain '+n+' Guard when applying Toxin with a gene.',
  mistTurn:n=>'Give all prey '+n+' Toxin each turn.',
@@ -616,6 +616,7 @@ function card(id,live=false){
  const bonus=c.by||c.guardBy
  if(live){
   c.printed={...c}
+  if(infuseCost(c))c.lightAvailable=S.power
   if(c.add)c.stackValue=k===2?toxinAmount(c.add+has(6)):c.add+has(6)
   if(c.mist)c.mistValue=toxinAmount(c.mist)
   if(c.repeatPoison&&target().toxin)c.hits++
@@ -672,7 +673,52 @@ function card(id,live=false){
  return c
 }
 
+// Keep the printed effect separate from the total computed by the resolver.
+function infuseCost(c){return c.pay||c.auto||c.upTo||(c.rule==='midnight'?2:0)}
+function infuseText(c,markup,resolved){
+ const base=c.printed||c,live=c.lightAvailable!=null
+ const cost=infuseCost(base),parts=[]
+ if(base.hit)parts.push('Deal '+base.hit+' damage'+(base.hits>1?' × '+base.hits:'')+(base.area?' to all':''))
+ if(base.block)parts.push('Gain '+base.block+' Guard')
+ if(base.draw)parts.push('Draw '+base.draw)
+ if(base.discardFirst)parts.push('Discard 1')
+ const compact=live&&markup&&!resolved
+ const bonus=base.auto?(compact?'Play for 0 energy':'Play this gene without energy cost'):
+  compact&&base.upTo?'+'+base.perLight+' to all per Light':
+  base.upTo?'+'+base.perLight+' damage to all per Light spent':
+  base.plusWeak?'Apply '+base.plusWeak+' Weak'+(base.area?' to all':''):
+  base.plusHit?'+'+base.plusHit+' damage':
+  base.plusBlock?'+'+base.plusBlock+' Guard':
+  base.plusHits?'+'+base.plusHits+(base.plusHits===1?' hit':' hits'):
+  base.plusDraw?'Draw '+base.plusDraw+(base.draw?' more':''):
+  'Deal '+base.plusDelay+' damage to all next turn'
+ let line=base.rule==='midnight'?powerTexts.midnight(base.amount).slice(0,-1):
+  (base.auto?(compact?'On discard, ':'When discarded, '):'')+'Infuse '+(base.upTo?'up to ':'')+cost+': '+bonus
+ if(live){
+  const paid=c.payment??(c.lightAvailable>=cost?cost:0)
+  const state=c.pendingLight?'pending':paid?'ready':'short'
+  const label=c.pendingLight?'Pending':paid?'✓':'×'
+  if(markup)line='<em class="infusion '+state+'"><i aria-label="'+({short:'Insufficient Light',ready:'Enough Light',pending:'Awaiting choice'})[state]+'">'+label+'</i> '+line+'</em>'
+  else line=label+' '+line
+  if(!c.pendingLight){
+   const metrics=[]
+   if(base.upTo)metrics.push(paid+' Light')
+   if(c.hit&&(c.hit!==base.hit||c.range||c.hits!==base.hits||base.upTo))
+    metrics.push((c.range?c.range.join('–'):c.hit)+(c.hits>1?' × '+c.hits:'')+' damage')
+   if(c.block!==base.block)metrics.push(c.block+' Guard')
+   if(c.draw!==base.draw&&(base.draw||c.draw!==base.plusDraw))metrics.push('Draw '+c.draw)
+   if(c.weak&&c.weak!==base.plusWeak)metrics.push(c.weak+' Weak')
+   if(c.delay&&c.delay!==base.plusDelay)metrics.push(c.delay+' delayed')
+   if(metrics.length)line+=' → '+metrics.join(' · ')
+  }
+ }
+ parts.push(line)
+ if(base.once&&!base.rule)parts.push('Exhaust')
+ if(base.retain)parts.push('Retain')
+ return parts.join('. ')+'.'
+}
 function geneText(c,resolved=false,markup=false){
+ if(infuseCost(c))return infuseText(c,markup,resolved)
  if(c.type==='Curse'||c.pollution)return c.text
  const k=c.kind,stat=cells[k][3],bonus=c.by||c.guardBy
  const text=[]
@@ -685,7 +731,6 @@ function geneText(c,resolved=false,markup=false){
  if(c.purgeHand)text.push(c.randomBurn?'Exhaust a random other gene':'Exhaust a chosen gene')
  if(c.sweep)text.push('Exhaust all non-attacks for '+c.per+' Guard each'+(c.swept==null?'':' · '+c.swept+' genes, '+guardGain(c.per*c.swept)+' Guard'))
  if(c.seed)text.push('Toxic Seed · apply '+c.seed+' Toxin at enemy turn end, then jump')
- if(c.auto)text.push('On discard, spend '+c.auto+' Light to play free')
  if(c.refund)text.push('Discard to gain '+c.refund+' energy and Exhaust')
  if(c.redraw)text.push('Discard to draw '+c.redraw+' and Exhaust')
  if(c.life)text.push('Lose '+c.life+' HP')
@@ -726,11 +771,7 @@ function geneText(c,resolved=false,markup=false){
  if(later.length)text.push('Next turn · '+later.join(', '))
  if(c.rule)text.push(powerTexts[c.rule](c.amount,stat).slice(0,-1))
  if(c.afterLight)text.push('Gain '+c.afterLight+' Light')
- if(c.pay||c.upTo){
-  if(c.payment!=null)text.push(c.payment?'Spend '+c.payment+' Light':'Need '+(c.pay||1)+' Light for bonus')
-  else if(c.upTo)text.push('Spend up to 6 Light for +'+c.perLight+' per Light')
-  else text.push('Spend '+c.pay+' Light if able for '+(c.plusHit?'+'+c.plusHit+' damage':c.plusWeak?c.plusWeak+' Weak':c.plusBlock?'+'+c.plusBlock+' Guard':c.plusDraw?'+'+c.plusDraw+' draw':c.plusHits?'+'+c.plusHits+' hits':c.plusDelay+' delayed damage'))
- }
+
  if(c.innate)text.unshift('Innate')
  if(c.once&&!c.rule)text.push('Exhaust')
  if(c.ethereal)text.push('Ethereal')

@@ -382,7 +382,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.17</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.18</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -1233,6 +1233,21 @@ function chooseHand(request,accept){
   confirm.disabled=left!==0
   confirm.textContent=left?'Choose '+left+' card'+(left===1?'':'s')+' to '+action.toLowerCase():'Confirm'
   confirm.setAttribute('aria-live','polite')
+  // The first discard can spend the Light that the second one needs.
+  if(action==='Discard'&&S.kind===1)trial(()=>{
+   const indices=cards.map((_,i)=>i)
+   function show(i){
+    const c=card(S.hand[indices.indexOf(i)],true)
+    if(c.auto)cards[i].querySelector('span').innerHTML=geneText(c,false,true)
+   }
+   for(const i of selected){
+    show(i)
+    const slot=indices.indexOf(i)
+    dispose(slot,false,0).next()
+    indices.splice(slot,1)
+   }
+   indices.forEach(show)
+  })
   fitHand()
  }
  cards.forEach((el,i)=>{
@@ -1760,13 +1775,17 @@ function reclaim(i){
 const foeColor=i=>colors[(i+Math.floor(i/6))%colors.length]
 const enemy=i=>cell(i+3,foeColor(i))
 const artwork=(model,id)=>`<canvas class="art" data-model="${model}" data-id="${id}"></canvas>`
+function uncertainDiscard(i,c){
+ return c.discardFirst&&S.hand.length>2&&S.hand.some((id,j)=>j!==i&&card(id).auto)
+}
 function handText(i,c){
  if(c.type==='Curse'||c.pollution)return c.description
  // Use the same isolated resolution as targeting, including triggered Guard,
  // additional draws and energy refunds. Show potential grants even when short on energy.
- const view=afterQueue(i,index=>{
+ const view=afterQueue(i,(index,pending)=>{
   const live=card(S.hand[index],true)
-  if(blocked(live,true)||live.discard)return live
+  if(infuseCost(live))live.pendingLight=pending||uncertainDiscard(index,live)
+  if(blocked(live,true)||live.discard&&!live.discardFirst||live.pendingLight)return live
   return resolveGene(index,live).view
  })
  return geneText(view,false,true)
@@ -2052,9 +2071,11 @@ function trial(fn){
 // Stop before any unknown discard or exhaust choice.
 function afterQueue(i,fn){
  return trial(()=>{
-  if(manual.length&&!manual.some(q=>q.i===i)){
-   const follow={i}
-   forecastQueue=[...manual.map(q=>({...q})),follow]
+  let pendingLight=false
+  if(manual.length){
+   const follow={i},own=manual.findIndex(q=>q.i===i)
+   const prior=own<0?manual:manual.slice(0,own)
+   forecastQueue=[...prior.map(q=>({...q})),follow]
    try{
     while(forecastQueue.length>1&&S.hp&&alive().length){
      const q=forecastQueue.shift()
@@ -2064,20 +2085,22 @@ function afterQueue(i,fn){
      }
      const c=card(S.hand[q.i],true)
      if(blocked(c))continue
-     if(c.discard||c.purgeHand)break
+     if(c.discard||c.purgeHand){pendingLight=true;break}
      resolveGene(q.i,c);settle()
     }
     i=follow.i
    }finally{forecastQueue=null}
   }
-  return fn(i)
+  return fn(i,pendingLight)
  })
 }
 function forecastPlay(i,index){
- return afterQueue(i,i=>{
+ return afterQueue(i,(i,pending)=>{
   aim(index)
   const gene=card(S.hand[i],true)
+  if(infuseCost(gene))gene.pendingLight=pending||uncertainDiscard(i,gene)
   if(blocked(gene))return {c:gene,changes:S.group.map(()=>blocked(gene)),invalid:true,guard:S.guard,cost:0,loss:0}
+  if(gene.pendingLight)return {c:gene,changes:S.group.map(()=>''),pending:true}
   const before=S.group.map(e=>({...e})),health=S.hp
   const {view:c}=resolveGene(i,gene)
   settle()
@@ -2142,9 +2165,10 @@ function suggestTarget(i){
  const p=picked.plans[i]||picked.plans[S.target]
  const note=$('#aim-note span')
  const label=$('.raised .live-text')
- if(label)label.innerHTML=p.c.type==='Curse'?picked.original:geneText(p.c,false,true)
+ if(label)label.innerHTML=p.c.type==='Curse'?picked.original:keywordText(geneText(p.c,false,true))
+ if(p.pending){note.innerHTML=keywordText(geneText(p.c,true,true))+' · Light depends on the preceding choice.';return}
  if(p.invalid){note.textContent='Choose prey with Toxin';return}
- note.innerHTML=p.c.name+' · '+geneText(p.c,true,true)+' · '+(picked.type==='enemy'?'Choose prey':!S.kills&&picked.type==='self'?'Tap your organism or the arena to confirm':'Tap arena to cast')+
+ note.innerHTML=p.c.name+' · '+keywordText(geneText(p.c,true,true))+' · '+(picked.type==='enemy'?'Choose prey':!S.kills&&picked.type==='self'?'Tap your organism or the arena to confirm':'Tap arena to cast')+
   ' · Guard '+p.guard+(p.cost?' · '+(p.cost>0?'−':'+')+Math.abs(p.cost)+' HP':'')+' · Next volley −'+p.loss+' HP'
 }
 function selectGene(i,restored=false){
@@ -2195,7 +2219,7 @@ function clickFoe(index){
 }
 document.addEventListener('click',e=>{
  if(!picked||busy||$('#modal').open||picked.type==='enemy')return
- if(e.target.closest('button,dialog,header'))return
+ if(e.target.closest('button,dialog,header,[data-keyword]'))return
  play(picked.i)
 },true)
 document.addEventListener('contextmenu',e=>{if(picked){e.preventDefault();cancelAim()}})
@@ -2364,6 +2388,7 @@ function guide(advanced=false){
  <p>Every deck starts with plain Strikes (7 damage), Defends (6 Guard) and one copy each of two signature genes. New runs also start with a unique adaptation. Tap its icon below the header to read its effect.</p>
  <p><strong>Amoeba</strong> gains 1 damage per hit per Mass. Mass expires at End Turn unless preserved. Play Absorb before Split Fang.</p>
  <p><strong>Euglena</strong> gains 1 extra energy each turn for every 3 Light stored. Radiate costs 2 energy, grants 8 Guard (12 upgraded) and 1 Light, and can be played again after a reshuffle. Solar Flare deals 8 damage (11 upgraded) and spends 1 Light if available for 2 Weak.</p>
+ <p><strong>${keywordText('Infuse')} X</strong> automatically spends X Light for the listed bonus. With too little Light, the base effect still works. “Up to” uses as much as you have, to the stated limit. ✓ means enough Light, × means too little, and Pending means a choice can change the result. An arrow shows the total including bonuses. Discard and turn-start effects check Light when they trigger.</p>
  <p><strong>Stentor</strong> makes poisoned prey lose HP before the enemy moves. Secrete grants 4 Guard and applies 3 Toxin. Each trigger deals current Toxin then removes 1. Bloom triggers it immediately. Light and Toxin reset after each fight.</p>
  <!--advanced--><p>Depth ${S?.depth??depthChoice}<br>${depthSummary(S?.depth??depthChoice)}</p><p>Swipe across a long hand or a map on mobile. The first three normal fights on floor one and first two on later floors use the easy pool. Elites do not count. ${huntRule} New runs have four floors of 14 nodes. Choose an opening fight on each floor. Elites and Thermal Springs can first appear at node 5. Depth 1 adds about 60% more Elites. Elites cannot follow another elite. Every path has treasure at node 7 and a Thermal Spring at node 13. Event rooms start at 10% combat, rising 10 points per peaceful step to 95%. Shops take 3%, treasure 2%, and the rest are local events. Each floor has 13 local events and 5 shared ones. A shared event can return once per later floor. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
  <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At Thermal Springs, rest or enhance a card. Tap the crab to browse six genes, three adaptations and three vesicles. Tap an item to inspect it. One gene is half price. Common, Uncommon and Rare vesicles cost ${fluidPrices.join(", ")} DNA respectively before discounts. Purging starts at 50 DNA (75 at Depth 6+) and rises by 15 per use before discounts. Salt Filter removes a gene for free. Ancestral Pools give 7 max HP for taking a Basic.</p>
@@ -2463,6 +2488,9 @@ function tools(persist=true){
  }
 }
 document.addEventListener('keydown',e=>{
+ if(e.target.closest?.('[data-keyword]')&&['Enter',' '].includes(e.key)){
+  e.preventDefault();showTip(e.target,true);return
+ }
  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('#modal').open||busy||!$('.arena'))return
  if(e.key==='Escape')cancelAim()
  if(/^[0-9]$/.test(e.key))selectGene(e.key==='0'?9:+e.key-1)
@@ -2481,9 +2509,10 @@ document.addEventListener('keydown',e=>{
 })
 
 function keywordText(text){
- return text.replace(/\b(Flurries|Pierce)\b/g,'<u data-keyword="$1" tabindex="0">$1</u>')
+ return text.replace(/\b(Flurries|Pierce|Infuse)\b/g,'<u data-keyword="$1" tabindex="0" role="button">$1</u>')
 }
 const glossary={
+ Infuse:'Automatically spend the listed Light for the bonus. If short, only the base effect resolves. Up to spends available Light to the limit. ✓ ready · × short · Pending depends on a choice. Discard and turn-start effects check again when triggered.',
  Pierce:'Attack damage ignores Guard. Weak still reduces each hit.',
  Innate:'Shuffled to the top at combat start. Innate genes are drawn first, up to the 10-gene hand limit.',
  Ethereal:'Exhaust at turn end if still held.',
@@ -2518,7 +2547,7 @@ function buttonHint(el){
 }
 function showTip(el,tapped=false){
  if(choiceActive)return hideTip()
- if(!el||owner===el||picked||!tapped&&matchMedia("(pointer: coarse)").matches)return
+ if(!el||owner===el||picked&&!el.dataset.keyword||!tapped&&matchMedia("(pointer: coarse)").matches)return
  hideTip()
  const label=buttonHint(el)
  const keyword=el.dataset.detail||el.dataset.keyword,c=keyword||!el.hasAttribute('data-gene')?{}:card(+el.dataset.gene)
@@ -2534,6 +2563,13 @@ function showTip(el,tapped=false){
    if(!el.isConnected)return hideTip()
    let tip=document.createElement('div');tip.id='tip';tip.role='tooltip'
    tip.innerHTML=terms.map(k=>'<div><strong>'+k+'</strong>'+glossary[k]+'</div>').join('')
+   if(el.dataset.keyword==='Infuse'){
+    const cardEl=el.closest('[data-gene]')
+    if(cardEl){
+     const printed=card(+cardEl.dataset.gene)
+     tip.innerHTML='<div><strong>'+printed.name+'</strong>'+printed.text+'</div>'+tip.innerHTML
+    }
+   }
    if(changed)tip.innerHTML='<div><strong>Printed</strong>'+c.text+'</div>'+tip.innerHTML
    if(c.rule)tip.innerHTML+='<div><strong>Ongoing effect</strong>Lasts until combat ends. Playing another copy stacks the effect.</div>'
    if(c.spend||c.spendAfter)tip.innerHTML+='<div><strong>Spend all</strong>Requires at least one stack. Consumes '+(c.kind===2?'the selected prey’s Toxin':'your '+cells[c.kind][3])+'.</div>'
@@ -2562,10 +2598,11 @@ function showTip(el,tapped=false){
 for(let evt of ['pointerover','focusin'])document.addEventListener(evt,e=>{
  const target=e.target.closest?.('[data-detail],[data-keyword],button,[data-gene]')
  if(evt==='focusin'&&target?.matches('button')&&!target.matches(':focus-visible'))return
- showTip(target)
+ showTip(target,evt==='focusin'&&!!target?.dataset.keyword)
 })
 // Reading a keyword inside an offer must never take it or play the card.
 document.addEventListener('click',e=>{
+ if(choiceActive)return
  const word=e.target.closest(picked?'[data-keyword]':'[data-keyword],[data-detail]')
  if(word?.matches('.merch,.adaptations,.vial-slot,.route-icon,.genome-icon'))return
  if(word){
