@@ -1392,10 +1392,12 @@ body:has(#injury[data-hurt]) .run-hp{outline:2px solid #f88785;outline-offset:2p
 #game .combat-dock .hand .card{height:clamp(166px,26svh,245px);min-height:0}
 .card:is([data-gene]) :is(strong,span,small,.rarity){overflow-wrap:anywhere;max-width:100%;min-height:0;flex:none;line-height:1.14}
 .card:is([data-gene]) .art{min-height:0;flex:1 1 32%;object-fit:contain}
-.discard-tray{position:fixed;z-index:75;left:50%;top:36%;transform:translate(-50%,-50%);background:linear-gradient(#113544f5,#081b2df5);border:1px solid #83ddcd99;border-radius:18px;box-shadow:0 8px 35px #00131c88;padding:10px;width:min(346px,88vw);color:#ffe6ab}
-.discard-tray>header{display:flex;justify-content:space-between;align-items:center;gap:11px;padding:0 4px 8px}
-.discard-tray button.gold{font-size:14px;min-height:34px;padding:5px 12px}
-.discard-tray>div{display:flex;justify-content:center;gap:8px;border:1px dashed #84cfc680;border-radius:10px;min-height:clamp(125px,23svh,196px)}
+.discard-tray{position:fixed;z-index:75;left:50%;top:39%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:12px;width:min(346px,88vw);color:#ffe6ab;pointer-events:none}
+.discard-tray>strong{font:700 17px Georgia;text-shadow:0 2px 4px #000,0 0 6px #000,0 0 10px #001222}
+.discard-tray button{pointer-events:auto}
+.discard-tray button.gold{font-size:15px;min-height:42px;width:min(294px,100%);padding:6px 10px;text-transform:none}
+.discard-tray button.gold:disabled{opacity:1;color:#fff2c7;background:#152f3c;border-color:#bdab74;filter:none;cursor:default}
+.discard-tray>div{display:flex;justify-content:center;gap:12px;width:100%;min-height:clamp(125px,23svh,196px)}
 .discard-tray .card{width:44%;height:clamp(125px,23svh,196px);min-height:0;font-size:12px;padding:5px}
 body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;pointer-events:auto}
 @media(orientation:portrait){
@@ -1412,11 +1414,12 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
  :is(#modal,#game) .species .adaptation.apex{height:245px}
  #modal .reward-picks .card{height:192px}
  #game .combat-dock .hand:has(.card) .card{height:clamp(114px,31svh,155px);min-height:0;padding:4px;gap:2px}
- .discard-tray{top:31%;padding:6px}
+ .discard-tray{top:32%;gap:7px}
+ .discard-tray>strong{font-size:15px}
+ .discard-tray button.gold{min-height:34px}
  .discard-tray .card{font-size:11px}
 }
 
-.discard-tray>header{position:static;transform:none;width:100%;height:auto;background:none;box-shadow:none;border:0}
 @media(max-height:520px) and (orientation:landscape){
  #modal:has(.reward-adapt){max-height:99svh;padding-block:0}
  #modal .reward-adapt .species{margin:5px auto}

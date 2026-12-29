@@ -4,6 +4,10 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.16 Alpha · 2026-12-29
+
+- The discard tray is transparent. The button below the selected genes counts down the remaining choices, then changes to Confirm.
+
 ## v0.7.15 Alpha · 2026-12-29
 
 - Euglena now drafts from 75 genes. Store Light for energy each turn or spend it for stronger effects. Solar Flare spends 1 Light for 2 Weak. Photon Bank remains playable in older saves only.

@@ -382,7 +382,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.15</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.16</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -1222,14 +1222,17 @@ function chooseHand(request,accept){
  const cards=[...row.children]
  const tray=document.createElement('section')
  tray.className='discard-tray'
- tray.innerHTML='<header><strong></strong><button class="gold" disabled>Confirm</button></header><div></div>'
- const slots=tray.lastElementChild,confirm=tray.querySelector('button')
+ tray.innerHTML='<strong aria-live="polite"></strong><div></div><button class="gold" disabled>Confirm</button>'
+ const slots=tray.querySelector('div'),confirm=tray.lastElementChild
  document.body.append(tray)
  const locked=[...root.querySelectorAll('button')].filter(b=>!row.contains(b)&&!b.disabled)
  locked.forEach(b=>b.disabled=true)
  function update(){
-  tray.querySelector('strong').textContent=action+' · '+selected.length+'/'+count
-  confirm.disabled=selected.length!==count
+  tray.firstElementChild.textContent=action+' · '+selected.length+'/'+count
+  const left=count-selected.length
+  confirm.disabled=left!==0
+  confirm.textContent=left?'Choose '+left+' card'+(left===1?'':'s')+' to '+action.toLowerCase():'Confirm'
+  confirm.setAttribute('aria-live','polite')
   fitHand()
  }
  cards.forEach((el,i)=>{
