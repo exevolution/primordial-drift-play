@@ -377,7 +377,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.12</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.13</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}

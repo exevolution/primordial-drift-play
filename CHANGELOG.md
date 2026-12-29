@@ -4,6 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.13 Alpha · 2026-12-28
+
+- Four original scores by Dott replace the previous soundtrack. Listen to Pelagic Light, The Lantern Current, Glass Gardens and Abyssal Bloom.
+- Sound Test now lets you audition ten instruments per song. Combat adds drums and pulse. Enemy health brings in bass, then clean guitar and countermelody. Peril strings follow your health even outside combat.
+
 ## v0.7.12 Alpha · 2026-12-28
 
 - Sunlit Drift and Into the Deep play continuously across exploration and combat. Each has seven independently mixed instruments.

@@ -1,58 +1,33 @@
-// Two original 32-bar scores. A row contains bass, four voiced chord tones,
-// then a short melodic answer. Both the acoustic and adaptive parts read it.
-const voices=['pad','keys','melody','drums','bass','guitar','peril']
-const themes=[
- {name:'Sunlit Drift',bpm:72,beats:4,names:['Air pad','Felt piano','Plucked harp','Brush drums','Round bass','Nylon guitar','Tremolo strings'],
-  form:[0,1,2,3,4,5,6,7, 0,5,1,3,4,6,2,7, 4,1,5,6,4,1,3,7, 0,1,2,3,4,5,7,0],
-  chords:[
-   [38,57,61,64,66, 76,81,78,73], // Dmaj9
-   [35,54,57,62,64, 73,74,78,76],
-   [31,55,59,62,69, 71,74,81,79],
-   [33,52,57,62,64, 76,74,69,76],
-   [40,55,59,62,66, 71,78,76,74],
-   [42,54,57,61,64, 69,73,76,81],
-   [31,54,59,62,69, 79,78,74,71],
-   [33,55,59,61,64, 76,71,73,69]
-  ]},
- {name:'Into the Deep',bpm:62,beats:4,names:['Abyss pad','Glass bells','Breath flute','Frame drums','Sub bass','Echo guitar','Bowed glass'],
-  form:[0,1,2,3,0,4,5,6, 0,3,2,7,4,1,5,6, 2,7,4,1,2,5,3,6, 0,1,2,3,4,5,6,0],
-  chords:[
-   [33,52,55,59,60, 69,71,76,72], // Am9
-   [29,48,52,57,60, 69,64,67,72],
-   [36,52,55,59,62, 71,74,79,76],
-   [31,50,55,57,59, 74,71,69,67],
-   [38,53,57,60,64, 65,69,76,74],
-   [29,48,52,55,57, 72,67,64,69],
-   [40,52,57,59,62, 71,69,64,71],
-   [35,50,55,59,62, 67,71,74,79]
-  ]}
-]
-function arrangement(id,bar,play){
- const song=themes[id],deep=id===1,b=bar%song.form.length
- const [root,a,m,h,k,...line]=song.chords[song.form[b]]
- const part=Math.floor(b/8),answer=b%2,bridge=part===2,cadence=b%8===7
- const velocity=bridge?.81:part===3?.93:1
- // Staggered voicing and overlapping releases carry the water bed through bar lines.
- ;[a,m,h,k].forEach((pitch,j)=>play('pad',deep?'swell':'pad',.045*j,pitch,3.92,.056*velocity,[-.52,.24,-.18,.54][j]))
- const keys=deep?[h+12,a+12,k+12]:[root+24,m,h,k+12]
- const times=deep?[.25,1.75,3.25]:[0,.62,1.48,2.75]
- keys.forEach((pitch,j)=>{
-  if(j===2&&answer||cadence&&j>1)return
-  play('keys',deep?'glass':'piano',times[j],pitch,deep?2.56:2.18,(deep?.075:.119)*velocity*(1-.11*j),-.26+j*.09)
- })
- const rhythm=deep?[[.7,1.42],[2.5,1.3]]:answer?[[.5,.88],[1.5,1.2],[3,1.5]]:[[.22,1.35],[1.75,.62],[2.5,.77],[3.3,.83]]
- rhythm.forEach(([at,d],j)=>{
-  if(cadence&&j>0)return
-  const index=(j+(bridge?2:answer?1:0)+(deep&&part===1?1:0))%4
-  play('melody',deep?'flute':'harp',at,line[index]-(bridge?12:0),cadence?2.65:d,(deep?.082:.125)*velocity*(j===0?1:.8),.24)
- })
- for(const at of deep?[0,2.5]:[0,1.75,2.5])play('drums','drum',at,root+6,.74,at===0?.125:.075,-.07)
- for(const at of deep?[1.5,3.5]:[.5,1,2.25,3,3.5])play('drums','rim',at,0,.36,at%1?.029:.052,.26)
- play('bass','bass',0,root,deep?2.7:1.78,.12,0)
- play('bass','bass',deep?3:2.5,answer?root+7:root+12,1,.082,0)
- const riff=answer?[k,h,m,a]:[a,h,m,k]
- riff.forEach((pitch,j)=>play('guitar','nylonGuitar',[.36,1.25,2,3.25][j],pitch+(deep?0:12),1.14,j===2?.095:.071,-.39))
- for(let j=0;j<8;j++)play('peril',deep?'crystal':'tremolo',j*.5,j%4===3?h+12:k+12,.44,j%2?.048:.073,.12)
+// Dott's scores use quarter-note beats, including the 3/4 waltz.
+// Keys are stable across songs so a single bus per lane can span transitions.
+const voices=['melody','pad','harp','keys','drums','pulse','bass','guitar','counter','peril']
+const programs={
+ 0:['piano','Piano',.31],73:['flute','Flute',.205],11:['vibes','Vibraphone',.38],
+ 69:['englishHorn','English horn',.24],89:['pad','Water pad',.103],46:['harp','Harp',.23],
+ 4:['electric','Electric piano',.20],33:['finger','Finger bass',.114],27:['cleanGuitar','Clean guitar',.235],
+ 68:['oboe','Oboe',.215],44:['tremolo','Peril strings',.225]
+}
+const kit={36:['kick',.32],38:['snare',.22],42:['hat',.16],41:['tom',.27]}
+const themes=scores.map(score=>{
+ const {bpm,beatsPerBar:beats,loopBeats,title:name}=score
+ const bars=Array.from({length:loopBeats/beats},()=>[])
+ const names=[],stages={}
+ for(const [i,[label,lane]] of Object.entries(score.lanes).entries()){
+  const key=voices[i],program=programs[lane.preset]
+  stages[key]=lane.stage
+  names.push(lane.drum?'Drums':key==='pulse'?'Rhythmic pulse':key==='counter'?program[1]+' · Countermelody':program[1])
+  for(const [on,pitch,d,velocity] of lane.notes){
+   const bar=Math.floor(on/beats)
+   const [kind,scale]=lane.drum?kit[pitch]:[program[0],program[2]]
+   // The sustained flute carries farther than the double reed in the answering part.
+   const trim=key==='counter'&&kind==='flute'?.57:1
+   bars[bar].push([key,kind,on-bar*beats,pitch,d,trim*scale*lane.gain*velocity/127,lane.pan,velocity])
+  }
+ }
+ return {name,bpm,beats,loopBeats,bars,names,stages}
+})
+function arrangement(id,index,play){
+ for(const event of themes[id].bars[index])play(...event)
 }
 function setList(seed){
  const random=rng(seed),order=themes.map((_,i)=>i)
@@ -65,14 +40,16 @@ function setList(seed){
 
 const instruments={
  piano:[[1,.48,.23,.115,.05,.034,.018],.009,.53,0],
- nylonGuitar:[[1,.58,.36,.17,.25,.1,.069,.031],.012,.29,0],
- tremolo:[[1,.65,.48,.23,.2,.14,.09,.075],.085,.18,4],
- crystal:[[1,.06,.33,.05,.18,.018],.081,.29,3],
- pad:    [[1,.39,.19,.09,.062,.038],.78,1.45,8],
- swell:  [[1,.52,.24,.06],.41,.93,4],
+ cleanGuitar:[[1,.48,.27,.19,.11,.05,.04],.008,.145,0],
+ electric:[[1,.105,.31,.018,.076],.006,.24,0],
+ vibes:[[1,.014,.032,.29,.012,.015,.018,.055],.005,.42,0],
+ englishHorn:[[.86,1,.62,.45,.29,.075,.041],.046,.145,1],
+ oboe:[[.69,.75,1,.38,.54,.2,.09,.062],.037,.12,1],
+ tremolo:[[1,.65,.48,.23,.2,.14,.09,.075],.105,.24,1],
+ pad:[[1,.39,.19,.09,.062,.038],.38,.56,1],
+ finger:[[1,.56,.24,.13,.052,.023],.013,.103,1],
  flute:  [[1,.17,.11,.045,.045,.02],.106,.42,3],
  horn:   [[.65,1,.89,.67,.52,.33,.29,.19,.16,.105,.068,.034],.085,.27,6],
- bass:   [[1,.66,.47,.41,.21,.14,.08,.04],.046,.23,5],
  harp:   [[1,.52,.23,.22,.09,.1,.04],.008,.38,0],
  glass:  [[1,.18,.31,.12,.09,.07],.013,.7,0],
 }
@@ -135,34 +112,16 @@ function createMixer(ac){
   o.connect(g);o.start(t);o.stop(t+duration+.01)
  }
  function note(bus,kind,t,pitch,d,volume,pan=0){
-  if(kind==='wash'||kind==='crash'||kind==='rim'){
-   const wash=kind==='wash',rim=kind==='rim'
-   noiseHit(bus,t,d,volume,wash?'lowpass':rim?'bandpass':'highpass',
-    wash?370:rim?2900:5300,wash?1400:rim?610:9300,wash?d*.82:.005,pan)
-   if(rim)glide(bus,t,212,119,.16,volume*.58,pan)
+  if(kind==='kick'||kind==='tom'){
+   const kick=kind==='kick'
+   glide(bus,t,kick?140:169,kick?43:91,d,volume,pan)
+   noiseHit(bus,t,d*.5,volume*.43,'lowpass',1900,180,.002,pan)
    return
   }
-  if(kind==='bubble'){
-   glide(bus,t,hz(pitch)*.78,hz(pitch)*2.2,d,volume,pan)
-   return
-  }
-  if(kind==='sonar'){
-   glide(bus,t,hz(pitch),hz(pitch)*.989,d,volume,pan)
-   glide(bus,t+.42,hz(pitch)*.99,hz(pitch)*.971,d,volume*.46,-pan)
-   return
-  }
-  if(kind==='timpani'){
-   const f=hz(pitch)
-   glide(bus,t,f*.9,f*.67,d,volume,pan)
-   glide(bus,t,f*1.59,f*1.45,d*.71,volume*.53,-.29)
-   noiseHit(bus,t,.31,volume,'lowpass',3700,230,.008,.25)
-   return
-  }
-  if(kind==='drum'){
-   const base=hz(pitch)
-   glide(bus,t,base*1.76,base,d*.91,volume,pan)
-   glide(bus,t,base*2.26,base*1.52,d*.72,volume*.54,pan,'triangle')
-   noiseHit(bus,t,.18,volume*.79,'lowpass',1900,150,.004,pan)
+  if(kind==='snare'||kind==='hat'){
+   const hat=kind==='hat'
+   noiseHit(bus,t,d,volume,hat?'highpass':'bandpass',hat?5750:3100,hat?8200:1100,.002,pan)
+   if(!hat)glide(bus,t,225,145,d,volume*.64,pan)
    return
   }
   const [partials,on,off,spread]=instruments[kind],pluck=!spread
@@ -173,41 +132,34 @@ function createMixer(ac){
   const attack=Math.min(on,d*.42),g=gain(route(bus,pan),0)
   g.gain.setValueAtTime(0,t)
   g.gain.linearRampToValueAtTime(volume,t+attack)
-  if(pluck||kind==='string'){
-   g.gain.exponentialRampToValueAtTime(volume*(kind==='pulse'?.13:.032),t+d)
+  if(pluck){
+   g.gain.exponentialRampToValueAtTime(volume*(kind==='vibes'?.29:.092),t+d)
   }else{
    g.gain.linearRampToValueAtTime(volume*.78,t+d*.62)
    g.gain.linearRampToValueAtTime(volume*.68,t+d)
   }
   g.gain.exponentialRampToValueAtTime(.0001,t+d+off)
   let input=g
-  if(kind==='horn'||kind==='bow'||kind==='string'||kind.endsWith('Guitar')){
+  if(kind==='horn'||kind==='cleanGuitar'||kind==='finger'){
    const tone=ac.createBiquadFilter()
    tone.type='lowpass';tone.Q.value=.34
-   const cutoff=kind==='horn'?2450:3900
+   const cutoff=kind==='horn'?2450:kind==='finger'?1150:3900
    tone.frequency.setValueAtTime(cutoff*.28,t)
    tone.frequency.exponentialRampToValueAtTime(cutoff,t+attack*1.26)
    tone.frequency.exponentialRampToValueAtTime(cutoff*.52,t+d)
    tone.connect(g);input=tone
   }
-  const voices=spread?2:1
-  for(let v=0;v<voices;v++){
-   const o=ac.createOscillator(),shift=(v?1:-1)*spread
-   o.setPeriodicWave(waves.get(kind));o.frequency.value=hz(pitch)
-   const start=t+(v?.009:0)
-   if(d>.29&&spread){
-    const bend=new Float32Array(Math.ceil(d*32)+1),speed=4.4+R()*1.15
-    for(let i=0;i<bend.length;i++){
-     const s=d*i/(bend.length-1)
-     bend[i]=shift+Math.min(s*2,1)*Math.sin(s*speed*2*Math.PI)*(kind==='whale'?22:5)
-      -(kind==='whale'?180:kind==='horn'?32:9)*Math.exp(-s*22)
-    }
-    o.detune.setValueCurveAtTime(bend,start,d)
-   }else o.detune.value=shift
-   o.connect(spread?gain(input,.64):input)
-   o.start(start);o.stop(t+d+off+.02)
-  }
-  if(kind==='glass'||kind==='metal')glide(bus,t,hz(pitch)*2.704,hz(pitch)*2.697,Math.min(.9,d),volume*.23,pan)
+  const o=ac.createOscillator()
+  o.setPeriodicWave(waves.get(kind));o.frequency.value=hz(pitch)
+  if(kind==='tremolo'||kind==='vibes'){
+   // Amplitude modulation only. The score owns pitch and onset.
+   const trem=gain(input,.7),mod=ac.createOscillator(),depth=gain(trem.gain,kind==='tremolo'?.3:.085)
+   o.connect(trem)
+   mod.frequency.value=kind==='tremolo'?7.2:4.8
+   mod.connect(depth);mod.start(t);mod.stop(t+d+off+.02)
+  }else o.connect(input)
+  o.start(t);o.stop(t+d+off+.02)
+  if(kind==='glass')glide(bus,t,hz(pitch)*2.704,hz(pitch)*2.697,Math.min(.9,d),volume*.23,pan)
  }
  // Track gain is upstream of both sends, so a fading voice cannot feed a new echo.
  function track(id,level=1){
@@ -216,13 +168,16 @@ function createMixer(ac){
   out.connect(echo)
   return out
  }
- function bar(bus,id,index,start,offset=0){
+ function bar(bus,id,index,start,offset=0,seeking=false){
   const beat=60/themes[id].bpm
-  arrangement(id,index,(key,kind,at,pitch,length,level,pan)=>{
+  const scheduleNote=(key,kind,at,pitch,length,level,pan)=>{
    const delay=beat*at-offset,remaining=beat*length+Math.min(0,delay)
-   if(remaining<.06||delay<0&&key==='drums')return
+   if(remaining<=.001||delay<0&&key==='drums')return
    note(bus.layers[key],kind,start+Math.max(0,delay),pitch,remaining,delay<0?level*.65:level,pan)
-  })
+  }
+  // Resume held notes crossing a bar line only when seeking into an existing bar.
+  if(seeking&&index>0)arrangement(id,index-1,(key,kind,at,...args)=>scheduleNote(key,kind,at-themes[id].beats,...args))
+  arrangement(id,index,scheduleNote)
  }
  function cue(name,param=0,t=ac.currentTime+.008){
   const tone=(a,b,d,v,delay=0,pan=0)=>glide(effects,t+delay,a,b,d,v,pan)
@@ -279,14 +234,15 @@ const soundtrack=(()=>{
  let ac,mix,active,timer,scene=0,preview=null,paused=false
  let playlist=themes.map((_,i)=>i),runKey=null,position=0,returnTime=0,pauseTime=0
  const lastCue=new Map(),current=()=>preview??scene
- const defaults=()=>Object.fromEntries(voices.map((key,i)=>[key,i<3]))
+ const stage=(name,enabled)=>Object.fromEntries(voices.filter(key=>themes[scene].stages[key]===name).map(key=>[key,enabled]))
+ const defaults=()=>Object.fromEntries(voices.map(key=>[key,themes[current()].stages[key]==='base']))
  const layers=defaults(),test=defaults()
  function mixLayers(){
   if(!active)return
   const state=preview===null?layers:test
   for(const key of voices){
    const param=active.bus.layers[key].gain
-   param.setTargetAtTime(state[key]?1:0,ac.currentTime,preview===null?.135:.062)
+   param.setTargetAtTime(state[key]?1:0,ac.currentTime,60/themes[active.id].bpm*(preview===null?.16:.09))
   }
  }
  function adjust(values){
@@ -310,7 +266,7 @@ const soundtrack=(()=>{
    prior.set(e,e.eh)
    level=Math.max(level,actual,e.soundPeak||0)
   }
-  adjust({peril,bass:level>=1,guitar:level>=2})
+  adjust({peril,...stage('half',level>=1),...stage('quarter',level>=2)})
  }
  function forecast(run,plan){
   const hp=run.group.map(e=>e.eh)
@@ -321,7 +277,7 @@ const soundtrack=(()=>{
   }
   if(layers.drums)health(run)
  }
- function leave(){adjust({drums:false,bass:false,guitar:false})}
+ function leave(){adjust({...stage('combat',false),...stage('half',false),...stage('quarter',false)})}
  function visit(view,run,floor){
   if(!run||['menu','retired','won','lost'].includes(view)){
    leave();adjust({peril:false});runKey=null
@@ -333,20 +289,20 @@ const soundtrack=(()=>{
    position=playlist.indexOf(scene);runKey=key
   }
   if(view!=='fight')leave()
-  else adjust({drums:true})
+  else adjust(stage('combat',true))
   health(run)
  }
  function duration(id){return themes[id].beats*60/themes[id].bpm}
  function elapsed(){
   if(paused)return pauseTime
   if(!active)return 0
-  return Math.max(0,ac.currentTime-active.origin)%(themes[active.id].form.length*duration(active.id))
+  return Math.max(0,ac.currentTime-active.origin)%(themes[active.id].bars.length*duration(active.id))
  }
  function schedule(){
   if(!active||ac.state!=='running'||document.hidden)return
   const now=ac.currentTime
   if(active.next>now+.42)return
-  if(active.bar===themes[active.id].form.length){
+  if(active.bar===themes[active.id].bars.length){
    active.bar=0
    if(preview===null){
     position=(position+1)%playlist.length
@@ -358,8 +314,9 @@ const soundtrack=(()=>{
   }
   // Late callbacks seek into the current measure instead of advancing the clock.
   const step=duration(active.id),at=Math.max(active.next,now+.012)
-  mix.bar(active.bus,active.id,active.bar,at,at-active.next)
-  active.next+=step;active.bar++
+  mix.bar(active.bus,active.id,active.bar,at,at-active.next,active.seeking)
+  active.seeking=false
+  active.bar++;active.next=active.origin+step*active.bar
  }
  function sync(offset=0){
   if(!mix)return
@@ -374,7 +331,7 @@ const soundtrack=(()=>{
   if(paused)return
   const id=current(),bus=mix.track(id,0),step=duration(id)
   const bar=Math.floor(offset/step),origin=now+.025-offset
-  active={bus,id,bar,origin,next:origin+bar*step}
+  active={bus,id,bar,origin,next:origin+bar*step,seeking:offset>0}
   mixLayers()
   bus.gain.setTargetAtTime(1,now,.064)
   schedule()

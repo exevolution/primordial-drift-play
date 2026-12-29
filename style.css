@@ -1353,3 +1353,16 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
  .mixer .play-options button{padding:6px}
  .sound-lab h3{font-size:15px}
 }
+
+.sound-lab .tracks button{font-size:clamp(12px,1.05vw,16px)}
+.sound-lab .lanes label{font-size:clamp(12px,1vw,15px)}
+@media(max-height:530px) and (orientation:landscape){
+ .mixer:has(.lanes){grid-template-columns:31% 1fr;max-width:100%}
+ #modal:has(.lanes){width:96vw;max-width:1050px}
+ .sound-lab .lanes{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .sound-lab .tracks button{padding:4px}
+ .sound-lab .lanes label{gap:4px;font-size:11px}
+ .sound-lab .lanes input{width:15px;height:15px}
+ .sound-lab h3{display:none}
+ .mixer .play-options{flex-wrap:wrap}
+}
