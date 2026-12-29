@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.12 Alpha · 2026-12-28
+
+- Sunlit Drift and Into the Deep play continuously across exploration and combat. Each has seven independently mixed instruments.
+- Drums enter in combat. Bass and guitar respond to enemy health and forecast damage. A low-health instrument follows you outside combat until you recover.
+- Open Settings → Sound Test to select a song, pause or resume it, and isolate instruments. Closing the test restores the gameplay mix.
+- Changelog on the main menu shows the notes bundled with this release.
+
 ## v0.7.11 Alpha · 2026-12-28
 
 - Chain Reaction costs 3 energy at both levels. The base Power is Ethereal. Upgrading removes Ethereal.

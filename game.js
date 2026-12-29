@@ -377,7 +377,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.11</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.12</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -385,8 +385,25 @@ function choose(i=0){
  <div class="species">${cells.map(([name,h,f,stat,desc],k)=>`<button aria-pressed="${i===k}" class="specimen ${i===k?'active':''}" style="--h:${h}" onclick="inspectSpecimen(${k})"><div class="halo" style="--imprint:${imprints[profile.imprints?.[k]]||'transparent'}">${cell(k,h)}${regalia(k)}</div><h2>${name}</h2><small>${f} · Lv ${classLevel(k)}</small><p>${desc}</p></button>`).join('')}</div>
  <footer>${btn(run?'New drift':'Begin drift　➝','begin()','gold')}${run?btn(resumeLabel,'resume()','resume-drift'):''}</footer>
  <div class="run-setup">${open('seed',(seedChoice==null?'Random seed':'Seed '+seedChoice)+' · Depth '+depthChoice,'settings()')}${open('gene',progressLabel(i),'progression(selected)','growth-link')}</div>
- <nav class="journal">${open('library','Gene library','library(selected)')}${open('adaptation','Adaptation library','adaptationLibrary()')}${open('bestiary','Bestiary','bestiary()')}${open('history','History','historyView()')}${open('transfer','Transfer save','transferSave()')}${compatible(run)?btn('Abandon run',"confirmRetirement('abandon')",'retire'):''}</nav>`)
+ <nav class="journal">${open('library','Gene library','library(selected)')}${open('adaptation','Adaptation library','adaptationLibrary()')}${open('bestiary','Bestiary','bestiary()')}${open('history','History','historyView()')}${open('guide','Changelog','changelog()','release-link')}${open('transfer','Transfer save','transferSave()')}${compatible(run)?btn('Abandon run',"confirmRetirement('abandon')",'retire'):''}</nav>`)
 
+}
+function changelog(){
+ popup('Changelog','<section class="release-list"></section>')
+ const list=$('.release-list')
+ for(const block of JSON.parse($('#release-notes').textContent).split(/^## /m).slice(1)){
+  const [title,...lines]=block.trim().split('\n')
+  const section=document.createElement('details')
+  section.open=!list.childElementCount
+  section.append(document.createElement('summary'),document.createElement('ul'))
+  section.firstChild.textContent=title.replace(/^\[([^\]]+)\]\([^)]+\)/,'$1')
+  for(const line of lines.filter(Boolean)){
+   const item=document.createElement('li')
+   item.textContent=line.replace(/^- /,'')
+   section.lastChild.append(item)
+  }
+  list.append(section)
+ }
 }
 function resume(){
  const run=cache()
@@ -643,7 +660,7 @@ function draw(energyLoss=0,drawLoss=0){
 }
 let journal=null,playing=null,previewing=false,resolving=false,endPending=false,manual=[],serial=0
 function emit(kind,amount,foe=null,details={}){
- if(!previewing&&(details.hpLoss||kind==='Heal'))soundtrack.health(S,foe)
+ if(!previewing&&(details.hpLoss||kind==='Heal'||kind==='Resurrection'))soundtrack.health(S,foe,kind==='Heal'&&amount>0)
  if(previewing&&forecastLog&&details.hpLoss)forecastLog.push({kind,target:foe?S.group.indexOf(foe):-1,...details})
  if(!journal||previewing||(!amount&&kind!=='Purge'))return
  if(kind==='Guard'||kind==='Shell'||kind==='Tun · Shell')details.guardAfter=foe?foe.shell:S.guard
@@ -1281,7 +1298,7 @@ function support(moves){
   if(code==='a')for(const other of alive()){const n=Math.min(other.em-other.eh,val);other.eh+=n;emit('Heal',n,other)}
   if(code==='c'){
    const meal=alive().filter(o=>o!==e).sort((a,b)=>a.eh-b.eh)[0]
-   if(meal){e.eh=Math.min(e.em,e.eh+Math.ceil(meal.eh/2));meal.eh=0;meal.consumed=true;e.rage+=val;logEntry('Consumed '+foes[meal.id][0])}
+   if(meal){e.eh=Math.min(e.em,e.eh+Math.ceil(meal.eh/2));meal.eh=0;meal.consumed=true;e.rage+=val;if(!previewing)soundtrack.health(S);logEntry('Consumed '+foes[meal.id][0])}
   }
   if(code==='v'&&!e.revived&&alive().length<5){
    const ally=S.group.find(o=>o.eh<=0&&encounterRank(o.id)==='Hunt')
@@ -1692,6 +1709,7 @@ function refreshForecast(){
  const {value,tip}=energyReadout()
  energy.textContent=value;energy.dataset.detail=tip
  const plan=projection(),loss=plan.reduce((sum,ev)=>sum+(ev.target===-1?ev.hpLoss:0),0)
+ if(!manual.length&&!resolving)soundtrack.forecast(S,plan)
  const forecast=$('.forecast')
  forecast.textContent=(loss>=S.hp?'Lethal · ':'')+(loss?'−'+loss+' HP':'No HP loss')
  forecast.classList.toggle('danger',loss>0)
@@ -1796,7 +1814,7 @@ function header(){
   ${adaptationBar()}
  </header>`
 }
-function closeBox(){hideTip();$('#modal').close()}
+function closeBox(){hideTip();if(soundtrack.preview()!==null)soundtrack.audition(null);$('#modal').close()}
 function popup(title,body){
  cancelAim();hideTip()
  const m=$('#modal')
@@ -1984,6 +2002,7 @@ function battleView(){
  const energy=energyReadout()
  const [name,h]=unit()
  const plan=projection(),slots=Math.max(S.slots||formationSlots(),S.group.length)
+ if(!manual.length)soundtrack.forecast(S,plan)
  const pressure=S.turn<huntGraceTurns?'':S.turn===huntGraceTurns?'Escalation next turn':'Escalation · '+S.turn
  const penalty=heldPenalty()
  let total=penalty.damage
@@ -2079,9 +2098,9 @@ function render(){
    return
  }
  if(S.phase==='reward')prepareRewards()
- save()
+ if(S.phase!=='fight')save()
  let ui=header()
- if(S.phase==='fight')ui+=battleView()
+ if(S.phase==='fight'){ui+=battleView();save()}
  if(S.phase==='map')ui+=mapView()
  if(S.phase==='find')ui+=eventView()
  if(S.phase==='camp')ui+=campView()
@@ -2132,24 +2151,42 @@ function soundSettings(){
   <div class="levels">${level('music','Music',profile.music??55)}${level('effects','Effects',profile.effects??75)}</div>
   ${btn(muted?'Enable sound':'Mute all','toggleSound();soundSettings()')}
   <div class="play-options">${btn(fast?'Speed 2×':'Speed 1×','fast=!fast;tools();soundSettings()')}${btn(motion?'Motion on':'Motion off','motion=!motion;tools();soundSettings()')}</div>
-  <h3>Soundtrack</h3><div id="listening" role="status"></div>
-  <div class="tracks">${themes.map((t,i)=>btn('<span>'+t.name+'</span><small>'+t.place+'</small>','listen('+i+')')).join('')}</div>
+  <div class="sound-lab">
+   <div id="listening" role="status"></div>
+   ${btn('Sound Test','openSoundTest()','open-test')}
+  </div>
  </section>`)
+ if(soundtrack.preview()!==null)openSoundTest()
+ else updateTracks()
+}
+function openSoundTest(){
+ soundtrack.wake()
+ soundtrack.audition(soundtrack.current())
+ $('.sound-lab').innerHTML=`<h3>Sound Test</h3>
+  <div class="tracks">${themes.map((t,i)=>btn(t.name,'soundtrack.audition('+i+');updateTracks()')).join('')}</div>
+  <div class="transport">${btn('▶ Play','soundtrack.wake();soundtrack.transport(true);updateTracks()','play-score')}${btn('Ⅱ Pause','soundtrack.transport(false);updateTracks()','pause-score')}</div>
+  <div id="listening" role="status"></div>
+  <div class="lanes">${voices.map(key=>'<label><input type="checkbox" data-lane="'+key+'" onchange="soundtrack.testVoice(this.dataset.lane,this.checked);updateTracks()"><span></span></label>').join('')}</div>
+  ${btn('Return to game music','soundtrack.audition(null);soundSettings()','return-score')}`
  updateTracks()
 }
 function updateTracks(){
+ if(!$('#listening'))return
  const preview=soundtrack.preview(),id=soundtrack.current(),silent=muted||profile.music===0
- $('#listening').textContent=muted?'All sound muted':silent?'Music volume is zero':preview!==null?'Select again to return to the game score':id===null?'Choose a preview':'Now playing · '+themes[id].name
+ const paused=soundtrack.paused()
+ $('#listening').textContent=muted?'All sound muted':silent?'Music volume is zero':(paused?'Paused':'Playing')+' · '+themes[id].name
+ if(preview===null)return
  document.querySelectorAll('.tracks button').forEach((el,i)=>{
-  el.disabled=silent
-  el.classList.toggle('playing',!silent&&id===i)
-  el.setAttribute('aria-pressed',String(preview===i))
+  el.classList.toggle('playing',id===i)
+  el.setAttribute('aria-pressed',String(id===i))
  })
-}
-function listen(i){
- soundtrack.wake()
- soundtrack.audition(soundtrack.preview()===i?null:i)
- updateTracks()
+ $('.play-score').disabled=!paused||silent
+ $('.pause-score').disabled=paused
+ const enabled=soundtrack.test()
+ document.querySelectorAll('.lanes input').forEach((el,i)=>{
+  el.checked=enabled[el.dataset.lane]
+  el.nextElementSibling.textContent=themes[id].names[i]
+ })
 }
 function setLevel(key,value){
  profile[key]=Number(value)
@@ -2163,7 +2200,7 @@ function toggleSound(){
  tools();soundtrack.levels()
  if(!muted)sound('tap')
 }
-$('#modal').addEventListener('close',()=>{if(soundtrack.preview()!==null)soundtrack.audition(null)})
+$('#modal').addEventListener('close',()=>{if(!$('#modal').open&&soundtrack.preview()!==null)soundtrack.audition(null)})
 // Unlock audio on a real user gesture, including the first tap on Resume.
 function unlockAudio(e){
  if(e.isTrusted&&!e.repeat)soundtrack.wake()

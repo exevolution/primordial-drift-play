@@ -1319,3 +1319,37 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
 }
 
 #tip.brief-tip{width:max-content;max-width:min(90vw,300px);padding:.42em .75em;font-size:13px;border-radius:8px;overflow-wrap:anywhere}
+
+/* Instrument audition and bundled release notes */
+.sound-lab{grid-column:2;grid-row:1/4;margin:.6em auto 0;width:100%;min-width:0}
+.sound-lab h3{display:block;color:var(--gold);margin:.25em 0}
+.sound-lab .tracks,.lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:.5em 0}
+.sound-lab .tracks button{display:block;grid-column:auto;text-align:center;padding:.7em .25em}
+.sound-lab .tracks button:before{content:none}
+.sound-lab .tracks .playing{box-shadow:inset 0 -2px var(--gold)}
+.transport{display:flex;justify-content:center;gap:.4em;margin:.5em}
+.transport button:disabled{opacity:.44;cursor:default}
+.lanes label{display:flex;align-items:center;gap:.6em;font-size:.95em;min-height:40px;padding:.45em .65em;border-radius:.55em;background:#15344766;text-align:left;cursor:pointer;color:#adc1cc}
+.lanes label:has(:checked){background:#13535380;color:#abffed}
+.lanes input{accent-color:#75efd4;width:18px;height:18px;margin:0;flex:none}
+.open-test,.return-score{margin-top:.65em}
+#modal:has(.release-list){width:min(94vw,740px)}
+.release-list{text-align:left;line-height:1.5;overflow-wrap:anywhere}
+.release-list details{overflow:clip}
+.lanes label{margin:0}
+.lanes input{padding:0}
+.mixer .play-options{margin-top:6px}
+.release-list details{border-bottom:1px solid #6cb6bb55}
+.release-list summary{padding:1em .25em;color:#97ebde;cursor:pointer}
+.release-list details[open] summary{color:var(--gold)}
+.release-list ul{padding-left:1.5em;margin:0 0 1em}
+.release-list li{margin-bottom:.65em}
+@media(max-height:530px) and (orientation:landscape){
+ .mixer .sound-lab{font-size:12px;margin:0}
+ .sound-lab .lanes label{min-height:30px;padding:4px 6px}
+ #modal:has(.mixer){padding-bottom:4px}
+ .mixer .sound-lab .transport,.mixer .sound-lab .return-score{margin:2px auto}
+ .sound-lab :is(.transport,.tracks) button,.sound-lab .return-score{padding:5px 10px}
+ .mixer .play-options button{padding:6px}
+ .sound-lab h3{font-size:15px}
+}
