@@ -298,7 +298,7 @@ function adapt(i){
       profile.imprints[S.kind]=i
       saveProfile()
      }
-     if(i==='furnace'){S.max=Math.max(1,S.max-22);S.hp=Math.min(S.hp,S.max)}
+     if(i==='furnace'){S.max=Math.max(1,S.max-22);loseHP(Math.max(0,S.hp-S.max))}
    }else{
      if(S.mutation)S.scars=(S.scars||0)+1
      gainTrait(i)
@@ -447,9 +447,7 @@ const capacity=(run=S)=>run.depth>=4?2:3
 function weaken(foe,n){foe.weak=(foe.weak||0)+n}
 function expose(foe,n){foe.exposed=(foe.exposed||0)+n}
 function fluidHit(foe,n){
- const loss=Math.min(foe.eh,outgoing(n))
- foe.eh-=outgoing(n)
- emit('Damage',loss,foe,{hpLoss:loss})
+ applyLoss(foe,outgoing(n),'Lose HP',{source:'vesicle'})
 }
 function splash(n){for(const foe of alive())fluidHit(foe,n)}
 const vesicles=[
@@ -458,14 +456,14 @@ const vesicles=[
  ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2},1],
  ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3),0],
  ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5),1],
- ['Acid','Deal 28 damage to the selected prey, ignoring shell.','#ff9566',0,()=>{fluidHit(target(),28)},1],
+ ['Acid','Selected prey loses 28 HP.','#ff9566',0,()=>{fluidHit(target(),28)},1],
  // Common
  ['Brine','Heal 7 HP.','#64ecbe',5,()=>heal(7),0],
  ['Chalk','Gain 11 Guard.','#bbdeed',1,()=>gainGuard(11),0],
  ['Spark','Gain 1 energy.','#ffe083',2,()=>{S.energy++},0],
  ['Cytosol','Gain 2 stacks of your class effect.','#ef9aba',4,()=>gainStacks(2),0],
- ['Bile','Deal 13 damage to selected prey through shell.','#d4e673',0,()=>{fluidHit(target(),13)},0],
- ['Salt spray','Deal 6 damage to all prey through shell.','#a4f0f8',0,()=>splash(6),0],
+ ['Bile','Selected prey loses 13 HP.','#d4e673',0,()=>{fluidHit(target(),13)},0],
+ ['Salt spray','All prey lose 6 HP.','#a4f0f8',0,()=>splash(6),0],
  ['Solvent','Remove all shell and Reflect from every prey.','#bcf5cf',4,()=>{for(const f of alive())f.shell=f.reflect=0},0],
  ['Sedative','Selected prey deals 5 less damage per hit this turn.','#bcacff',4,()=>weaken(target(),5),0],
  ['Tracer','Each card hit on selected prey deals 3 extra damage this turn.','#ffad71',0,()=>expose(target(),3),0],
@@ -480,22 +478,22 @@ const vesicles=[
  ['Sun drop','Gain 2 Light and draw 1 card.','#ffd273',2,()=>{gainStacks(2);take(1)},0,1],
  ['Spore sac','Apply 2 Toxin to all prey.','#ed92fc',4,()=>mist(2),0,2],
  // Uncommon
- ['Riptide','Deal 14 damage through shell to all prey and gain 6 Guard.','#7cc2fc',0,()=>{splash(14);gainGuard(6)},1],
+ ['Riptide','All prey lose 14 HP. Gain 6 Guard.','#7cc2fc',0,()=>{splash(14);gainGuard(6)},1],
  ['Synapse','Gain 1 energy and draw 2 cards.','#ae98ff',6,()=>{S.energy++;take(2)},1],
  ['Stillwater','All prey deal 6 less damage per hit this turn.','#a9dada',1,()=>alive().forEach(f=>weaken(f,6)),1],
  ['Dense core','Gain 4 Mass, then gain Guard equal to your Mass.','#56f5d3',1,()=>{gainStacks(4);gainGuard(S.power)},1,0],
- ['Solar lens','Gain 3 Light, then deal twice your Light to selected prey through shell.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
+ ['Solar lens','Gain 3 Light. Selected prey loses HP equal to twice your Light.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
  ['Toxic film','Apply 4 Toxin to selected prey, then gain Guard equal to its Toxin.','#ed92fc',4,()=>{gainStacks(4);gainGuard(target().toxin)},1,2],
  // Rare
- ['Deep spring','Heal 35% of maximum HP, rounded up.','#63ffd1',5,()=>heal(Math.ceil(S.max*35/100)),2],
+ ['Deep spring','Heal 35% of maximum HP.','#63ffd1',5,()=>heal(Math.ceil(S.max*35/100)),2],
  ['Diamond bloom','Gain 24 Guard now and 18 Guard next turn.','#97caff',1,()=>{gainGuard(24);S.nextGuard+=18},2],
  ['Ion cascade','Gain 2 energy and draw 3 cards.','#fff277',2,()=>{S.energy+=2;take(3)},2],
- ['Abyssal shock','Deal 32 damage to all prey through shell.','#ff907c',0,()=>splash(32),2],
+ ['Abyssal shock','All prey lose 32 HP.','#ff907c',0,()=>splash(32),2],
  ['Pearl dust','Gain 4 additional Guard each turn starting next turn this combat.','#f9d6ff',1,()=>{S.rules.armor=(S.rules.armor||0)+4},2],
  ['Fault line','All prey lose shell and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.shell=f.reflect=0;expose(f,5)}},2],
  ['Colony burst','Gain 8 Mass and 1 energy. Draw 2 cards.','#56f5d3',4,()=>{gainStacks(8);S.energy++;take(2)},2,0],
- ['Helios','Gain 6 Light and deal your Light to all prey through shell.','#ffd273',2,()=>{gainStacks(6);splash(S.power)},2,1],
- ['Black tide','Apply 6 Toxin to all prey. Each immediately takes damage equal to its Toxin through shell.','#ed92fc',4,()=>{mist(6);for(const f of alive())triggerToxin(f)},2,2]
+ ['Helios','Gain 6 Light. All prey lose HP equal to your Light.','#ffd273',2,()=>{gainStacks(6);splash(S.power)},2,1],
+ ['Black tide','Apply 6 Toxin to all prey. Trigger each prey’s Toxin once.','#ed92fc',4,()=>{mist(6);for(const f of alive())triggerToxin(f)},2,2]
 ]
 function fluidLabel(id){
  const [,,,,,tier,kind]=vesicles[id]
@@ -724,9 +722,13 @@ function shopView(){
   return `<button onclick="purchase('${kind}',${i})" ${S.dna<price?'disabled':''}>${cut?'<s>'+priceOf(kind,i,true)+'</s> ':''}${price} DNA</button>`
  }
  const soon='<div class="classless" aria-label="Classless gene coming soon">'+crabArt+'<strong>Coming soon!</strong></div>'
- const sold='<div class="sold ledger">'+crabArt+'Sold</div>'
+ const sold=(i=-1)=>{
+  const quote=i<3?'I only pinch the prices.':i<5?'No refunds after mitosis.':'Mind the current.'
+  const reveal=i>=0&&S.dna<legacyVesiclePrice&&i===genes.indexOf(null)
+  return `<div class="sold ledger" tabindex="0" data-detail="${quote}" aria-label="Sold. ${quote}">${crabArt}Sold${reveal?'<em>“'+quote+'”</em>':''}</div>`
+ }
  const goods=(kind,id,i)=>{
-  if(id==null)return sold
+  if(id==null)return sold()
   const t=kind==='traits',[name,desc]=(t?traits:vesicles)[id]
   const price=priceOf(kind,i),detail=name+' · '+desc
   return `<div class="${t?'trait-stock':'fluid-stock'}"><button class="merch" data-detail="${detail}" aria-label="${detail} · ${price} DNA" onclick="inspectStock('${kind}',${i})">${t?traitIcon(id):bubble(id)}<span>${price} DNA</span></button></div>`
@@ -736,7 +738,7 @@ function shopView(){
  <div class="till">${has(member)?'<b>✦ VALUED MEMBER ✦</b>':'<strong>Shell Exchange</strong>'}<span>◇ ${S.dna} DNA</span>
  ${open?'':btn('Leave shop','advance()','gold')}</div>
  ${!open?`<button class="keeper" onclick="S.shop.open=true;render()">${shopkeeper()}<strong>Browse the market ›</strong></button>`:
- `<div class="market"><div class="shelves">${genes.map((id,i)=>`<div class="stock">${id==null?sold:face(adaptedGene(id),"inspectStock('genes',"+i+")")+buy('genes',i)+(sale===i?'<b>SALE!</b>':'')}</div>`).join('')}</div>
+ `<div class="market"><div class="shelves">${genes.map((id,i)=>`<div class="stock">${id==null?sold(i):face(adaptedGene(id),"inspectStock('genes',"+i+")")+buy('genes',i)+(sale===i?'<b>SALE!</b>':'')}</div>`).join('')}</div>
  <div class="countertop">
   ${soon}${soon}
   <div class="supplies">${fluids.map((id,i)=>goods('fluids',id,i)).join('')}${stock.map((id,i)=>goods('traits',id,i)).join('')}</div>
@@ -824,7 +826,7 @@ function mutation(){
 }
 function rareDiscovery(price=0){
  if(!['rare','find'].includes(S.phase)||S.max<=price)return
- S.max-=price;S.hp=Math.min(S.max,S.hp)
+ S.max-=price;loseHP(Math.max(0,S.hp-S.max))
  S.choices=geneChoices('Archive');S.phase='archive';render()
 }
 const randomCurse=()=>curses[Math.floor(rollRun()*curses.length)].id

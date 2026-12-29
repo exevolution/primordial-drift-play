@@ -209,7 +209,7 @@ pool(0, 2, "Power", [
 ])
 pool(1, 0, "Attack", [
  ["Sun Lance",1,{hit:[7,10],starter:"main"}],
- ["Solar Flare",1,{hit:[4,7],by:"beam",starter:"special"}],
+ ["Solar Flare",1,{hit:[8,11],weakPerLight:1,starter:"special"}],
  ["Spark",0,{hit:[3,5],nextDraw:1,once:true}],
  ["Sun Shower",1,{hit:[5,7],area:true}],
  ["Photon Bite",1,{hit:[5,8],add:2}],
@@ -240,7 +240,7 @@ pool(1, 1, "Attack", [
  ["Green Flash",1,{hit:[5,7],area:true,by:"lit"}],
  ["Arc Lamp",1,{hit:[4,6],delay:6}],
  ["Polar Split",1,{hit:[3,5],hits:2,retain:true}],
- ["Late Afternoon",1,{hit:[5,8],by:"used"}],
+ ["Late Afternoon",1,{hit:[5,8],by:["used","usedPlus"]}],
  ["Sunburn",0,{hit:[14,20],innate:true,once:true}],
  ["Dawn Spiral",2,{hit:[4,6],hits:3,add:4}],
  ["Afterglow",1,{hit:[6,9],by:"surplus",retain:true}],
@@ -554,7 +554,7 @@ const powerTexts={
  debuffGuard:n=>'Weak, Sap and Expose grant '+n+' Guard per card.',
  firstToxin:n=>'First attack each turn adds '+n+' Toxin to its target.',
  spread:n=>'Spread '+n+'% of new single-target Toxin to other prey.',
- chain:n=>'Trigger Toxin on all prey hit.',
+ chain:n=>'After an Attack, trigger Toxin once on each surviving prey that took unblocked attack damage.',
  toxinAmp:n=>'Apply '+n+' more Toxin per application.',
  poisonEnergy:n=>'Start with +'+n+' energy if any prey has 6+ Toxin.',
  deathMist:n=>'On a kill, give all survivors '+n+' Toxin.',
@@ -581,6 +581,7 @@ const bonuses={
  feast:['4 per Mass',()=>S.power*4],
  lit:['2 at 3+ Light',()=>S.power>=3?2:0],
  beam:['2 per Light',()=>2*S.power],
+ usedPlus:['3 per gene played this turn',()=>S.used*3],
  energy:['2 per energy left',c=>Math.max(0,S.energy-c.cost)*2],
  first:['5 if played first',()=>S.used===0?5:0],
  used:['2 per gene played this turn',()=>S.used*2],
@@ -617,15 +618,16 @@ function card(id,live=false){
   if(c.mist)c.mistValue=toxinAmount(c.mist)
   if(c.repeatPoison&&target().toxin)c.hits++
   if(c.genome)c.hit+=c.genome*S.deck.filter(id=>{const e=geneOf(id).effects;return e.add||e.mist||e.onHit||e.clean||e.seed||e.double||e.doubleAll||e.spreadHost||['incubate','wall','mistTurn','cycleMist','deathMist','firstToxin'].includes(e.rule)}).length
+  if(c.weakPerLight)c.weak=S.power*c.weakPerLight
   c.modifiers=[]
   if(c.hit||c.weak||c.delay){
    const change=fn=>onEffect(fn,!!c.hit)
    trigger({
     attackBonus:change(n=>c.hit+=n),
-    solar:onEffect(()=>c.hit+=Math.floor(S.power/2),c.type==='Attack'&&S.power>=2),
+    solar:onEffect(()=>c.hit+=Math.floor(S.power/2),c.type==='Attack'&&!c.weakPerLight&&S.power>=2),
     firstHit:onEffect(n=>c.hit+=n,c.hit&&!S.struck),
     heavyHit:onEffect(n=>c.hit+=n,c.hit&&c.cost>=2),
-    rayBoost:onEffect(n=>c.hit+=n,c.hit&&k===1&&S.power>=6),
+    rayBoost:onEffect(n=>c.hit+=n,c.hit&&k===1&&!c.weakPerLight&&S.power>=6),
     mouths:(n,mark)=>{if(c.hits>1){mark();c.hits+=n}},
     repeatFirst:onEffect(n=>c.hits*=n,c.hit&&!S.struck),
     weakBonus:onEffect(n=>c.weak+=n,!!c.weak),
@@ -679,7 +681,8 @@ function geneText(c,resolved=false,markup=false){
  if(c.strip)text.push('Clear shell and Reflect')
  if(c.hit||c.rawHit){
   const hit=c.range?c.range.map(n=>number('hit',n)).join('–'):number('hit')
-  text.push((c.area?'Hit all ':'Deal ')+hit+(c.hits>1?' × '+number('hits'):'')+(c.pierce?' through shell':''))
+  const amount=hit+(c.hits>1?' × '+number('hits'):'')
+  text.push(c.pierce?'Lose HP · '+amount+' to prey':(c.area?'Hit all ':'Deal ')+amount)
  }
  if(c.impulse)text.push('Gain '+c.impulse+' Impulse')
  if(c.refundImpulse)text.push('Refund all Impulse')
@@ -704,7 +707,8 @@ function geneText(c,resolved=false,markup=false){
  if(c.heal)text.push('Heal '+c.heal)
  if(c.spawn)text.push('Create '+c.spawn+' Spine')
  if(c.clone||c.recover)text.push((c.clone?'Copy':'Return')+' last discard to hand')
- const status=[c.weak?'Weak '+number('weak'):'',c.expose?'Expose '+c.expose:'',c.sap?'Sap '+c.sap:''].filter(Boolean)
+ if(c.weakPerLight&&!c.printed)text.push('Apply 1 Weak per Light')
+ const status=[c.weak||c.weakPerLight&&c.printed?'Weak '+number('weak'):'',c.expose?'Expose '+c.expose:'',c.sap?'Sap '+c.sap:''].filter(Boolean)
  if(status.length)text.push((c.area?'All prey · ':'')+status.join(', '))
  const later=[c.nextGuard?'+'+c.nextGuard+' Guard':'',c.nextDraw?'draw '+c.nextDraw:'',c.nextEnergy?'+'+c.nextEnergy+' energy':'',c.delay?'hit all for '+number('delay'):''].filter(Boolean)
  if(later.length)text.push('Next turn · '+later.join(', '))

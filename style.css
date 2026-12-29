@@ -1366,3 +1366,10 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
  .sound-lab h3{display:none}
  .mixer .play-options{flex-wrap:wrap}
 }
+
+#injury{position:fixed;inset:0;opacity:0;pointer-events:none;z-index:85;background:radial-gradient(ellipse closest-side,#91000900 65%,#ae001511 94%,#ad001434 145%),linear-gradient(90deg,#d90016ab,transparent 9%,transparent 91%,#d90016ab),linear-gradient(#dc001699,transparent 10%,transparent 90%,#dc001699)}
+body:has(#injury[data-hurt]) .run-hp{outline:2px solid #f88785;outline-offset:2px;border-radius:5px}
+#game .combat-dock .hand:empty{min-height:clamp(108px,20svh,210px)}
+#tip.crab-quote,#game .market .ledger em{font-family:Georgia,serif;font-style:italic;color:#ffd89a}
+#game .market .ledger em{font-size:clamp(9px,1.1vw,15px);line-height:1.1}
+#game .market .ledger:has(em) svg{height:38%}

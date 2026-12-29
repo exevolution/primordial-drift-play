@@ -4,6 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.14 Alpha · 2026-12-29
+
+- All three organisms start new runs with 50 DNA. Existing runs keep their balance.
+- Solar Flare deals 8 damage (11 upgraded) and applies 1 Weak per Light. Late Afternoon+ gains 3 damage per gene played this turn.
+- Chain Reaction requires an Attack to deal HP damage. Fully blocked hits cannot trigger it.
+- Lose HP bypasses Guard and Shell. Red screen edges show the impact of HP loss and remain dimly visible below 25% health.
+- Enemy turns have clearer pauses. Forced discards resolve automatically when there is no choice. Empty hands keep the usual End Turn button.
+- The shop crab has its old lines back.
+
 ## v0.7.13 Alpha · 2026-12-28
 
 - Four original scores by Dott replace the previous soundtrack. Listen to Pelagic Light, The Lantern Current, Glass Gardens and Abyssal Bloom.
