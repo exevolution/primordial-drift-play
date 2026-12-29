@@ -87,6 +87,12 @@ function checkSave(data){
    check(obj(waste)&&int(waste.id,970,977)&&int(waste.dest,0,3)&&int(waste.qty,waste.dest===3?2:1,[2,2,5,4][waste.dest]))
   }
   check(int(r.target,0,r.group.length-1)&&(r.sample==null||fluid(r.sample)))
+  if(r.committed){
+   const seen=new Set()
+   check(r.phase==='fight'&&list(r.committed.queue,q=>obj(q)&&int(q.i,0,r.hand.length-1)&&!seen.has(q.i)&&seen.add(q.i)&&(q.target===null||int(q.target,0,r.group.length-1)),1,10))
+  }
+  if(r.delays)check(list(r.delays,n=>int(n,1))&&r.delays.reduce((a,b)=>a+b,0)===r.delay)
+  for(const e of r.group)check(int(e.guard??e.shell??0))
   if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  }
  if(r.origin!=null)check(int(r.origin,1,2))

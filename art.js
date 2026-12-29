@@ -290,6 +290,10 @@ function creature(c,id,h){
  let type=foes[id][1],R=rng(981+id),boss=encounterRank(id)==='Boss'
  c.save();c.translate(300,225);c.lineCap='round';c.lineJoin='round'
  orb(c,0,0,245,h+'42')
+ if(id===4)for(const side of [-1,1]){
+  path(c,[[-60,40*side],[-292,158*side],[-82,99*side]],'#624832',7,'#ffdc78')
+  path(c,[[-76,65*side],[-292,158*side],[-60,40*side]],'#fff6c6',3,'#fffbe4')
+ }
  if(boss)for(let j=0;j<3;j++){c.beginPath();c.arc(0,0,193+9*j,0,tau);c.strokeStyle=h+'62';c.lineWidth=j?1:3;c.stroke()}
  // Vary the outline, markings and posture even within one body family.
  const symmetry=5+id%7

@@ -16,7 +16,7 @@ addTraits(null,0,[
  ['Chalk scales','Gain 4 Guard per kill.',{killGuard:4}],
  ['Spare membrane','Gain 2 Guard per unused energy before prey attack.',{bankGuard:2}],
  ['Tail vane','Your third card each turn draws a gene.',{lateDraw:1}],
- ['Needle tips','Hits bypass 2 shell.',{corrosion:2}],
+ ['Needle tips','Hits bypass 2 Guard.',{corrosion:2}],
  ['Float bladder','Gain 7 Guard on turn two.',{secondGuard:7}],
  ['Lipid droplet','Gain 1 energy on turn two.',{secondEnergy:1}],
  ['Brood sensor','Draw an extra gene each turn while facing several prey.',{crowdDraw:1}],
@@ -106,7 +106,7 @@ bossPool(50,'amber',
 bossPool(31,
  ['fangs','Many maws','Flurries hit twice more.',{mouths:2,energyTax:1},'Lose 1 energy per turn.'],
  ['gulp','Endless throat','Gain 9 Guard, 3 HP and a draw per kill.',{killGuard:9,killHeal:3,killDraw:1}],
- ['tongue','Forked tongue','Copy the first reusable direct attack each turn. It and other direct attacks bypass 4 shell.',{firstClone:1,corrosion:4}])
+ ['tongue','Forked tongue','Copy the first reusable direct attack each turn. It and other direct attacks bypass 4 Guard.',{firstClone:1,corrosion:4}])
 bossPool(51,'tide',
  ['nursery','Nursery tide','Gain 9 Guard per Power played and 5 Guard per zero-cost gene.',{powerGuard:9,zeroGuard:5}],
  ['brood','Brood pouch','Draw 2 extra genes per turn against groups. Start group fights with 15 Guard. Gain 1 stack every turn.',{crowdDraw:2,crowdGuard:15,regen:1}])
@@ -120,7 +120,7 @@ bossPool(32,'glass',
 bossPool(33,'furnace','fusion',
  ['vent','Steam vent','Gain 4 extra energy on turn two and 4 extra stacks on turn three.',{secondEnergy:4,thirdStacks:4}])
 bossPool(53,
- ['needle','Obsidian needles','Direct hits bypass 20 shell. Flurries hit once more.',{corrosion:20,mouths:1}],
+ ['needle','Obsidian needles','Direct hits bypass 20 Guard. Flurries hit once more.',{corrosion:20,mouths:1}],
  ['cinder','Cinder barb','Attacks costing 2 or more deal +12 per hit. Bank up to 2 energy.',{heavyHit:12,reserve:2}],
  ['ash','Ash blanket','Gain 10 Guard per turn and draw a gene for each Power played.',{armor:10,powerDraw:1,openDraw:-1},'Draw one fewer gene on turn one.'])
 
@@ -440,14 +440,14 @@ function glowTrait(index,done){
 window.addEventListener('resize',fitStrip)
 
 // Single-use vesicles are carried between encounters. The player decides
-// which one to replace if a new specimen arrives when all slots are full.
+// whether to use or discard an existing vesicle before taking another.
 const capacity=(run=S)=>run.depth>=4?2:3
 // Keep the first six IDs stable for bags, event rewards and portable saves.
 // Each row gives name, description, tint, effect art, action, tier, optional organism.
 function weaken(foe,n){foe.weak=(foe.weak||0)+n}
 function expose(foe,n){foe.exposed=(foe.exposed||0)+n}
 function fluidHit(foe,n){
- applyLoss(foe,outgoing(n),'Lose HP',{source:'vesicle'})
+ applyLoss(foe,n,'Lose HP',{source:'vesicle'})
 }
 function splash(n){for(const foe of alive())fluidHit(foe,n)}
 const vesicles=[
@@ -456,15 +456,15 @@ const vesicles=[
  ['ATP','Gain 2 energy.','#ffdc75',2,()=>{S.energy+=2},1],
  ['Messenger','Draw 3 cards.','#e3a3ff',6,()=>take(3),0],
  ['Enzyme','Gain 5 stacks of your class effect.','#ff9aff',4,()=>gainStacks(5),1],
- ['Acid','Selected prey loses 28 HP.','#ff9566',0,()=>{fluidHit(target(),28)},1],
+ ['Acid','Prey loses 28 HP.','#ff9566',0,()=>{fluidHit(target(),28)},1],
  // Common
  ['Brine','Heal 7 HP.','#64ecbe',5,()=>heal(7),0],
  ['Chalk','Gain 11 Guard.','#bbdeed',1,()=>gainGuard(11),0],
  ['Spark','Gain 1 energy.','#ffe083',2,()=>{S.energy++},0],
  ['Cytosol','Gain 2 stacks of your class effect.','#ef9aba',4,()=>gainStacks(2),0],
- ['Bile','Selected prey loses 13 HP.','#d4e673',0,()=>{fluidHit(target(),13)},0],
+ ['Bile','Prey loses 13 HP.','#d4e673',0,()=>{fluidHit(target(),13)},0],
  ['Salt spray','All prey lose 6 HP.','#a4f0f8',0,()=>splash(6),0],
- ['Solvent','Remove all shell and Reflect from every prey.','#bcf5cf',4,()=>{for(const f of alive())f.shell=f.reflect=0},0],
+ ['Solvent','Remove all Guard and Reflect from every prey.','#bcf5cf',4,()=>{for(const f of alive())f.guard=f.reflect=0},0],
  ['Sedative','Selected prey deals 5 less damage per hit this turn.','#bcacff',4,()=>weaken(target(),5),0],
  ['Tracer','Each card hit on selected prey deals 3 extra damage this turn.','#ffad71',0,()=>expose(target(),3),0],
  ['Reserve','Gain 2 extra energy next turn.','#f2c950',2,()=>{S.nextEnergy+=2},0],
@@ -473,7 +473,7 @@ const vesicles=[
  ['Flotation','Gain 6 Guard and draw 1 card.','#87bffd',1,()=>{gainGuard(6);take(1)},0],
  ['Coagulant','Heal 4 HP and gain 5 Guard.','#f48794',5,()=>{heal(4);if(S.phase==='fight')gainGuard(5)},0],
  ['Plankton','Gain 4 Guard per living prey.','#7eda9f',1,()=>gainGuard(4*alive().length),0],
- ['Thermal vent','Deal 16 damage to all prey at the start of your next turn.','#ff9976',0,()=>{S.delay+=16},0],
+ ['Thermal vent','Deal 16 damage to all prey at the start of your next turn.','#ff9976',0,()=>{queueDelay(16)},0],
  ['Pseudogel','Gain 3 Mass and 4 Guard.','#56f5d3',1,()=>{gainStacks(3);gainGuard(4)},0,0],
  ['Sun drop','Gain 2 Light and draw 1 card.','#ffd273',2,()=>{gainStacks(2);take(1)},0,1],
  ['Spore sac','Apply 2 Toxin to all prey.','#ed92fc',4,()=>mist(2),0,2],
@@ -482,7 +482,7 @@ const vesicles=[
  ['Synapse','Gain 1 energy and draw 2 cards.','#ae98ff',6,()=>{S.energy++;take(2)},1],
  ['Stillwater','All prey deal 6 less damage per hit this turn.','#a9dada',1,()=>alive().forEach(f=>weaken(f,6)),1],
  ['Dense core','Gain 4 Mass, then gain Guard equal to your Mass.','#56f5d3',1,()=>{gainStacks(4);gainGuard(S.power)},1,0],
- ['Solar lens','Gain 3 Light. Selected prey loses HP equal to twice your Light.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
+ ['Solar lens','Gain 3 Light. Prey loses HP equal to twice your Light.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
  ['Toxic film','Apply 4 Toxin to selected prey, then gain Guard equal to its Toxin.','#ed92fc',4,()=>{gainStacks(4);gainGuard(target().toxin)},1,2],
  // Rare
  ['Deep spring','Heal 35% of maximum HP.','#63ffd1',5,()=>heal(Math.ceil(S.max*35/100)),2],
@@ -490,7 +490,7 @@ const vesicles=[
  ['Ion cascade','Gain 2 energy and draw 3 cards.','#fff277',2,()=>{S.energy+=2;take(3)},2],
  ['Abyssal shock','All prey lose 32 HP.','#ff907c',0,()=>splash(32),2],
  ['Pearl dust','Gain 4 additional Guard each turn starting next turn this combat.','#f9d6ff',1,()=>{S.rules.armor=(S.rules.armor||0)+4},2],
- ['Fault line','All prey lose shell and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.shell=f.reflect=0;expose(f,5)}},2],
+ ['Fault line','All prey lose Guard and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.guard=f.reflect=0;expose(f,5)}},2],
  ['Colony burst','Gain 8 Mass and 1 energy. Draw 2 cards.','#56f5d3',4,()=>{gainStacks(8);S.energy++;take(2)},2,0],
  ['Helios','Gain 6 Light. All prey lose HP equal to your Light.','#ffd273',2,()=>{gainStacks(6);splash(S.power)},2,1],
  ['Black tide','Apply 6 Toxin to all prey. Trigger each prey’s Toxin once.','#ed92fc',4,()=>{mist(6);for(const f of alive())triggerToxin(f)},2,2]
@@ -552,14 +552,14 @@ function canUseVesicle(id){
  if(S.phase!=='fight')return [0,6,19,31].includes(id)&&S.hp>0&&!['won','lost','retired'].includes(S.phase)
  return !([0,6,31].includes(id)&&S.hp===S.max||id===3&&(S.hand.length>=handLimit||!S.pile.length&&!S.spent.length))
 }
-function vesicleSlots(swap=false){
+function vesicleSlots(){
  const combat=S.phase==='fight'
  const slots=S.bag.map((id,i)=>{
    const name=vesicles[id][0],text=fluidEffect(id)
    const usable=canUseVesicle(id)
    return '<div class="slot">'+bubble(id)+'<section><small>'+fluidLabel(id)+'</small><h3>'+name+'</h3><p>'+text+'</p></section>'+
-    (usable||combat&&!busy?'<button class="gold" onclick="useVesicle('+i+','+swap+')" '+(usable?'':'disabled')+'>'+(swap?'Use &amp; take':'Use')+'</button>':'')+
-    (swap?btn('Swap','collectVesicle('+i+')'):btn('Discard','discardVesicle('+i+')'))+'</div>'
+    (usable||combat&&!busy?'<button class="gold" onclick="useVesicle('+i+')" '+(usable?'':'disabled')+'>Use</button>':'')+
+    btn('Discard','discardVesicle('+i+')')+'</div>'
  }).join('')
  return slots
 }
@@ -575,14 +575,12 @@ function discardVesicle(i){
  if(busy||resolving||endPending)return refreshVesicleBar()
  render()
 }
-function useVesicle(i,take=false){
+function useVesicle(i){
  const id=S.bag[i]
  if(!Number.isInteger(i)||!canUseVesicle(id))return
  const [name,,,model,apply]=vesicles[id]
- if(take&&(S.sample==null||!['find','reward'].includes(S.phase)||S.bag.length<capacity()))return
  if(S.phase!=='fight'){
   apply()
-  if(take)return collectVesicle(i)
   S.bag.splice(i,1)
   closeBox();sound('select');render()
   return
@@ -597,15 +595,20 @@ function useVesicle(i,take=false){
  busy=true
  present(batch,()=>{busy=false;check()})
 }
-function collectVesicle(replace=-1){
+function collectVesicle(){
  if(busy||S.sample==null||!['find','reward'].includes(S.phase)||vesiclesLocked())return
  if(S.bag.length<capacity())S.bag.push(S.sample)
- else if(replace<0){
-   return popup('Replace a vesicle?', '<p>All slots are full. Choose a vesicle to give up for '+vesicles[S.sample][0]+'.</p>'+
-     vesicleSlots(true))
- }else{
-   if(!Number.isInteger(replace)||S.bag[replace]==null)return
-  closeBox();S.bag[replace]=S.sample
+ else{
+  if(document.createElement){
+   for(const el of document.querySelectorAll('.vial-bar,[onclick="collectVesicle()"]')){
+    el.classList.add('vial-full')
+    clearTimeout(el.fullTimer)
+    el.fullTimer=setTimeout(()=>el.classList.remove('vial-full'),1500)
+    if(!quietMotion()&&!el.matches('.vial-bar'))el.animate([0,-5,5,-3,3,0].map(x=>({translate:x+'px 0'})),pace(420))
+   }
+   flash('Vesicle slots full · Use or discard one first')
+  }
+  return
  }
  S.sample=null;sound('select')
  if(S.phase==='find')advance();else afterReward()
@@ -613,7 +616,7 @@ function collectVesicle(replace=-1){
 function sampleReward(){
  if(S.sample==null)return ''
  const [name,text]=vesicles[S.sample]
- return btn(bubble(S.sample)+fluidLabel(S.sample)+' · '+name+' vesicle　·　'+text+'　<strong>'+(S.bag.length>=capacity()?'Swap':'Take')+'</strong>','collectVesicle()','sample')
+ return btn(bubble(S.sample)+fluidLabel(S.sample)+' · '+name+' vesicle　·　'+text+'　<strong>Take</strong>','collectVesicle()','sample')
 }
 
 const genePrices=[12,20,32]

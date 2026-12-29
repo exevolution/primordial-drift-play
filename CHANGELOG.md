@@ -4,6 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.15 Alpha · 2026-12-29
+
+- Euglena now drafts from 75 genes. Store Light for energy each turn or spend it for stronger effects. Solar Flare spends 1 Light for 2 Weak. Photon Bank remains playable in older saves only.
+- Guard protects both sides. Pierce ignores Guard and counts as Attack damage. Direct HP loss and Toxin bypass Guard without triggering Attack effects. Watch for Needle Alga’s Impale.
+- Choose discards from your hand. Tap again to return a selection, then confirm the exact count. Committed plays resume after a reload.
+- Full vesicle slots now highlight the bar and leave the reward available. Use or discard a vesicle before claiming it.
+- Carapace, Prism Eye, Twin Stars and Parasitism gain Innate as their only upgrade. Innate appears first on genes.
+- Reward choices use consistent sizes at each screen size.
+
 ## v0.7.14 Alpha · 2026-12-29
 
 - All three organisms start new runs with 50 DNA. Existing runs keep their balance.

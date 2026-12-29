@@ -1373,3 +1373,54 @@ body:has(#injury[data-hurt]) .run-hp{outline:2px solid #f88785;outline-offset:2p
 #tip.crab-quote,#game .market .ledger em{font-family:Georgia,serif;font-style:italic;color:#ffd89a}
 #game .market .ledger em{font-size:clamp(9px,1.1vw,15px);line-height:1.1}
 #game .market .ledger:has(em) svg{height:38%}
+
+/* Reward sizes are independent of the amount of copy on each choice. */
+.vial-full{outline:2px solid #ffe197;outline-offset:2px;box-shadow:0 0 18px #ffcc56ad;border-radius:12px}
+.piercing{font-size:11px;color:#ffd47d;letter-spacing:.04em}
+:is(#modal,#game) .species:has(.adaptation){display:flex;flex-flow:row wrap;justify-content:center;gap:12px;align-items:center}
+:is(#modal,#game) .species .adaptation{
+ width:clamp(205px,24vw,286px);height:clamp(306px,49svh,420px);min-height:0;flex:none;
+ padding:12px;gap:6px;font-size:clamp(13px,1.08vw,16px);overflow-wrap:anywhere;line-height:1.2
+}
+:is(#modal,#game) .species .adaptation.apex{height:clamp(365px,54svh,465px)}
+:is(#modal,#game) .adaptation :is(h2,p,small,.drawback){margin:0;line-height:1.22;flex:none;min-height:0;letter-spacing:normal}
+:is(#modal,#game) .adaptation :is(p,.drawback){font-size:1em}
+:is(#modal,#game) .adaptation h2{font-size:1.32em}
+:is(#modal,#game) .adaptation :is(.art,svg){object-fit:contain;min-height:0;flex:1 1 auto;max-height:42%;width:85%}
+:is(#modal,#game) .grid .card{flex:none;width:clamp(148px,16vw,200px);height:clamp(250px,37svh,310px);min-height:0;font-size:clamp(12px,1.12vw,16px)}
+#modal .reward-picks .card{height:clamp(245px,41svh,342px);min-height:0}
+#game .combat-dock .hand .card{height:clamp(166px,26svh,245px);min-height:0}
+.card:is([data-gene]) :is(strong,span,small,.rarity){overflow-wrap:anywhere;max-width:100%;min-height:0;flex:none;line-height:1.14}
+.card:is([data-gene]) .art{min-height:0;flex:1 1 32%;object-fit:contain}
+.discard-tray{position:fixed;z-index:75;left:50%;top:36%;transform:translate(-50%,-50%);background:linear-gradient(#113544f5,#081b2df5);border:1px solid #83ddcd99;border-radius:18px;box-shadow:0 8px 35px #00131c88;padding:10px;width:min(346px,88vw);color:#ffe6ab}
+.discard-tray>header{display:flex;justify-content:space-between;align-items:center;gap:11px;padding:0 4px 8px}
+.discard-tray button.gold{font-size:14px;min-height:34px;padding:5px 12px}
+.discard-tray>div{display:flex;justify-content:center;gap:8px;border:1px dashed #84cfc680;border-radius:10px;min-height:clamp(125px,23svh,196px)}
+.discard-tray .card{width:44%;height:clamp(125px,23svh,196px);min-height:0;font-size:12px;padding:5px}
+body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;pointer-events:auto}
+@media(orientation:portrait){
+ :is(#modal,#game) .species .adaptation{width:min(80vw,340px);height:218px}
+ :is(#modal,#game) .species .adaptation.apex{height:259px}
+ #game .combat-dock .hand:has(.card) .card{height:clamp(152px,20svh,188px);min-height:0}
+ #game .combat-dock .hand:not(:has(.card:nth-child(6))) .card{padding:4px 2px;gap:2px;font-size:10px;min-width:0}
+ #game .combat-dock .hand:not(:has(.card:nth-child(6))) .rarity{font-size:7px;letter-spacing:0}
+ #game .combat-dock .hand:not(:has(.card:nth-child(6))) .rarity:before,#game .combat-dock .hand:not(:has(.card:nth-child(6))) .rarity:after{display:none}
+ #game .combat-dock .hand:not(:has(.card:nth-child(6))) strong{font-size:10px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ :is(#modal,#game) .species .adaptation{width:25vw;height:212px;font-size:12px;padding:7px;gap:3px}
+ :is(#modal,#game) .species .adaptation.apex{height:245px}
+ #modal .reward-picks .card{height:192px}
+ #game .combat-dock .hand:has(.card) .card{height:clamp(114px,31svh,155px);min-height:0;padding:4px;gap:2px}
+ .discard-tray{top:31%;padding:6px}
+ .discard-tray .card{font-size:11px}
+}
+
+.discard-tray>header{position:static;transform:none;width:100%;height:auto;background:none;box-shadow:none;border:0}
+@media(max-height:520px) and (orientation:landscape){
+ #modal:has(.reward-adapt){max-height:99svh;padding-block:0}
+ #modal .reward-adapt .species{margin:5px auto}
+ #modal .reward-adapt .big{font-size:16px;margin:1px auto}
+ #modal .reward-adapt .species .adaptation.apex{height:213px}
+ #modal .reward-adapt .species .adaptation h2{font-size:15px}
+}
