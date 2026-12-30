@@ -18,7 +18,7 @@ function checkSave(data){
  const int=(v,min=0,max=4294967295)=>Number.isSafeInteger(v)&&v>=min&&v<=max
  const list=(a,fn,min=0,max=512)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(x=>fn(x))
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
- const combatGene=id=>int(id,0,1999)&&!!geneOf(id)
+ const combatGene=id=>int(id,0,3999)&&!!geneOf(id)&&(!remembered(id)||memoryEligible(netDiscount(id)?base(id):id-memoryOffset))
  const gene=id=>!netDiscount(id)&&combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
@@ -73,6 +73,10 @@ function checkSave(data){
  else{
   check(prey(r.id)&&int(r.turn,1)&&int(r.formation,1,5))
   check(['pile','spent','hand','banished'].every(k=>list(r[k],combatGene))&&list(r.log,v=>typeof v==='string'))
+  for(const flag of ['sieveTurn','furnaceTurn','reactiveTurn','crackedTurn','fractalTurn'])
+   check(r[flag]==null||int(r[flag],0,r.turn))
+  for(const flag of ['budUsed','latticeUsed','cystUsed'])check(r[flag]==null||typeof r[flag]==='boolean')
+  check(r.lensTypes==null||int(r.lensTypes,0,7))
   check(r.impulse==null||int(r.impulse))
   check(r.attacksPlayed==null||int(r.attacksPlayed))
   check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
@@ -113,6 +117,11 @@ function checkSave(data){
  }
  if(r.phase==='evolve')check(list(r.options,r.bossOffer?bossOption:trait,1,3))
  if(r.phase==='shop'){
+  if(r.shop.memory!=null){
+   const {slot,gene:index}=r.shop.memory
+   check(!r.shop.drafts&&!r.traits.includes(memoryPearl)&&int(slot,0,2)&&r.shop.traits?.[slot]===memoryPearl&&r.deck.some(memoryEligible))
+   if(index!=null)check(int(index,0,r.deck.length-1)&&memoryEligible(r.deck[index]))
+  }
   if(r.shop.drafts!=null)check(r.traits.includes(pearlCache)&&list(r.shop.drafts,ids=>ids===null||list(ids,gene,3,3),5,5)&&r.shop.drafts.some(Boolean))
   check(r.shop.sale==null||int(r.shop.sale,0,5)&&r.shop.genes[r.shop.sale]!=null)
   check(list(r.shop.genes,id=>id===null||gene(id),6,6))
@@ -123,10 +132,10 @@ function checkSave(data){
    check(list(stock,id=>id===null||(kind==='fluids'?fluid(id):trait(id)&&(traitInfo[id].kind==null||traitInfo[id].kind===r.kind)),3,3))
    stock.forEach((id,i)=>{
     if(id==null)return
-    if(prices[i]===stockPrice(kind,id)||kind==='traits'&&id===21&&prices[i]===45)return
+    if(prices[i]===stockPrice(kind,id)||kind==='traits'&&[21,ringId].includes(id)&&prices[i]===45)return
     // Already visited markets retain rolled prices, including Lens at its old tier.
     if(kind==='fluids')check(int(prices[i],...[[24,41],[48,62],[71,86]][vesicles[id][5]]))
-    else check(r.version===12&&traitInfo[id].tier!==3&&int(prices[i],...[[98,134],[157,182],[216,254]][id===lens?1:traitInfo[id].tier]))
+    else check(r.version===12&&(id===ringId||traitInfo[id].tier!==3)&&int(prices[i],...[[98,134],[157,182],[216,254]][id===lens||id===ringId?1:traitInfo[id].tier]))
    })
   }
  }
@@ -277,7 +286,8 @@ function importRun({run,progress},expected,status){
   status.textContent='Import failed. Check browser storage and save compatibility.'
   return
  }
- closeBox()
+ // Resume may already have replaced the import dialog with the pending picker.
+ if(!run.shop?.memory)closeBox()
 }
 function receiveSave(){
  if(!location.hash.startsWith('#save='))return

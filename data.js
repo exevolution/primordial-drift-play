@@ -51,7 +51,10 @@ const upgradeOffset=1000
 // Reserved combat-only encodings travel with this instance through every pile.
 const netDiscount=id=>[901,902,903].includes(id%1000)?id%1000-900:0
 const base=id=>netDiscount(id)?genes.find(g=>g.name==='Slime Net').id:id%upgradeOffset
-const upgraded=id=>id>=upgradeOffset
+// The upper tag travels with a single instance through all piles and copies.
+const memoryOffset=2*upgradeOffset
+const remembered=id=>id>=memoryOffset
+const upgraded=id=>id%memoryOffset>=upgradeOffset
 // Reserved IDs keep the original Dead weight (999) compatible with old saves.
 const curseTier={name:'Curse',symbol:'✕'}
 const curses=[
@@ -73,7 +76,7 @@ const curses=[
 const curse=Object.fromEntries(curses.map(c=>[c.key,c.id]))
 const corruption=989
 const permanentCurse={...curses[0],id:corruption,key:'corruption',name:'Corruption',text:'Unplayable. Ethereal. Permanent.',description:'Ethereal. Cannot leave the genome.'}
-const curseOf=id=>id===corruption?permanentCurse:curses[id-990]
+const curseOf=id=>id===corruption?permanentCurse:curses[id%memoryOffset-990]
 const removableCurse=id=>id!==corruption&&curseOf(id)
 const isInnate=id=>id===curse.ballast||!!card(id).innate
 const pollutants=[
@@ -94,6 +97,8 @@ pollutants.push({...pollutants[7],id:rinse,name:'Rinse',pollution:9,model:2,
 const contaminant=id=>pollutants[id-970]
 const canUpgrade=id=>!curseOf(id)&&!contaminant(id)&&!upgraded(id)
 const geneOf=id=>contaminant(id)??curseOf(id)??genes[base(id)]
+const memoryEligible=id=>Number.isInteger(id)&&!remembered(id)&&!netDiscount(id)&&!contaminant(id)&&
+ (id===curse.rupture||!!genes[base(id)]&&!genes[base(id)].effects.generated)
 const genes=[],libraries=cells.map(()=>[]),starters=cells.map(()=>({}))
 function pool(kind,rarity,type,rows){
  // Keep the order stable within the current save format.
@@ -438,7 +443,7 @@ const lessons=[
   ['Delay and discard','Prepare the next turn or shed a gene to protect yourself.',['Arc Lamp','Shed Light','Solar Wind']],
   ['Draw','Prepare a larger hand.',['Dark Phase','Sundial','Second Sunrise']],
   ['Light thresholds','Unlock stronger effects by building Light.',['Light Cycle','Refract Light','Halo']],
-  ['Light generation','Build Light on reshuffles and convert it into Guard and draws.',['Sun cup','Sunfleck','Green mirror']],
+  ['Light generation','Build Light and gain Guard from deliberate discards.',['Sun cup','Sunfleck','Fractal Membrane']],
   ['Retain','Wait for enough Light or energy before playing a gene.',['Cold Storage','Glide','Polar Split']],
   ['Flurries','Turn Light and damage bonuses into stronger repeated hits.',['Refraction','Dawn Spiral','Radiant Spine']],
   ['Light reserves','Spend or store Light for damage and Guard.',['Battery','Heat Sink','Bent Beam']],
@@ -482,7 +487,7 @@ const rareStart=-5,upgradeRates=[0,22.5,45,67.5]
 const shopSlots=['Attack','Attack','Attack','Skill','Skill','Power']
 function adaptedGene(id){
  if(!canUpgrade(id))return id
- return has(upgradeTraits[genes[id].type])?id+upgradeOffset:id
+ return has(upgradeTraits[geneOf(id).type])?id+upgradeOffset:id
 }
 const hasRare=ids=>ids.some(id=>geneOf(id).tier===tiers[2])
 function rewardOdds(rank,meter,type=null,depth=S?.depth||0){
@@ -494,12 +499,12 @@ function rewardOdds(rank,meter,type=null,depth=S?.depth||0){
 function geneChoices(rank,slot=null,exclude=[]){
  const shop=rank==='Shop',combat=!shop&&rank!=='Archive',ids=[]
  const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&!g.effects.starter&&!g.effects.generated)
- for(const type of Array.isArray(slot)?slot:shop?(slot?[slot]:shopSlots):[null,null,null]){
+ for(const type of Array.isArray(slot)?slot:shop?(slot?[slot]:shopSlots):Array(rank==='Boss'&&traitRules().deepArchive?4:3).fill(null)){
   const [c,u]=rewardOdds(rank,S.rareMeter),roll=rollRun()*100
   const rolled=roll<c?0:roll<c+u?1:2
   const valid=pool.filter(g=>(!type||g.type===type)&&!ids.includes(g.id)&&!exclude.includes(g.id)&&
     (!['Hunt','Elite'].includes(rank)||g.type!=='Power'||!ids.some(id=>genes[id].type==='Power')))
-  const options=[rolled,1,2,0].map(i=>valid.filter(g=>g.tier===tiers[i])).find(list=>list.length)
+  const options=(rank==='Boss'?[2]:[rolled,1,2,0]).map(i=>valid.filter(g=>g.tier===tiers[i])).find(list=>list.length)
   if(!options)continue
   const gene=options[Math.floor(rollRun()*options.length)]
   ids.push(gene.id)
@@ -606,7 +611,15 @@ function directDamage(c,foe){
  return outgoing(c.rawHit*(c.infectedDouble&&foe.toxin?2:1)+(foe.exposed||0)+(foe.weak?S.rules.huntWeak||0:0))
 }
 function card(id,live=false,repeat=null){
- if(contaminant(id)||curseOf(id))return geneOf(id)
+ if(contaminant(id)||curseOf(id)){
+  const g=geneOf(id)
+  if(remembered(id))return {...g,innate:true,retain:true,text:'Innate. Retain. '+g.text,description:'Innate. Retain. '+g.description}
+  if(live&&g.pollution<4&&S.rules.microfilter){
+   const text='Exhaust.'+(g.pollution===3?' If held at turn end, take 2 damage.':g.pollution===1?' Also Exhausts at turn end.':'')
+   return {...g,cost:0,filtered:true,once:true,text,description:text}
+  }
+  return g
+ }
  const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
  const pick=v=>Array.isArray(v)?v[u]:v
  const c={id:gene.id,name:gene.name+(u?'+':''),type:gene.type,tier:gene.tier,kind:k,
@@ -615,11 +628,13 @@ function card(id,live=false,repeat=null){
  c.target=c.area||(c.mist&&!c.hit&&!c.double)||c.doubleAll?'all':
   c.seed||c.hit||c.pulse||c.strip||c.weak||c.expose||c.sap||c.spreadHost||k===2&&(c.add||c.double)?'enemy':'self'
  c.model=c.rule?[5,6,4][k]:c.hits>1||c.area?3:c.block?1:c.hit?[0,6,4][k]:c.add?[5,6,4][k]:2
+ if(remembered(id))c.innate=c.retain=c.memory=true
  if(c.net)c.cost-=netDiscount(id)
  const bonus=c.by||c.guardBy
  if(live){
   c.printed={...c}
   if(infuseCost(c))c.lightAvailable=S.power
+  if(c.type==='Power'&&S.rules.bud&&!S.budUsed)c.cost=0
   if(c.type==='Attack'&&S.freeAttack)c.cost=0
   if(c.repeatPoison&&target().toxin)c.hits++
   if(c.genome)c.hit+=c.genome*S.deck.filter(id=>{const e=geneOf(id).effects;return e.add||e.mist||e.onHit||e.clean||e.seed||e.double||e.doubleAll||e.spreadHost||['incubate','wall','mistTurn','cycleMist','deathMist','firstToxin'].includes(e.rule)}).length
@@ -730,7 +745,8 @@ function infuseText(c,markup,resolved){
  }
  parts.push(line)
  if(base.once&&!base.rule)parts.push('Exhaust')
- if(base.retain)parts.push('Retain')
+ if(base.memory)parts.unshift('Innate','Retain')
+ else if(base.retain)parts.push('Retain')
  return parts.join('. ')+'.'
 }
 function geneText(c,resolved=false,markup=false){
@@ -793,10 +809,11 @@ function geneText(c,resolved=false,markup=false){
  if(c.rule)text.push(powerTexts[c.rule](c.amount,stat).slice(0,-1))
  if(c.afterLight)text.push('Gain '+c.afterLight+' Light')
 
- if(c.innate)text.unshift('Innate')
+ if(c.memory)text.unshift('Innate','Retain')
+ else if(c.innate)text.unshift('Innate')
  if(c.once&&!c.rule)text.push('Exhaust')
  if(c.ethereal)text.push('Ethereal')
- if(c.retain)text.push('Retain')
+ if(c.retain&&!c.memory)text.push('Retain')
  if(!resolved&&!c.boosted&&!c.scaled){
   if(bonus&&!c.perExhaust)text.push('+'+bonuses[bonus][0])
   if(c.scale)text.push('+'+c.scale+' per '+stat)

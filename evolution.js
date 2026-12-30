@@ -29,7 +29,7 @@ addTraits(null,0,[
 ])
 addTraits(null,1,[
  ['Hunting eyes','Hits on weakened prey deal +3 damage.',{huntWeak:3}],
- ['Contractile ring','Carry up to 1 unused energy into the next turn.',{reserve:1}],
+ ['Contractile Ring','Carry up to 1 unused energy into the next turn.',{reserve:1}],
  ['Blood sieve','Heal 2 HP per kill.',{killHeal:2}],
  ['Symmetric fins','Flurries hit one more time.',{mouths:1}],
  ['Vacuole lens','20% off all shop prices. Replace purchased merchandise in the same slot.',{}],
@@ -67,7 +67,7 @@ addTraits(1,0,[
  ['Slow lens','Delayed attacks deal 5 more damage.',{delayBoost:5}]
 ])
 addTraits(1,1,[
- ['Green mirror','Draw 1 extra gene per 4 Light each turn.',{prism:1}],
+ ['Fractal Membrane','The first time you deliberately discard a gene each turn, gain 5 Guard.',{fractal:5}],
  ['Dusk prism','At 6+ Light, hits deal 3 more damage.',{rayBoost:3}]
 ])
 addTraits(1,2,[['Heliostat','Deal 1 damage per Light to all prey each turn.',{lightPulse:1}]])
@@ -144,6 +144,29 @@ const pearlCache=traits.length
 addTraits(null,3,[['Pearl Cache','Upon pickup, gain 5 card rewards',{}]])
 const venomHelix=traits.length
 addTraits(null,1,[['Venom Helix','Whenever you play a gene that applies a debuff, add 1 additional stack.',{}]])
+// Keep legacy numeric slots intact, including Contractile Ring and Green Mirror.
+const ringId=traitInfo.findIndex(t=>t.rules.reserve)
+traitInfo[ringId].tier=3
+addTraits(null,3,[
+ ['Salvage Rights','Exchange a gene reward for 5 DNA instead of drafting.',{salvage:5}],
+ ['Silt Sieve','The first time you Exhaust a gene each turn, draw 1.',{sieve:1}],
+ ['Microfilter','Play unplayable Contaminations for 0 energy to Exhaust them. Held effects still apply.',{microfilter:1}],
+ ['Symbiotic Bud','The first Power you play each combat costs 0 energy.',{bud:1}],
+ ['Cracked Carapace','The first enemy attack to break your Guard each turn grants 2 Impulse.',{carapaceBreak:2}],
+ ['Prismatic Lens','Draw 1 on your first Attack, first Skill and first Power each combat.',{prismatic:1}],
+ ['Emergency Cyst','The first enemy attack each combat with at least 15 damage past Guard deals 8 less. Counts all hits together.',{cyst:8}],
+ ['Dormant Egg','At the start of turn 5, gain 2 energy and draw 2.',{egg:2}],
+ ['Reef Compass','Heal 6 HP when arriving at a Thermal Spring.',{compass:6}],
+ ['Fracture Cilia','When an Attack breaks prey Guard, apply 3 Expose to that prey.',{fracture:3}],
+ ['Memory Pearl','Choose one gene in your genome. It permanently gains Innate and Retain.',{memoryPearl:1}],
+ ['Vacant Shell','Before the opening draw, Exhaust one random Basic Strike or Defend for this combat.',{vacant:1}],
+ ['Prism Lattice','Draw 2 extra genes on the first reshuffle each combat.',{lattice:2}],
+ ['Deep Archive','Boss gene rewards offer four distinct Rare genes.',{deepArchive:1}],
+ ['Reactive Membrane','The first time a prey debuffs you each turn, apply 2 Weak to it.',{reactive:2}],
+ ['Spore Furnace','The first time you Exhaust a Contamination each turn, apply 3 Toxin to all prey.',{sporeFurnace:3}],
+ ['Bounty Marker','Start every Elite fight with 2 Strength. Earn 20 extra DNA for each Elite victory.',{bounty:1}]
+])
+const memoryPearl=traitInfo.findIndex(t=>t.rules.memoryPearl)
 const traitGrade=t=>t===3?'Shop exclusive':tiers[t].name
 const origins=[
  ['Contractile core','Gain 1 Mass at the start of each turn.','Gain 2 Mass at the start of each turn.','<path d="M4 11Q2 2 12 6T24 12Q29 19 20 22T7 22Q1 20 4 11Z" fill="#58cbbc"/><circle cx="13" cy="14" r="5" fill="#133856"/>'],
@@ -348,7 +371,31 @@ function adaptationDetails(i){
  const [name,text]=traits[i]
  return i===8&&S.phase==='fight'?[name,text+' Progress '+(S.chloroplast||0)+'/10.']:traits[i]
 }
+// Same silhouettes in the store, Guide and combat strip.
+const shopMarks={
+ salvage:'M14 3v14m-5-5 5 5 5-5M4 15v8h20v-8M4 15h4m12 0h4',
+ sieve:'M3 6h22l-5 12H8ZM9 6l2 12m8-12-2 12M6 11h16M14 21v4',
+ microfilter:'M3 4h22L17 14v8l-6 3V14ZM7 8h14M11 12h6',
+ bud:'M14 25V13M14 20Q1 20 3 7Q14 7 14 20M14 20Q27 20 25 7Q14 7 14 20M14 13Q6 7 14 2Q22 7 14 13',
+ carapaceBreak:'M14 3 24 7V13Q23 21 14 25Q4 21 4 13V7ZM15 4l-4 8 6 1-6 9',
+ prismatic:'M14 3 26 23H2ZM3 15l9-2 11 5M12 13l7 1M12 13l5-3',
+ cyst:'M14 2Q28 9 24 19Q21 26 14 26Q7 26 4 19Q0 9 14 2ZM12 9h4v4h4v4h-4v4h-4v-4H8v-4h4Z',
+ egg:'M14 2C7 2 2 17 7 23Q14 29 21 23C26 17 21 2 14 2ZM6 14l5-3 4 4 6-5',
+ compass:'M14 2a12 12 0 1 0 .01 0M20 7l-4 9-9 5 5-10Z',
+ fracture:'M4 24Q16 20 15 4M9 22 4 13m9 5-4-10m7 2 5-6m-7 12 10-5m-13 9 12-2',
+ memoryPearl:'M14 3a11 11 0 1 0 .01 0M8 13Q9 7 15 7M14 13l3 3 4-3-4 7Z',
+ vacant:'M14 25 3 12Q3 3 14 3Q25 3 25 12ZM14 24V4m0 20L8 6m6 18 6-18',
+ lattice:'M14 2 26 14 14 26 2 14ZM8 8l12 12M20 8 8 20M14 2v24M2 14h24',
+ deepArchive:'M3 5h9v8H3ZM16 5h9v8h-9ZM3 16h9v8H3ZM16 16h9v8h-9Z',
+ reactive:'M14 3 24 7V13Q23 21 14 25Q4 21 4 13V7ZM9 15l5-6 5 6m-5-6v10',
+ sporeFurnace:'M14 2Q13 11 6 10Q0 23 14 26Q28 23 22 10Q19 10 14 2ZM14 14Q6 23 14 24Q22 23 14 14Z',
+ bounty:'M14 2l4 6 7 2-5 6v8l-6-3-6 3v-8l-5-6 7-2ZM14 10l3 4-3 3-3-3Z',
+ reserve:'M14 3a11 11 0 1 0 .01 0M14 8a6 6 0 1 0 .01 0M3 14h5m12 0h5',
+ fractal:'M14 2 25 22H3ZM14 22 8 12h12ZM8 12l6-2 6 2M5 18h6m6 0h6'
+}
 function traitIcon(key){
+ const mark=shopMarks[Object.keys(traitInfo[key]?.rules||{})[0]]
+ if(mark)return '<svg viewBox="0 0 28 28" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" aria-hidden="true"><path d="'+mark+'"/></svg>'
  const boss=typeof key==='string'
    const i=boss?Object.keys(bossAdaptations).indexOf(key):key
    const lobes=3+i%5
@@ -429,6 +476,11 @@ function moveStrip(dir){
  const track=$('.perk-strip section')
  track.scrollLeft+=dir*track.clientWidth
  stripOffset=track.scrollLeft
+}
+// One-off rewards and arrivals render a new scene outside the combat journal.
+function glowRule(name){
+ const slot=acquisitionOrder().findIndex(k=>traitInfo[k]?.rules[name])
+ if(slot>=0)glowTrait(slot,()=>{})
 }
 function glowTrait(index,done){
  const icon=$('.perk-strip [data-slot="'+index+'"]')
@@ -654,12 +706,7 @@ const exclusiveChance=.5
 function stockTrait(exclude,slot){
  if(slot===2){
   const pool=traitInfo.flatMap(({tier,kind},id)=>tier===3&&(kind==null||kind===S.kind)&&!has(id)&&!exclude.includes(id)?[id]:[])
-  // Reserve at least 20 equal exclusive tickets. Vacancies fall through.
-  const ticket=rollRun()
-  if(ticket<exclusiveChance&&pool.length){
-   const i=Math.floor(rollRun()*Math.max(20,pool.length))
-   if(i<pool.length)return pool[i]
-  }
+  if(rollRun()<exclusiveChance&&pool.length)return pool[Math.floor(rollRun()*pool.length)]
  }
  return availableTraits().some(i=>!exclude.includes(i))?adaptationChoices(false,null,rollRun,exclude)[0]:null
 }
@@ -681,11 +728,41 @@ function priceOf(kind,index,original=false){
  const n=kind==='genes'?genePrices[tiers.indexOf(genes[base(id)].tier)]:S.shop.prices?.[kind][index]??legacyVesiclePrice
  return shopPrice(n,!original&&kind==='genes'&&S.shop.sale===index)
 }
-function purchase(kind,index){
+// No money or stock moves until the instance choice is confirmed.
+function chooseMemory(i){
+ const m=S.shop?.memory
+ if(!m||S.phase!=='shop'||!memoryEligible(S.deck[i]))return
+ m.gene=i;save();memoryPicker()
+}
+function cancelMemory(){
+ if(S?.phase==='shop'&&S.shop.memory){delete S.shop.memory;save()}
+}
+function memoryPicker(){
+ const {slot,gene}=S.shop.memory
+ const selected=gene!=null
+ const body=selected?'<p>Gene '+(gene+1)+' · '+priceOf('traits',slot)+' DNA · '+(S.dna-priceOf('traits',slot))+' DNA left</p><div class="grid">'+face(S.deck[gene]+memoryOffset)+'</div>'+
+  btn('Confirm purchase',"purchase('traits',"+slot+","+gene+")",'gold')+btn('Choose another','delete S.shop.memory.gene;save();memoryPicker()'):
+  '<p>Choose one gene to keep Innate and Retain. You will pay on confirmation.</p><div class="grid">'+S.deck.map((id,i)=>memoryEligible(id)?face(id,'chooseMemory('+i+')'):'').join('')+'</div>'
+ popup('Memory Pearl',body+btn('Cancel','closeBox()'))
+ $('#modal').oncancel=cancelMemory
+}
+function purchase(kind,index,instance){
  if(S.phase!=='shop'||busy||S.shop.drafts)return
  const shop=S.shop,id=shop[kind][index],price=priceOf(kind,index)
  if(id==null||S.dna<price)return
+ if(shop.memory&&(kind!=='traits'||index!==shop.memory.slot||id!==memoryPearl))return
+ if(kind==='traits'&&id===memoryPearl){
+  if(has(id)||!S.deck.some(memoryEligible))return
+  if(instance==null){
+   shop.memory={slot:index};save();memoryPicker();return
+  }
+  if(shop.memory?.gene!==instance||!memoryEligible(S.deck[instance]))return
+  S.deck[instance]+=memoryOffset
+  delete shop.memory
+  closeBox()
+ }
  if(kind==='fluids'&&S.bag.length>=capacity())return inventory()
+ const sale=kind==='genes'&&shop.sale===index
  S.dna-=price
  if(kind==='genes'){
   S.deck.push(adaptedGene(id))
@@ -706,6 +783,27 @@ function purchase(kind,index){
   shop.drafts=Array.from({length:5},()=>geneChoices('Shop',[null,null,null]).map(adaptedGene))
  }
  sound('buy');render()
+ if(kind==='traits'&&id===memoryPearl)glowRule('memoryPearl')
+ if(sale&&document.createElement)saleGreeting(index,replacement!=null)
+}
+function saleGreeting(index,restocked){
+ const till=$('.till')
+ if(!till)return
+ const bubble=document.createElement('aside')
+ bubble.className='sale-quip'
+ bubble.setAttribute('role','status')
+ bubble.innerHTML=crabArt+'<span>I only pinch the prices.</span>'
+ till.append(bubble)
+ const duration=fast?2400:3400
+ if(!quietMotion()){
+  const hidden={transform:'translateX(-110%)'},peek={transform:'translateX(0)'}
+  bubble.animate([hidden,{...peek,offset:.14},{...peek,offset:.84},hidden],{duration,easing:'ease-in-out',fill:'forwards'})
+  if(restocked){
+   const card=document.querySelectorAll('.stock')[index]?.querySelector('.card')
+   card?.animate([{opacity:.68,translate:'0 -5px',filter:'brightness(1.25)'},{opacity:1,translate:'0 0',filter:'none'}],{duration:duration*.25,delay:duration*.75,fill:'backwards'})
+  }
+ }
+ setTimeout(()=>bubble.remove(),duration)
 }
 const crabArt=`<svg viewBox="0 0 112 74" aria-hidden="true" stroke="#fcb28b" stroke-width="3" stroke-linecap="round">
  <path d="M49 42L26 30M63 42L86 30M38 49L21 45L10 53M74 49L91 45L102 53M37 55L23 56L16 66M75 55L89 56L96 66M44 57L33 63L30 70M68 57L79 63L82 70" fill="none"/>
@@ -742,10 +840,18 @@ function inspectStock(kind,i){
  const gene=kind==='genes'?card(adaptedGene(id)):null
  const [name,desc]=gene?[gene.name,gene.text]:(kind==='traits'?traits:vesicles)[id]
  const price=priceOf(kind,i),full=kind==='fluids'&&S.bag.length>=capacity()
+ const unavailable=kind==='traits'&&id===memoryPearl&&!S.deck.some(memoryEligible)
  popup(name,`<small>${gene?gene.type:kind==='traits'?traitLabel(id):fluidLabel(id)} · ${price} DNA · ${S.dna>=price?S.dna-price+' DNA left':'Balance '+S.dna+' DNA'}</small>
  <p>${keywordText(desc)}</p>
- <div class="journal"><button class="gold" ${S.dna<price||full?'disabled':''} onclick="if(this.closest('dialog')?.open&&S.shop.${kind}[${i}]===${id}){closeBox();purchase('${kind}',${i})}">${full?'Vesicles full':S.dna<price?'Need '+(price-S.dna)+' DNA':'Confirm'}</button>
+ <div class="journal"><button class="gold" ${S.dna<price||full||unavailable?'disabled':''} onclick="if(this.closest('dialog')?.open&&S.shop.${kind}[${i}]===${id}){closeBox();purchase('${kind}',${i})}">${unavailable?'No eligible genes':full?'Vesicles full':S.dna<price?'Need '+(price-S.dna)+' DNA':kind==='traits'&&id===memoryPearl?'Choose a gene':'Confirm'}</button>
  ${btn('Cancel','closeBox()')}</div>`)
+}
+// Closing inventory only changes the view. Only the entrance can finish this node.
+function leaveShop(fromInventory){
+ if(S.phase!=='shop'||busy||!S.shop||S.shop.memory||S.shop.drafts||!!S.shop.open!==fromInventory)return
+ if(!fromInventory)return advance()
+ S.shop.open=false
+ render()
 }
 function shopView(){
  const {genes,fluids,traits:stock=[],pruned,sale,open}=S.shop,fee=prunePrice()
@@ -768,15 +874,15 @@ function shopView(){
  const cave=Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%101}%;${i%2?'top':'bottom'}:-10%;width:${14+i%5}%;height:${17+(i*17)%28}%;transform:rotate(${i*23%60-30}deg)"></i>`).join('')
  return `<div class="grotto">${cave}</div>
  <div class="till">${has(member)?'<b>✦ VALUED MEMBER ✦</b>':'<strong>Shell Exchange</strong>'}<span>◇ ${S.dna} DNA</span>
- ${open?'':btn('Leave shop','advance()','gold')}</div>
- ${!open?`<button class="keeper" onclick="S.shop.open=true;render()">${shopkeeper()}<strong>Browse the market ›</strong></button>`:
+ ${open?'':btn('Leave Shop','leaveShop(false)','gold exit-shop')}</div>
+ ${!open?`<button class="keeper" onclick="S.shop.open=true;render()">${shopkeeper()}<strong>Browse Shop</strong></button>`:
  `<div class="market"><div class="shelves">${genes.map((id,i)=>`<div class="stock">${id==null?sold(i):face(adaptedGene(id),"inspectStock('genes',"+i+")")+buy('genes',i)+(sale===i?'<b>SALE!</b>':'')}</div>`).join('')}</div>
  <div class="countertop">
   ${soon}${soon}
   <div class="supplies">${fluids.map((id,i)=>goods('fluids',id,i)).join('')}${stock.map((id,i)=>goods('traits',id,i)).join('')}</div>
   <div class="prune-service">
    <button onclick="refine('cut',${fee})" ${serviceAllowed('cut',fee)?'':'disabled'}>${pileArt('purge')}<strong>${pruned?'Purged':'Purge'}</strong><span>${pruned?'Used':fee+' DNA'}</span></button>
-   <button class="leave-shop" onclick="advance()"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26Q6 7 37 11L30 3M37 11L27 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Leave Shop</button>
+   <button class="leave-shop" onclick="leaveShop(true)"><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26Q6 7 37 11L30 3M37 11L27 21" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>Leave Shop</button>
   </div>
  </div></div>`}`
 }

@@ -4,6 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.20 Alpha · 2026-12-30
+
+- The third shop slot now has a 50% chance to offer one of 20 shop exclusives, including Contractile Ring. All available exclusives have equal odds. Prices and discounts are unchanged.
+- Memory Pearl gives one copy of a gene Innate and Retain. Deep Archive expands boss gene rewards to four choices. Microfilter makes unplayable Contaminations cost 0 to Exhaust.
+- Discover new ways to benefit from Guard breaks, Exhaust, reshuffles and Elite fights. Euglena’s Fractal Membrane replaces Green Mirror and grants 5 Guard on your first deliberate discard each turn.
+- Skip still keeps your offer. Sugar Capsule and Salvage Rights let you trade just that offer for 7 HP or 5 DNA, including individual Pearl Cache drafts.
+- Leave Shop returns you to the crab. Browse Shop keeps the same inventory. Choose Leave Shop again at the entrance to open the map.
+- The crab has something to say when you buy the sale gene, even if Vacuole Lens restocks it immediately.
+
 ## v0.7.19 Alpha · 2026-12-30
 
 - Each floor has four opening and ten later encounters drawn without replacement. All 44 ordinary and elite species have individual abilities. Read the next move above each prey and inspect its signature below HP.

@@ -427,6 +427,10 @@ function arrive(node){
  if(type==='treasure')return treasure()
  S.challenger=node.challenger
  S.phase=type
+ const compass=type==='camp'&&S.compassNode!==S.n&&traitRules().compass
+ const recovering=compass&&S.hp<S.max
+ if(compass)S.compassNode=S.n
+ if(recovering)heal(compass)
  if(type==='rare')return rareDiscovery()
  if(type==='find')return enterEvent(node)
  if(type==='shop'){
@@ -434,6 +438,7 @@ function arrive(node){
   S.shop=newShop()
  }
  sound('enter');render()
+ if(recovering)glowRule('compass')
 }
 function mapView(){
  const options=S.waters[S.n-1].filter(openRoute)

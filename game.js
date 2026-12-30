@@ -383,7 +383,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.19</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.20</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -427,6 +427,11 @@ function restoreProtection(run){
    run.rules[rule]=(run.rules[rule]||0)+amount
   }
   run.lightRevision=1
+ }
+ // Green Mirror and Fractal Membrane occupy the same saved slot.
+ if(run.phase==='fight'&&run.kind===1&&run.traits.some(i=>traitInfo[i]?.rules.fractal)){
+  run.rules.fractal=5
+  delete run.rules.prism
  }
 }
 function resume(){
@@ -484,7 +489,9 @@ function begin(confirmed=false){
  S.waters=buildMap(S)
  preview=null;render()
 }
-const battleDefaults=()=>({freeAttack:0,expiredExhaust:0,staticDraw:0,corroded:0,scorched:0,sunder:0,lightRevision:1,delays:[],lightSpent:false,largeSpend:false,impulse:0,chloroplast:0,reserved:0,nextEnergy:0,nextDraw:0,nextGuard:0,delay:0,
+const battleDefaults=()=>({
+ sieveTurn:0,furnaceTurn:0,reactiveTurn:0,crackedTurn:0,fractalTurn:0,
+ lensTypes:0,cystUsed:false,latticeUsed:false,budUsed:false,freeAttack:0,expiredExhaust:0,staticDraw:0,corroded:0,scorched:0,sunder:0,lightRevision:1,delays:[],lightSpent:false,largeSpend:false,impulse:0,chloroplast:0,reserved:0,nextEnergy:0,nextDraw:0,nextGuard:0,delay:0,
  log:[],fray:0,brittleTurn:0,lethargyTurn:0,used:0,struck:false,banished:[],rules:{},note:''})
 const alive=()=>S.group.filter(e=>e.eh>0),target=()=>S.group[S.target]
 // Keep formation scaling fixed after a kill. A returning boss fights at elite strength.
@@ -613,7 +620,7 @@ function take(n){
   if(!S.pile.length&&S.spent.length){
    S.pile=shuffle(S.spent);S.spent=[]
    const first=!S.reshuffled;S.reshuffled=true
-   trigger({cycle:onEffect(gainGuard),cycleMist:onEffect(mist),reshuffleMass:onEffect(gainStacks,first),cycleLight:onEffect(gainStacks,first)})
+   trigger({lattice:onEffect(extra=>{S.latticeUsed=true;n+=extra},!S.latticeUsed),cycle:onEffect(gainGuard),cycleMist:onEffect(mist),reshuffleMass:onEffect(gainStacks,first),cycleLight:onEffect(gainStacks,first)})
   }
   if(!S.pile.length)break
   const id=S.pile.pop()
@@ -700,6 +707,16 @@ function draw(energyLoss=0,drawLoss=0){
  let blast=0,extra=0,cards=0
  const energy=n=>extra+=n,drawMore=n=>cards+=n,second=S.turn===2,third=S.turn===3
  trigger({
+  egg:onEffect(n=>{energy(n);drawMore(n)},S.turn===5),
+  bounty:onEffect(()=>{r.strength=(r.strength||0)+2;emit('Strength',2)},first&&S.rank==='Elite'),
+  vacant:(n,mark)=>{
+   if(!first)return
+   const choices=S.pile.flatMap((id,i)=>['main','shield'].includes(geneOf(id).effects.starter)?[i]:[])
+   if(!choices.length)return
+   mark()
+   const [id]=S.pile.splice(choices[Math.floor(rollRun()*choices.length)],1)
+   S.banished.push(id);emit('Exhaust '+card(id).name,1);onExhaust(id)
+  },
   startStacks:onEffect(gainStacks,first),startGuard:onEffect(gainGuard,first),
   apexGuard:onEffect(gainGuard,first&&S.rank!=='Hunt'),crowdGuard:onEffect(gainGuard,first&&alive().length>1),
   regen:onEffect(gainStacks),impulseTurn:onEffect(changeImpulse),
@@ -714,7 +731,6 @@ function draw(energyLoss=0,drawLoss=0){
   secondDraw:onEffect(drawMore,second),thirdDraw:onEffect(drawMore,third),
   prismEye:n=>{if(S.power>=4)cards+=n},
   midnight:n=>{if(spendLight(2)){blastAll(n,'Midnight Sun');gainGuard(n)}},
-  prism:(n,mark)=>{if(S.power>=4){mark();cards+=n*Math.floor(S.power/4)}},
   spawnTurn:onEffect(n=>createCards(spineId,n))
  })
  if(blast)blastAll(blast,'Heliostat')
@@ -785,11 +801,15 @@ function applyLoss(foe,n,kind,details={}){
 function loseHP(n,kind='Lose HP'){
  return applyLoss(null,n,kind,kind==='Toxin tick'?{stacks:S.playerToxin-1}:{})
 }
-function damageHit(foe,damage,source,pierce=false,bypass=0){
+function damageHit(foe,damage,source,pierce=false,bypass=0,attack=false){
  const entity=foe||S,before=entity.guard
  if(!pierce)entity.guard-=Math.min(before,Math.max(0,damage-bypass))
  const loss=applyLoss(foe,damage-(before-entity.guard),null)
  impact(damage,before,entity.guard,loss,foe,source)
+ if(attack&&before&&!entity.guard){
+  if(foe&&foe.eh)trigger({fracture:onEffect(n=>{foe.exposed=(foe.exposed||0)+n;emit('Expose',n,foe)})})
+  if(!foe)trigger({carapaceBreak:onEffect(n=>{S.crackedTurn=S.turn;changeImpulse(n)},S.crackedTurn!==S.turn)})
+ }
  if(foe?.id===11&&!foe.guard)foe.reflect=0
  if(foe&&loss)wounded(foe,foe.eh+loss)
  return loss
@@ -813,13 +833,13 @@ function wounded(e,before){
  if(e.id===21){e.tun=1;e.guard=0;e.extraHits=1}
  if(e.id===47){e.tun=1;boost(e,3)}
 }
-function hurt(damage,attacker,pierce=false){
- return damageHit(null,damage,attacker?'prey '+S.group.indexOf(attacker):playing?.id??'self',pierce)
+function hurt(damage,attacker,pierce=false,attack=false){
+ return damageHit(null,damage,attacker?'prey '+S.group.indexOf(attacker):playing?.id??'self',pierce,0,attack)
 }
 const guardGain=n=>S.turn===S.brittleTurn?Math.floor(n*67/100):Math.floor(n)
 const outgoing=n=>Math.max(0,Math.floor(S.turn===S.lethargyTurn?n*67/100:n)-(S.playerWeak||0))
 function gainGuard(n){S.guard+=guardGain(n);emit('Guard',guardGain(n))}
-const heldCount=id=>S.hand.reduce((count,g)=>count+Number(g===id),0)
+const heldCount=id=>S.hand.reduce((count,g)=>count+Number(g%memoryOffset===id),0)
 const playLimit=()=>S.hand.includes(curse.limit)&&S.used>=3
 // Each encounter can have one contaminator. A separate deterministic stream
 // keeps intent planning independent from draw, targeting and preview RNG.
@@ -931,7 +951,7 @@ function logEntry(text){
  if(S.log.length>60)S.log.shift()
 }
 function blocked(c,ignoreEnergy=false){
- if(c.pollution&&c.pollution<4)return 'Unplayable Contamination'
+ if(c.pollution&&c.pollution<4&&!c.filtered)return 'Unplayable Contamination'
  if(c.purgeHand&&S.hand.length<2)return 'Need another gene'
  if(c.type==='Curse'&&c.id!==curse.rupture)return 'Unplayable curse'
  if(S.used>=60)return "Turn play limit"
@@ -978,10 +998,29 @@ function* discardRequired(count,depth){
   }
  }
 }
+function onExhaust(id,cleanup=false){
+ if(!S.rules.sieve&&!S.rules.sporeFurnace)return 0
+ let drawn=0
+ trigger({
+  sieve:onEffect(n=>{
+   S.sieveTurn=S.turn
+   // A cleanup draw belongs in the incoming hand, never in the outgoing discard.
+   if(cleanup){S.nextDraw+=n;emit('Next draw',n)}else drawn=take(n)
+  },S.sieveTurn!==S.turn),
+  sporeFurnace:onEffect(n=>{S.furnaceTurn=S.turn;mist(n)},!!contaminant(id)&&S.furnaceTurn!==S.turn)
+ })
+ return drawn
+}
+const expiresHeld=id=>id===corruption||id===970||contaminant(id)?.once||id===curse.husk||id===curse.ballast||card(id).ethereal
+function onDiscard(){
+ if(!S.rules.fractal)return
+ trigger({fractal:onEffect(n=>{S.fractalTurn=S.turn;gainGuard(n)},S.fractalTurn!==S.turn)})
+}
 function* dispose(i,burn,depth){
  const id=S.hand[i],c=card(id,true)
  if(!burn&&c.auto&&S.power>=c.auto&&depth<8&&!blocked(c,true)&&S.hp&&alive().length){
    emit('Discard '+c.name,1,null,{discarded:id})
+   onDiscard()
    yield* resolveSteps(i,c,true,depth+1)
    return
  }
@@ -989,6 +1028,8 @@ function* dispose(i,burn,depth){
  const paid=!burn&&(c.refund||c.redraw)
  ;(burn||paid?S.banished:S.spent).push(id)
  emit((burn||paid?'Exhaust ':'Discard ')+c.name,1,null,{transfer:id})
+ if(!burn)onDiscard()
+ if(burn||paid)onExhaust(id)
  if(paid&&c.refund){S.energy+=c.refund;emit('Energy',c.refund)}
  if(paid&&c.redraw)take(c.redraw)
 }
@@ -1016,6 +1057,13 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
  for(const slot of new Set(c.modifiers))emit('Adaptation',1,null,{slot})
  if(!repeat)removeHand(i)
  S.used++
+ const typeBit=({Attack:1,Skill:2,Power:4})[c.type]
+ const firstType=!!typeBit&&!(S.lensTypes&typeBit)
+ if(typeBit)S.lensTypes|=typeBit
+ if(c.filtered||c.type==='Power'&&r.bud)trigger({
+  bud:onEffect(()=>{S.budUsed=true},c.type==='Power'&&!S.budUsed),
+  microfilter:onEffect(()=>{},!!c.filtered)
+ })
  if(!automatic&&c.type==='Attack'&&S.freeAttack)S.freeAttack--
  if(c.coil){S.freeAttack++;emit('Free Attack',1)}
  if(c.reducedDraw)S.staticDraw=0
@@ -1072,7 +1120,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
     const bend=targets.indexOf(foe)
     if(c.bend&&bend&&!j)emit('Refraction',bend,foe,{fromIndex:S.group.indexOf(targets[bend-1])})
     const damage=directDamage(c.bend?{...c,rawHit:Math.floor(c.rawHit/2**bend)}:c,foe)
-    const loss=damageHit(foe,damage,id,c.pierce,r.corrosion||0)
+    const loss=damageHit(foe,damage,id,c.pierce,r.corrosion||0,c.type==='Attack')
     if(loss&&c.type==='Attack'){unblocked=true;attackReaction(foe)}
     if(c.onHit&&loss){
      if(!unblockedBonus&&has(venomHelix))emit('Adaptation',1,null,{slot:acquisitionOrder().indexOf(venomHelix)})
@@ -1108,6 +1156,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
   // Post-play triggers follow confirmed hits and costs. A Power being
   // installed cannot react to its own play.
   trigger({
+   prismatic:onEffect(extraDraw,firstType),
    firstMass:onEffect(gainStacks,firstAttack),firstToxin:onEffect(gainStacks,firstAttack),
    firstSkillLight:onEffect(gainStacks,firstSkill),thirdMass:onEffect(gainStacks,third),
    aurora:onEffect(gainStacks,S.used===3),thirdGuard:onEffect(gainGuard,third),
@@ -1167,15 +1216,17 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
   for(let j=0;j<Math.min(copies,8)&&host.eh>0;j++)yield* repeatPlay(id,c,depth)
  }
  if(!repeat){
-  const result=c.net?(upgraded(id)?1000:0)+900+Math.min(3,netDiscount(id)+1):id
+  const result=c.net?id-id%upgradeOffset+900+Math.min(3,netDiscount(id)+1):id
   ;(c.once?S.banished:S.spent).push(result)
  }
  if(repeat)emit('Repeat resolved',1)
  else emit(c.rule?'Active power':c.once?'Exhaust':'Discard',1)
+ if(!repeat&&c.once&&!c.rule)drawn+=onExhaust(id)
  playing=parent
  // Report grants separately from costs and reflected damage. The view is
  // ephemeral so reading a card can never change its effects on the next play.
- const view=c.printed?{...c,block:c.block+S.guard-guardBefore+pain,energy:S.energy-energyBefore,draw:drawn}:c
+ const view=c.printed?{...c,block:c.block+S.guard-guardBefore+pain,energy:S.energy-energyBefore,draw:drawn}:
+  c.pollution&&drawn?{...c,draw:drawn,text:c.text+' Draw '+drawn+'.'}:c
  if(c.add&&!c.double&&!c.mist&&S.power>stackBefore)view.stackValue=S.power-stackBefore
  return {c,hits,view}
 }
@@ -1602,9 +1653,15 @@ function volley(){
   if(id===curse.crowding)loseHP(S.hand.length)
   if(id===972||id===curse.barbs)hurt(2)
   if(id===977)hurt(5)
-  if(id===curse.rupture)hurt(7)
+  if(base(id)===curse.rupture)hurt(7)
  }
  if(!S.hp)return {moves,drain,slow}
+ // Resolve held Exhaust hooks after held penalties, before prey act. The
+ // actual pile transfers follow the animation, without firing a second time.
+ if(S.rules.sieve||S.rules.sporeFurnace){
+  for(const id of S.hand)if(expiresHeld(id))onExhaust(id,true)
+  if([S.pile,S.spent,S.incomingCards].some(p=>p?.includes(rinse)))onExhaust(rinse,true)
+ }
  let previousAction=false
  for(const e of alive()){
   const start=journal?.length
@@ -1632,16 +1689,24 @@ function volley(){
    const before=S.guard;S.guard=Math.max(0,S.guard-(val||before))
    emit('Guard removed',before-S.guard,null,{guardBefore:before,guardAfter:S.guard})
   }
-  let hit=0
+  const strike=damage?damage+exposed:0
+  let hit=0,shield=0
+  if(S.hp&&!S.cystUsed&&strike*hits-(move.pierce?0:S.guard)>=15){
+   trigger({cyst:onEffect(n=>{S.cystUsed=true;shield=n})})
+  }
   for(let j=0;j<hits&&damage&&S.hp>0;j++){
-   const loss=hurt(damage+exposed,e,move.pierce)
+   const through=Math.max(0,strike-(move.pierce?0:S.guard))
+   const saved=Math.min(through,shield)
+   shield-=saved
+   const loss=hurt(strike-saved,e,move.pierce,true)
+   if(saved)emit('Prevented',saved)
    hit+=loss
-   if(!loss&&S.rules.wall)trigger({wall:onEffect(n=>infect(e,toxinAmount(n)))})
+   if(!through&&S.rules.wall)trigger({wall:onEffect(n=>infect(e,toxinAmount(n)))})
    if(loss&&e.venom){
     const source='prey '+S.group.indexOf(e)
     if(!S.exposure){S.exposure=true;emit('Venom Exposure',1,null,{source})}
     S.playerToxin+=2
-    emit('Toxin',2,null,{source,stacks:S.playerToxin})
+    emit('Toxin',2,null,{source,stacks:S.playerToxin});reactToDebuff(e)
    }
   }
   if(move.growth){e.rage+=move.growth;emit('Strength',move.growth,e)}
@@ -1662,7 +1727,10 @@ function volley(){
    e.eh=0;e.consumed=true;e.escaped=code==='escape'
    emit(name,1,e)
   }
-  if(code!=='purge')signatureAction(e,name,hit,move)
+  if(code!=='purge'){
+   if(['d','e','f','sunder'].includes(code))reactToDebuff(e)
+   signatureAction(e,name,hit,move)
+  }
   if(code==='d')slow=1
   if(code==='e')drain=1
   if(!previewing&&journal?.[start]){if(previousAction)journal[start].actionGap=true;previousAction=true}
@@ -1680,6 +1748,10 @@ function volley(){
  }
  return {moves,drain,slow}
 }
+function reactToDebuff(e){
+ if(S.rules.reactive&&e.eh&&S.reactiveTurn!==S.turn)
+  trigger({reactive:onEffect(n=>{S.reactiveTurn=S.turn;e.weak=(e.weak||0)+n;emit('Weak',n,e)})})
+}
 function signatureAction(e,name,hit,move){
  const grow=()=>{e.extraHits=(e.extraHits||0)+1;emit('Extra hit',1,e)}
  switch(e.id){
@@ -1687,23 +1759,23 @@ function signatureAction(e,name,hit,move){
  case 3:if(name==='Inflate')e.charged=(e.charged||0)+5;if(name==='Burst')e.charged=0;break
  case 36:if(name==='Crest'&&hazy())contaminate({id:970,dest:3,qty:2});break
  case 25:if(hit)contaminate({id:971,dest:2,qty:1});break
- case 6:if(name==='Whirl')S.playerWeak+=3;break
- case 9:if(S.turn>=(S.depth>=8?1:2))e.fever=true;break
+ case 6:if(name==='Whirl'){S.playerWeak+=3;reactToDebuff(e)}break
+ case 9:if(!e.fever&&S.turn>=(S.depth>=8?1:2)){e.fever=true;reactToDebuff(e)};break
  case 7:if(name==='Bud')grow();break
  case 28:if(name==='Mirror')e.mirror=2;break
- case 15:if(name==='Scald')S.scorched=2;break
+ case 15:if(name==='Scald'){S.scorched=2;reactToDebuff(e)}break
  case 12:if(move.attack){
    const n=Math.min(S.dna,5)
    S.dna-=n;e.stolen=(e.stolen||0)+n;e.thefts=(e.thefts||0)+1
    emit('DNA stolen',n)
   }break
  case 14:if(name==='Contract')e.charged=1;if(name==='Spring')e.charged=0;break
- case 41:if(name==='Sap')S.staticDraw=1;break
+ case 41:if(name==='Sap'){S.staticDraw=1;reactToDebuff(e)}break
  case 18:e.skewer=false;break
- case 19:if(name==='Latch')e.leech=3;break
+ case 19:if(name==='Latch'){e.leech=3;reactToDebuff(e)}break
  case 20:if(name==='Charge')e.charged=(e.charged||0)+(S.turn>=7?2:1);if(name==='Flash')e.charged=0;break
- case 45:if(name==='Shear')S.corroded=2;break
- case 47:if(e.tun&&name==='Strobe'&&hit)S.playerWeak+=2;break
+ case 45:if(name==='Shear'){S.corroded=2;reactToDebuff(e)}break
+ case 47:if(e.tun&&name==='Strobe'&&hit){S.playerWeak+=2;reactToDebuff(e)}break
  case 48:if(name==='Lunge')e.charged=0;break
  }
 }
@@ -1782,8 +1854,8 @@ function end(){
  const retained=[]
  const cards=motion&&document.createElement?document.querySelectorAll('.hand .card'):[]
  for(const [i,id] of S.hand.entries()){
-  const exhaust=id===corruption||id===970||contaminant(id)?.once||id===curse.husk||id===curse.ballast||card(id).ethereal
-  const pile=exhaust?S.banished:geneOf(id).effects.retain?retained:S.spent
+  const exhaust=expiresHeld(id)
+  const pile=exhaust?S.banished:card(id).retain?retained:S.spent
   pile.push(id)
   if(cards[i]&&pile!==retained)transferCard(id,exhaust?'banished':'spent',cards[i].getBoundingClientRect())
  }
@@ -1821,10 +1893,12 @@ function check(){
  S.gain=bossTrait('hunger')?0:(S.rank==='Boss'?25:S.rank!=='Hunt'?15:5+zone())+Math.floor(rollRun()*7)+5*has(12)
  S.sample=combatVesicle()
  const feeding=S.rank==='Elite'?5:3
+ const bounty=S.rank==='Elite'&&!bossTrait('hunger')&&S.rules.bounty
  S.gain=dnaDrop(S.gain)
  // Split the rolled whole-fight award into stable shares. Only fugitives forfeit theirs.
  const gross=S.gain
  S.group.forEach((e,i)=>{if(e.escaped)S.gain-=Math.floor(gross/S.group.length)+Number(i<gross%S.group.length)})
+ if(bounty)S.gain+=dnaDrop(20)
  S.food=S.rank==='Boss'||bossTrait('echo')?0:Math.min(S.max-S.hp,feeding+has(5)*4);heal(S.food)
  if(S.rank==='Boss')S.rareMeter=rareStart
  S.choices=S.n===runLength(S)&&!finalePending()?[]:geneChoices(S.rank)
@@ -1835,6 +1909,8 @@ function check(){
    busy=false
    sound(S.phase==='evolve'?'power':hasRare(S.choices)?'rare':'reward')
    render()
+   if(bounty)glowRule('bounty')
+   if(S.rank==='Boss'&&S.choices.length===4)glowRule('deepArchive')
  },!motion?0:fast?1080:2160)
 }
 // Pre-0.7.6 rewards have already credited their DNA. New ones store the
@@ -1866,21 +1942,30 @@ function claimDNA(){
  S.dna+=S.rewards.dna;S.rewards.dna=0
  sound('buy');afterReward()
 }
+function tradeGene(action){
+ const {exchange,salvage}=traitRules()
+ if(action==='exchange'&&exchange)heal(exchange)
+ else if(action==='salvage'&&salvage&&!bossTrait('hunger'))S.dna+=salvage
+ else return false
+ return true
+}
 function claimGene(i,slot=0){
  if(S.phase==='shop')return pearlReward(slot,i)
  if(S.phase!=='reward'||busy||!S.rewards?.gene)return
- if(i==='exchange'){
-  const amount=traitRules().exchange
-  if(!amount)return
-  heal(amount)
- }
- else if(Number.isInteger(i)&&S.choices[i]!=null)S.deck.push(S.choices[i])
- else return
+ if(Number.isInteger(i)&&S.choices[i]!=null)S.deck.push(S.choices[i])
+ else if(!tradeGene(i))return
  S.rewards.gene=false
  closeBox();afterReward()
+ if(typeof i==='string')glowRule(i)
 }
 function geneDraft(ids,action,title='Choose a gene',back='Skip',slot=0){
- popup(title,'<div class="hand loot reward-picks">'+ids.map((id,i)=>face(id,action(i))).join('')+'</div>'+(traitRules().exchange&&(S.phase==='reward'||S.shop?.drafts)?btn('Heal '+traitRules().exchange+' HP instead',"claimGene('exchange',"+slot+")",'exchange'):'')+btn(back,'closeBox()','skip-draft'))
+ const {exchange,salvage}=traitRules()
+ let actions=btn(back,'closeBox()','skip-draft')
+ if(S.phase==='reward'||S.shop?.drafts){
+  if(exchange)actions+=btn('Skip and heal 7',"claimGene('exchange',"+slot+")",'heal-draft')
+  if(salvage&&!bossTrait('hunger'))actions+=btn('Skip and gain 5 DNA',"claimGene('salvage',"+slot+")",'salvage-draft')
+ }
+ popup(title,'<div class="hand loot reward-picks">'+ids.map((id,i)=>face(id,action(i))).join('')+'</div><div class="draft-actions">'+actions+'</div>')
 }
 function pearlReward(slot,i){
  const drafts=S.shop?.drafts
@@ -1888,13 +1973,13 @@ function pearlReward(slot,i){
  if(slot===-1){delete S.shop.drafts;render();return}
  const ids=drafts[slot]
  if(!ids)return
- if(i===undefined)return geneDraft(ids,j=>'pearlReward('+slot+','+j+')','Choose a gene · '+(slot+1)+'/5','Back',slot)
- if(i==='exchange'&&traitRules().exchange)heal(traitRules().exchange)
- else if(Number.isInteger(i)&&ids[i]!=null)S.deck.push(ids[i])
- else return
+ if(i===undefined)return geneDraft(ids,j=>'pearlReward('+slot+','+j+')','Choose a gene · '+(slot+1)+'/5','Skip',slot)
+ if(Number.isInteger(i)&&ids[i]!=null)S.deck.push(ids[i])
+ else if(!tradeGene(i))return
  drafts[slot]=null
  if(!drafts.some(Boolean))delete S.shop.drafts
  closeBox();render()
+ if(typeof i==='string')glowRule(i)
 }
 function openReward(kind){
  if(busy||S.phase!=='reward'||!S.rewards?.[kind])return
@@ -2005,7 +2090,7 @@ function uncertainDiscard(i,c){
  return c.discardFirst&&S.hand.length>2&&S.hand.some((id,j)=>j!==i&&card(id).auto)
 }
 function handText(i,c){
- if(c.type==='Curse'||c.pollution)return c.description
+ if(c.type==='Curse'||c.pollution&&!c.filtered)return c.description
  // Use the same isolated resolution as targeting, including triggered Guard,
  // additional draws and energy refunds. Show potential grants even when short on energy.
  const view=afterQueue(i,(index,pending)=>{
@@ -2017,14 +2102,15 @@ function handText(i,c){
  return geneText(view,false,true)
 }
 function face(id,fn='',locked=0,handIndex=-1){
- let live=fn.startsWith('selectGene('),c=card(id,live),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c',Contamination:'#adf483'})[c.type]
+ const live=fn.startsWith('selectGene(')
+ let c=card(id,live||!!(contaminant(id)&&S?.phase==='fight')),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c',Contamination:'#adf483'})[c.type]
  if(live&&manual.length)c=queuedCheck(handIndex).c
  const dim=live&&(manual.length?queuedCheck(handIndex).error:blocked(c))
  const combo=live&&!dim&&(c.boosted||c.hits>1&&(S.rules.mouths||has(11)&&!S.struck)||c.hit&&(S.kind===0&&S.power||S.rules.chain&&target().toxin)||c.block&&bossTrait('tide')||c.pulse&&S.power||c.scale&&S.power)
  return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
  <b>${c.cost}</b><em class="rarity"><i aria-hidden="true">${c.tier.symbol}</i> ${c.tier.name}</em>
  <strong${upgraded(id)?' class="enhanced-name"':''}>${c.name}</strong>${artwork(c.model,id)}
- <small>${c.basic?'Basic · ':''}${c.type==='Curse'?(id===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${keywordText(live?handText(handIndex,c):c.description??c.text)}</span></button>`
+ <small>${c.basic?'Basic · ':''}${c.type==='Curse'?(base(id)===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${keywordText(live?handText(handIndex,c):c.description??c.text)}</span></button>`
 }
 function tierCounts(ids){
  const visible=ids.some(curseOf)?[...tiers,curseTier]:tiers
@@ -2289,7 +2375,7 @@ function header(){
   ${adaptationBar()}
  </header>`
 }
-function closeBox(){hideTip();if(soundtrack.preview()!==null)soundtrack.audition(null);$('#modal').close()}
+function closeBox(){cancelMemory();hideTip();if(soundtrack.preview()!==null)soundtrack.audition(null);$('#modal').close()}
 function popup(title,body){
  cancelAim();hideTip()
  const m=$('#modal')
@@ -2552,7 +2638,7 @@ function mutations(before,after,copy=false){
   if(i<0)changes.push(['Removed',id,id])
   else{
    const result=added.splice(i,1)[0]
-   changes.push([upgraded(result)?'Upgraded':'Downgraded',id,result])
+   changes.push([remembered(result)&&!remembered(id)?'Imprinted':upgraded(result)?'Upgraded':'Downgraded',id,result])
   }
  }
  for(const id of added)changes.push([copy?'Copied':'Added',id,id])
@@ -2616,7 +2702,10 @@ function render(){
  if(S.phase==='archive')ui+='<small>Rare discovery</small><h2 class="big">Choose a rare gene</h2><div class="hand loot">'+S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')+'</div>'+btn('Leave','reclaim(-1)')
  if(S.phase==='evolve')ui+=adaptationView()
  panel(ui);showChanges()
- if(S.phase==='shop')welcomeMember()
+ if(S.phase==='shop'){
+  welcomeMember()
+  if(S.shop.memory)memoryPicker()
+ }
 }
 
 function oddsTable(){
@@ -2635,11 +2724,11 @@ function guide(advanced=false){
  <p><strong>${keywordText('Infuse')} X</strong> automatically spends X Light for the listed bonus. With too little Light, the base effect still works. “Up to” uses as much as you have, to the stated limit. ✓ means enough Light, × means too little, and Pending means a choice can change the result. An arrow shows the total including bonuses. Discard and turn-start effects check Light when they trigger.</p>
  <p><strong>Stentor</strong> makes poisoned prey lose HP before the enemy moves. Secrete grants 4 Guard and applies 3 Toxin. Each trigger deals current Toxin then removes 1. Bloom triggers it immediately. Light and Toxin reset after each fight.</p>
  <!--advanced--><p>Depth ${S?.depth??depthChoice}<br>${depthSummary(S?.depth??depthChoice)}</p><p>Swipe across a long hand or a map on mobile. The first three normal fights on floor one and first two on later floors use the easy pool. Elites do not count. ${huntRule} New runs have four floors of 14 nodes. Choose an opening fight on each floor. Elites and Thermal Springs can first appear at node 5. Depth 1 adds about 60% more Elites. Elites cannot follow another elite. Every path has treasure at node 7 and a Thermal Spring at node 13. Event rooms start at 10% combat, rising 10 points per peaceful step to 95%. Shops take 3%, treasure 2%, and the rest are local events. Each floor has 13 local events and 5 shared ones. A shared event can return once per later floor. An Echo on the last floor offers a Shallows boss for elite rewards.</p>
- <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At Thermal Springs, rest or enhance a card. Tap the crab to browse six genes, three adaptations and three vesicles. Tap an item to inspect it. One gene is half price. Common, Uncommon and Rare vesicles cost ${fluidPrices.join(", ")} DNA respectively before discounts. Purging starts at 50 DNA (75 at Depth 6+) and rises by 15 per use before discounts. Salt Filter removes a gene for free. Ancestral Pools give 7 max HP for taking a Basic.</p>
+ <p>Follow connected nodes on the map. The contents of battles and events stay hidden until you enter. At Thermal Springs, rest or enhance a card. Tap the crab to browse six genes, three adaptations and three vesicles. Tap an item to inspect it. Leave Shop returns you to the crab. Browse Shop reopens the same stock. Choose Leave Shop at the entrance to move on. One gene is half price. Common, Uncommon and Rare vesicles cost ${fluidPrices.join(", ")} DNA respectively before discounts. Purging starts at 50 DNA (75 at Depth 6+) and rises by 15 per use before discounts. Salt Filter removes a gene for free. Ancestral Pools give 7 max HP for taking a Basic.</p>
  <p>Symbiotic bloom copies a non-Basic, non-curse gene for ${bloomPrice} DNA. You can leave events for free except <strong>Undertow</strong>, which rolls immediately. Each outcome has a 1 in 6 chance. Gain ${dnaDrop(undertow.reward)} DNA, gain an elite adaptation, remove a gene, lose 10% of maximum HP, heal fully or receive one of ten equally likely curses. The HP loss can kill you. Prune curses at shops or a Salt filter.</p>
  <p><strong>Curse trades</strong> are optional. A named curse is guaranteed. A random curse is drawn only after you accept, with equal odds for each of the ten. For Glass Molt, selecting a gene confirms the trade. Close the picker to reconsider.</p>
  <p><strong>Vesicles</strong> are single-use items. Carry up to three (two at Depth 4+) and use them in battle for no energy. Tap a filled slot to use or discard its vesicle. Healing vesicles also work between battles, even at full HP. Combat drop chance starts at 30% and resets after each boss. A miss adds 10 percentage points and a drop subtracts 10, even if you leave it. Random vesicles are 65% Common, 25% Uncommon and 10% Rare. Each organism has one exclusive at every rarity.</p>
- <p><strong>Adaptations</strong> last for the whole drift. Claim combat rewards in any order. Skip returns to the rewards window without taking the gene. Skip rewards forfeits what remains. Neither heals you. Sugar Capsule lets you exchange the gene for 7 HP instead. Elites offer one adaptation. The first boss can offer a replacement for your starter among its three choices. Adaptations trigger in acquisition order before Powers and card effects. The final boss offers a cosmetic halo that stays with your organism. Ordinary rolls are 50% Common, 35% Uncommon and 15% Rare. An empty tier passes its odds to the remaining tiers proportionally. You may decline either reward. Open Adaptations to review them. Depth 10 adds a second final boss.</p>
+ <p><strong>Adaptations</strong> last for the whole drift. Claim combat rewards in any order. Skip returns to the rewards window without taking the gene. Skip rewards forfeits what remains. Neither heals you. Sugar Capsule lets you exchange a single gene offer for 7 HP. Salvage Rights offers 5 DNA instead. You can only take one trade per offer. The third adaptation slot has a 50% chance to offer a random unowned shop exclusive. <button onclick="adaptationLibrary();$('#grade').value='Shop exclusive';$('#grade').oninput()">Shop exclusives</button> Elites offer one adaptation. The first boss can offer a replacement for your starter among its three choices. Adaptations trigger in acquisition order before Powers and card effects. The final boss offers a cosmetic halo that stays with your organism. Ordinary rolls are 50% Common, 35% Uncommon and 15% Rare. An empty tier passes its odds to the remaining tiers proportionally. You may decline either reward. Open Adaptations to review them. Depth 10 adds a second final boss.</p>
  <p><strong>Common</strong> genes cover your basic needs. <strong>Uncommon</strong> genes reward combinations. <strong>Rare</strong> genes can change how your organism fights. A + improves a card and keeps its rarity.</p>
  ${oddsTable()}
  <p>The Rare offset starts at −5. Common combat rolls add one up to +40. Rare combat rolls reset it immediately. Shops read the offset without changing it. Random upgrades on non-Rare combat rewards occur at 0%, 22.5%, 45% and 67.5% by floor. Depth 7+ halves both random Rare and upgrade rates after the offset. Boss genes stay Rare.</p>
@@ -2801,7 +2890,8 @@ function showTip(el,tapped=false){
  if(!el||owner===el||picked&&!el.dataset.keyword||!tapped&&matchMedia("(pointer: coarse)").matches)return
  hideTip()
  const label=buttonHint(el)
- const keyword=el.dataset.detail||el.dataset.keyword,c=keyword||!el.hasAttribute('data-gene')?{}:card(+el.dataset.gene)
+ const keyword=el.dataset.detail||el.dataset.keyword,id=+el.dataset.gene
+ const c=keyword||!el.hasAttribute('data-gene')?{}:card(id,!!(contaminant(id)&&S?.phase==='fight'))
  let words=keyword||(c.text||'')+(c.once?' Once':'')
  if(c.hits>1)words+=' Flurries'
  if(c.hit&&c.kind===0)words+=' Mass'
