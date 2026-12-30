@@ -4,6 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.19 Alpha · 2026-12-30
+
+- Each floor has four opening and ten later encounters drawn without replacement. All 44 ordinary and elite species have individual abilities. Read the next move above each prey and inspect its signature below HP.
+- New runs start with 15 DNA. Valued Member appears in about one eligible third slot in forty. Prices and discounts are unchanged. Purchases and vesicle use or discard ask for confirmation.
+- Pearl Cache gives five separate rewards. Open any gene offer to use Sugar Capsule. Rinse now clears Venom Exposure as well as Toxin.
+- Guard resolves before attack damage. Double Helix boosts buffs and Venom Helix boosts debuffs. Adaptations that upgrade future genes are Rare.
+- Refraction bends right, Coil Up makes the next Attack free and Slime Net gets cheaper with each play. Revised Magnetic Storm, Polymorph, Brace, Prism Cut, Gulp, Spark, Sacrificial Lobe and Chitin Hammer.
+- Added keyword and Power indexes to the Guide.
+
 ## v0.7.18 Alpha · 2026-12-29
 
 - Infuse explains all 21 Euglena genes that spend Light. The bonus activates automatically when you have enough Light. Nova Core spends up to 6.

@@ -70,6 +70,53 @@ const regionOf=(n,run=S)=>regions.findIndex((r,z)=>n<=floorEnd(z,run))
 const firstNode=(z,run=S)=>z?floorEnd(z-1,run)+1:1
 const runLength=run=>floorEnd(3,run)
 const encounterRank=id=>regions.some(r=>r.bosses.includes(id))?'Boss':regions.some(r=>r.elites.includes(id))?'Elite':'Hunt'
-const enraged=new Set([4,7,25,40,46,23,29])
-const transforms=new Set([21,47,54])
-const specialNote=id=>enraged.has(id)?' Gains 2 strength per fallen ally.':transforms.has(id)?' Below half HP, gains 3 strength and swaps to a new cycle.':''
+// Per-hit values follow the species' move order. HP scaling is separate.
+const signatures={
+ 35:[[9,6],'Venomous','Each unblocked hit applies 2 Toxin and enables Rinse.'],
+ 1:[[4,0,3],'Molt','Every third action adds a permanent Barbs hit.'],
+ 2:[[7,10,0],'Constrict','Coil removes 1 energy next turn.'],
+ 0:[[12,0,18],'Crystal Reflex','First surviving unblocked Attack hit grants 7–12 Guard once (10–18 at Depth 8+).'],
+ 3:[[0,17,6],'Volatile Growth','Inflate adds 5 to the next Burst.'],
+ 4:[[4,0,8],'Splayed Spines','Each fallen ally adds a Spines hit. Impale ignores Guard.'],
+ 5:[[13,20,0],'Drain','Heal damage dealt to HP, up to 6 per turn.'],
+ 36:[[7,16,11],'Hazer','Crest shuffles 2 Foam if under half the draw and discard piles are Foam.'],
+ 25:[[10,9,0,15],'Grinding Teeth','Add 1 Silt to discard per action that damages HP.'],
+ 26:[[0,23,16,10],'Armored Momentum','Begin an action with Guard to gain 2 Strength.'],
+ 42:[[8,18,0],'Shield Relay','First surviving ally damaged each turn gains 6 Guard.'],
+ 37:[[10,7],'Rally','Gain 2 Strength every second action.'],
+ 8:[[9,16,10],'Frayed','Fray halves direct Guard from genes next turn.'],
+ 10:[[10,22,13],'Sunder','Adds 2 Expose per hit during the following enemy phase.'],
+ 6:[[10,8,13],'Undertow','Whirl applies 3 Weak next turn.'],
+ 9:[[0,5,9],'Spore Fever','From turn 2 (Depth 8+ turn 1), non-Attacks shuffle 1 Foam while this colony lives.'],
+ 38:[[0,11,7],'Triage','Once, give another surviving ally 10 Guard when it drops below half HP.'],
+ 7:[[13,10,7],'Regrowing Heads','Bud adds a permanent hit to Snap.'],
+ 39:[[12,22,14],'Feeding Instinct','Graze consumes weakest ally under 35% HP, heals and grants 3 Strength, otherwise gain 2.'],
+ 43:[[13,14,15],'Minion Master','Command every third action may summon two mites or fortify the group.'],
+ 44:[[10,20,5],'Revenant Ward','Stitch revives one ally at 25% HP with 12 Guard once.'],
+ 28:[[14,9,0,33],'Mirror Skin','Mirror reflects 3 on the next two Attack hits.'],
+ 40:[[0,10],'Self-Destruct','Explodes on turn 3 for 30 blockable damage if still alive.'],
+ 15:[[13,10,16],'Scorched Membrane','Scald reduces the next two Guard genes by 3 next turn.'],
+ 12:[[9,7,10],'Pilfer','Steals up to 5 DNA per attack action. Defeat before Escape to recover it.'],
+ 11:[[16,24,18],'Solar Spines','Bristle grants 6 Guard and 2 Reflect until Guard breaks.'],
+ 14:[[0,22,15],'Loaded Spring','Contract charges the next Spring for 50% more damage.'],
+ 17:[[11,6,12],'Cauterize','Once below half, heal 12 and add a Sear hit.'],
+ 16:[[0,11,17],'Shield Link','Smelt also shields the most wounded ally for half.'],
+ 13:[[21,0,32],'Predatory Growth','Heal unblocked damage. Digest grants 3 Strength.'],
+ 27:[[21,19,39,0],'Overheat','Gain 4 Strength every third action. Singe strips up to 8 Guard.'],
+ 45:[[17,37,22],'Corrosive Mark','Shear reduces the next two Guard genes by 33%. Etch strips up to 12 Guard.'],
+ 46:[[15,12,8],'Pressure Vessel','Surviving Guard adds a Spray hit, up to three extra.'],
+ 41:[[7,9,11],'Rift Static','Sap reduces the first gene draw next turn by 1.'],
+ 18:[[20,10,12],'Phase Slip','Once below half, gain 8 Guard and prepare Skewer.'],
+ 22:[[11,24,14],'Energy Hunger','Gain 2 Strength if you end a turn with at least 2 energy.'],
+ 19:[[14,24,21],'Leech Mark','After Latch each Guard gene grants this prey 2 Guard next turn, up to 6.'],
+ 20:[[15,0,26],'Capacitor','Charge adds 1 charge (2 from turn 7). Flash spends all for +6 each.'],
+ 21:[[14,6,10],'Ecdysis','At half HP shed Guard and permanently add a Snap hit.'],
+ 23:[[0,6,29],'Solar Ascension','Rise grants 4 Strength every third action.'],
+ 24:[[12,14,7],'Last Rite','Fold revives one ally at 25% HP once.'],
+ 29:[[23,12,7,0],'Carrion Heads','Each slain ally adds one Teeth hit.'],
+ 47:[[27,12,19],'Dusk Form','Transform at half HP for 3 Strength. Unblocked Strobe then applies 2 Weak next turn.'],
+ 48:[[15,22,32],'Feeding Frenzy','Feed consumes an ally under 35% HP for 3 Strength and +20 next Lunge.']
+}
+for(const [id,[,name,text]] of Object.entries(signatures))foes[id][3]=name+' · '+text
+const transforms=new Set([54])
+const specialNote=id=>transforms.has(id)?' Below half HP, gains 3 strength and swaps to a new cycle.':''

@@ -269,7 +269,29 @@ function openingFight(run,z,wins){
  return {easy:true,ids:recipe.map(i=>regions[z].residents[i])}
 }
 function isOpening(){return S.version>=9&&S.floorWins<(zone()===0?3:2)}
+// Only entry into a hunt consumes a ticket. Legacy routes retain their recipes.
+const schools=[
+ [[[35],[1],[35,2],[1,2]],[[0,3],[4,5],[36,1],[5],[0,4],[35,1,2],[1,1],[2,3,35],[36,5]]],
+ [[[10],[37,8],[37,10],[8,10]],[[7,38],[9,7],[39,37,38],[6,10,8],[7],[7,7],[38,6,37],[9,10],[39,8]]],
+ [[[40],[15],[15,12],[40,15]],[[16,13],[14,13],[11,17],[11,14],[16,17],[12,15,17],[40,16],[13],[12,11,16]]],
+ [[[22],[41,18],[41,22],[18,22]],[[23],[23,24],[23,23],[19,20],[19,21],[18,21,24],[22,18,20],[41,18,21],[21,20]]]
+]
+schools.forEach((p,z)=>p[1].push(alliances[z].ids))
+function nextSchool(run,z,easy){
+ const key=z*2+Number(!easy),bag=run.schools[key]??={round:0,left:[]}
+ const pool=schools[z][+!easy]
+ if(!bag.left.length){
+  bag.left=sample(Math.imul(run.seed^Math.imul(key+1,7919)^Math.imul(++bag.round,104729),2654435761),pool.map((_,i)=>i))
+  if(bag.left.at(-1)===bag.last)bag.left.unshift(bag.left.pop())
+ }
+ bag.last=bag.left.pop()
+ return {ids:pool[bag.last],easy,link:!easy&&bag.last===9?alliances[z].name:null}
+}
 function hunt(node){
+ if(S.schools&&!busy){
+  const battle=nextSchool(S,zone(),isOpening())
+  return fight(battle.ids,battle)
+ }
  const battle=isOpening()?openingFight(S,zone(),S.floorWins):node
  fight(battle.ids,battle)
 }
@@ -421,7 +443,7 @@ function mapView(){
  const label=({treasure:'Open treasure',rare:'Discover',find:'Explore',camp:'Visit spring',shop:'Visit shop'})[type]||'Enter battle'
  return `<div class="drift-back" inert aria-hidden="true">${cell(S.kind,unit()[1])}</div><div class="travel-map"><section><small>Floor ${zone()+1} of 4 · ${regions[zone()].theme}</small><h2 class="big">${zones[zone()]}</h2><p class="bossline">Boss · ${foes[floorBoss()][0]}</p></section>
  ${chart()}<div class="destination ${type}"><div class="seal">${nodeIcon(type)}</div>
- <section><small>Node ${S.n} · Selected</small><h2>${(type==='hunt'&&!isOpening()&&node.link)||nodeNames[type]}</h2><div>${type==='treasure'?'Adaptation · 50% chance of DNA':type==='hunt'&&(node.easy||isOpening())?'Opening fight':type==='elite'?'Gene choice + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
+ <section><small>Node ${S.n} · Selected</small><h2>${(type==='hunt'&&!S.schools&&!isOpening()&&node.link)||nodeNames[type]}</h2><div>${type==='treasure'?'Adaptation · 50% chance of DNA':type==='hunt'&&(node.easy||isOpening())?'Opening fight':type==='elite'?'Gene choice + adaptation':type==='boss'?foes[node.ids[0]][0]:node.event===13?'Echo of the Shallows':type==='rare'?'A rare gene awaits':''}</div></section>
  ${btn(label+'　›','enterRoute()','gold')}</div></div>`
 }
 function viewMap(){

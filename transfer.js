@@ -19,7 +19,7 @@ function checkSave(data){
  const list=(a,fn,min=0,max=512)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(x=>fn(x))
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
  const combatGene=id=>int(id,0,1999)&&!!geneOf(id)
- const gene=id=>combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
+ const gene=id=>!netDiscount(id)&&combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
  const bossOption=k=>boss(k)||k==='replace'&&r.origin===1&&r.n===floorEnd(0,r)&&r.rank==='Boss'
@@ -44,7 +44,7 @@ function checkSave(data){
  check(r.paidPrunes==null||int(r.paidPrunes,0,r.n))
  check(r.vesicleChance==null||int(r.vesicleChance,0,100))
  if(r.version>=9)check(int(r.floorWins,0,13)&&int(r.streak,0,13))
- check(!p.groups||list(p.groups,key=>typeof key==='string'&&/^[0-3]_/.test(key)&&groupCatalog(+key[0]).has(key)))
+ check(!p.groups||list(p.groups,key=>typeof key==='string'&&/^[0-3]_/.test(key)&&groupCatalog(+key[0],true).has(key)))
  check(int(r.runID,1,Number.MAX_SAFE_INTEGER)&&int(r.seed)&&int(r.randomState)&&int(r.kind,0,2))
  check(int(r.depth,0,maxDepth)&&int(r.n,1,total)&&int(r.max,1)&&int(r.hp,1,r.max)&&int(r.dna))
  if(r.runXP!=null){
@@ -95,6 +95,14 @@ function checkSave(data){
   for(const e of r.group)check(int(e.guard??e.shell??0))
   if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  }
+ if(r.schools!=null){
+  check(obj(r.schools))
+  for(const [k,b] of Object.entries(r.schools)){
+   const size=+k%2?10:4
+   check(/^[0-7]$/.test(k)&&obj(b)&&int(b.round,1)&&int(b.last,0,size-1)&&list(b.left,i=>int(i,0,size-1)&&i!==b.last,0,size-1)&&new Set(b.left).size===b.left.length)
+  }
+ }
+ if(r.rewards?.recovered)check(list(r.rewards.recovered,n=>int(n),0,r.group.length)&&r.rewards.recovered.every((n,i)=>!n||r.group[i].id===12&&n===r.group[i].stolen))
  if(r.origin!=null)check(int(r.origin,1,2))
  if(r.order!=null)check(list(r.order,key=>trait(key)||boss(key)))
  if(['reward','archive','ancestral'].includes(r.phase))check(list(r.choices,gene,r.phase==='reward'&&r.rewards&&!r.rewards.gene?0:1,4))
@@ -115,7 +123,7 @@ function checkSave(data){
    check(list(stock,id=>id===null||(kind==='fluids'?fluid(id):trait(id)&&(traitInfo[id].kind==null||traitInfo[id].kind===r.kind)),3,3))
    stock.forEach((id,i)=>{
     if(id==null)return
-    if(prices[i]===stockPrice(kind,id))return
+    if(prices[i]===stockPrice(kind,id)||kind==='traits'&&id===21&&prices[i]===45)return
     // Already visited markets retain rolled prices, including Lens at its old tier.
     if(kind==='fluids')check(int(prices[i],...[[24,41],[48,62],[71,86]][vesicles[id][5]]))
     else check(r.version===12&&traitInfo[id].tier!==3&&int(prices[i],...[[98,134],[157,182],[216,254]][id===lens?1:traitInfo[id].tier]))

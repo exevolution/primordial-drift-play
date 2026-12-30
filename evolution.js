@@ -1,7 +1,7 @@
 // Stable numeric IDs for v0.3 saves. Rules are added to the same combat
 // counters as Powers, so previews, live play and reshuffles agree.
 const traitInfo=traits.map((_,i)=>{
- const tier=[3,11,19,20].includes(i)?2:[1,2,4,6,7,8,21].includes(i)?1:0
+ const tier=[3,11,19,20,21].includes(i)?2:[1,2,4,6,7,8].includes(i)?1:0
  return {tier,kind:null,level:1,rules:{}}
 })
 function addTraits(kind,tier,rows){
@@ -25,7 +25,7 @@ addTraits(null,0,[
  ['Feeding groove','Gain 4 Guard when you play a Power.',{powerGuard:4}],
  ['Shell ridges','Genes that grant Guard directly grant 1 more.',{blockBonus:1}],
  ['Thermal blanket','Resting at a Thermal Spring heals 9 extra HP.',{camp:9}],
- ['Sugar capsule','Exchange an unclaimed combat gene reward to heal 7 HP.',{exchange:7}]
+ ['Sugar capsule','Exchange an unclaimed gene reward to heal 7 HP.',{exchange:7}]
 ])
 addTraits(null,1,[
  ['Hunting eyes','Hits on weakened prey deal +3 damage.',{huntWeak:3}],
@@ -141,7 +141,9 @@ traitInfo[lens].tier=0
 const member=traits.length
 addTraits(null,3,[['Valued Member','50% off all shop prices, including purging.',{}]])
 const pearlCache=traits.length
-addTraits(null,3,[['Pearl Cache','Review 5 gene rewards before choosing. Take 1 of 3 genes from each at current shop rarity odds.',{}]])
+addTraits(null,3,[['Pearl Cache','Upon pickup, gain 5 card rewards',{}]])
+const venomHelix=traits.length
+addTraits(null,1,[['Venom Helix','Whenever you play a gene that applies a debuff, add 1 additional stack.',{}]])
 const traitGrade=t=>t===3?'Shop exclusive':tiers[t].name
 const origins=[
  ['Contractile core','Gain 1 Mass at the start of each turn.','Gain 2 Mass at the start of each turn.','<path d="M4 11Q2 2 12 6T24 12Q29 19 20 22T7 22Q1 20 4 11Z" fill="#58cbbc"/><circle cx="13" cy="14" r="5" fill="#133856"/>'],
@@ -178,7 +180,7 @@ function traitRules(){
 // Numeric legacy adaptations and the original boss keys predate rule tables.
 const intrinsic={
  0:{startStacks:2},1:{armor:3},2:{fullDraw:1},3:{extraEnergy:1},4:{attackBonus:2},
- 6:{addBonus:1},7:{halveGuard:1},8:{chloroplast:1},9:{startGuard:12},
+ 7:{halveGuard:1},8:{chloroplast:1},9:{startGuard:12},
  11:{repeatFirst:2},13:{openingEnergy:2},14:{openDraw:2},15:{thirdGuard:5},
  16:{lowGuard:6},17:{onceGuard:5},furnace:{extraEnergy:2},glass:{attackBonus:5,incoming:3},
  tide:{doubleGuard:1,fullDraw:-1},fusion:{regen:4,energyTax:1},echo:{fullDraw:1,extraEnergy:1},
@@ -228,7 +230,7 @@ function onEffect(fn,enabled){
 }
 function orderedGuard(n,trace){
  trigger({blockBonus:onEffect(x=>n+=x),doubleGuard:onEffect(()=>n*=2),dexterity:onEffect(x=>n+=x)},trace)
- return guardGain(Math.max(0,n)*(S.fray?.5:1))
+ return guardGain(Math.max(0,n-(S.scorched?3:0))*(S.fray?.5:1)*(S.corroded?.67:1))
 }
 function remainingGuard(){
  let guard=S.guard
@@ -536,8 +538,8 @@ function openVesicle(i,anchor){
  menu.setAttribute('aria-label',name)
  menu.innerHTML='<strong>'+name+'</strong> · '+fluidLabel(id)+'<p>'+fluidEffect(id)+'</p>'+
   (locked?'<p>Reserved for this event.</p>':'')+
-  '<button class="gold" '+(canUseVesicle(id)?'':'disabled')+' onclick="useVesicle('+i+')">Use</button>'+
-  '<button '+(locked?'disabled':'')+' onclick="discardVesicle('+i+')">Discard</button>'
+  '<button class="gold" '+(canUseVesicle(id)?'':'disabled')+' onclick="askVial(false,'+i+')">Use</button>'+
+  '<button '+(locked?'disabled':'')+' onclick="askVial(true,'+i+')">Discard</button>'
  menu.showPopover()
  const r=anchor.getBoundingClientRect()
  menu.style.left=Math.max(6,Math.min(innerWidth-menu.offsetWidth-6,r.left+(r.width-menu.offsetWidth)/2))+'px'
@@ -558,8 +560,8 @@ function vesicleSlots(){
    const name=vesicles[id][0],text=fluidEffect(id)
    const usable=canUseVesicle(id)
    return '<div class="slot">'+bubble(id)+'<section><small>'+fluidLabel(id)+'</small><h3>'+name+'</h3><p>'+text+'</p></section>'+
-    (usable||combat&&!busy?'<button class="gold" onclick="useVesicle('+i+')" '+(usable?'':'disabled')+'>Use</button>':'')+
-    btn('Discard','discardVesicle('+i+')')+'</div>'
+    (usable||combat&&!busy?'<button class="gold" onclick="askVial(false,'+i+')" '+(usable?'':'disabled')+'>Use</button>':'')+
+    btn('Discard','askVial(true,'+i+')')+'</div>'
  }).join('')
  return slots
 }
@@ -568,6 +570,23 @@ function inventory(){
  popup('Vesicles · '+S.bag.length+' / '+capacity(),
    '<p>Healing vesicles can be used between fights, even at full HP. Other vesicles require combat. Combat drop chance · '+(S.event===10&&S.phase==='fight'?100:S.vesicleChance??30)+'%.</p>'+
    (slots||'<p>Your vesicle slots are empty.</p>'))
+}
+function askVial(drop,i,j=null){
+ const id=S.bag[i]
+ if(id==null||vesiclesLocked()||!drop&&!canUseVesicle(id))return
+ $('.vial-menu')?.hidePopover?.()
+ const targeted=!drop&&S.phase==='fight'&&([5,10,13,14,29,30].includes(id)||S.kind===2&&[4,9].includes(id))
+ const name=vesicles[id][0],action=drop?'Discard':'Use'
+ if(targeted&&j==null)return popup('Choose prey for '+name,S.group.map((e,k)=>e.eh?btn((k+1)+'. '+foes[e.id][0]+' · '+e.eh+' HP','askVial(false,'+i+','+k+')'):'').join('')+btn('Cancel','closeBox()'))
+ popup(action+' '+name+'?', '<p>'+fluidEffect(id)+'</p>'+btn(action+' '+name+(targeted?' on '+foes[S.group[j].id][0]+' #'+(j+1):''),'commitVial('+[drop,i,id,j??-1].join(',')+')','gold')+btn('Cancel','closeBox()'))
+}
+function commitVial(drop,i,id,j){
+ if(!$('#modal').open||S.bag[i]!==id||vesiclesLocked())return
+ closeBox()
+ if(drop)return discardVesicle(i)
+ if(!canUseVesicle(id))return
+ if(j>=0){if(!S.group[j]?.eh)return;aim(j)}
+ useVesicle(i)
 }
 function discardVesicle(i){
  if(!Number.isInteger(i)||S.bag[i]==null||vesiclesLocked())return
@@ -600,7 +619,7 @@ function collectVesicle(){
  if(S.bag.length<capacity())S.bag.push(S.sample)
  else{
   if(document.createElement){
-   for(const el of document.querySelectorAll('.vial-bar,[onclick="collectVesicle()"]')){
+   for(const el of document.querySelectorAll('.vial-bar,.sample .reward-line,[onclick="collectVesicle()"]')){
     el.classList.add('vial-full')
     clearTimeout(el.fullTimer)
     el.fullTimer=setTimeout(()=>el.classList.remove('vial-full'),1500)
@@ -616,7 +635,12 @@ function collectVesicle(){
 function sampleReward(){
  if(S.sample==null)return ''
  const [name,text]=vesicles[S.sample]
- return btn(bubble(S.sample)+fluidLabel(S.sample)+' · '+name+' vesicle　·　'+text+'　<strong>Take</strong>','collectVesicle()','sample')
+ return '<div class="sample"><div>'+btn(bubble(S.sample)+name+' · '+fluidLabel(S.sample),'inspectSample()','reward-line')+'<p>'+text+'</p></div>'+btn('Take','collectVesicle()','gold')+'</div>'
+}
+function inspectSample(){
+ if(S.sample==null)return
+ const [name,text]=vesicles[S.sample]
+ popup(name+' vesicle','<p>'+text+'</p>'+btn('Take','closeBox();collectVesicle()','gold')+btn('Cancel','closeBox()'))
 }
 
 const genePrices=[12,20,32]
@@ -630,7 +654,12 @@ const exclusiveChance=.5
 function stockTrait(exclude,slot){
  if(slot===2){
   const pool=traitInfo.flatMap(({tier,kind},id)=>tier===3&&(kind==null||kind===S.kind)&&!has(id)&&!exclude.includes(id)?[id]:[])
-  if(pool.length&&rollRun()<exclusiveChance)return pool[Math.floor(rollRun()*pool.length)]
+  // Reserve at least 20 equal exclusive tickets. Vacancies fall through.
+  const ticket=rollRun()
+  if(ticket<exclusiveChance&&pool.length){
+   const i=Math.floor(rollRun()*Math.max(20,pool.length))
+   if(i<pool.length)return pool[i]
+  }
  }
  return availableTraits().some(i=>!exclude.includes(i))?adaptationChoices(false,null,rollRun,exclude)[0]:null
 }
@@ -710,19 +739,19 @@ function welcomeMember(){
 function inspectStock(kind,i){
  const id=S.shop[kind][i]
  if(id==null)return
- if(kind==='genes')return popup('Gene · '+priceOf(kind,i)+' DNA','<div class="hand">'+face(adaptedGene(id))+'</div>')
- const [name,desc]=(kind==='traits'?traits:vesicles)[id]
+ const gene=kind==='genes'?card(adaptedGene(id)):null
+ const [name,desc]=gene?[gene.name,gene.text]:(kind==='traits'?traits:vesicles)[id]
  const price=priceOf(kind,i),full=kind==='fluids'&&S.bag.length>=capacity()
- popup(name,`<small>${kind==='traits'?traitLabel(id):fluidLabel(id)} · ${price} DNA</small>
+ popup(name,`<small>${gene?gene.type:kind==='traits'?traitLabel(id):fluidLabel(id)} · ${price} DNA · ${S.dna>=price?S.dna-price+' DNA left':'Balance '+S.dna+' DNA'}</small>
  <p>${keywordText(desc)}</p>
- <div class="journal"><button class="gold" ${S.dna<price||full?'disabled':''} onclick="closeBox();purchase('${kind}',${i})">${full?'Vesicles full':S.dna<price?'Need '+(price-S.dna)+' DNA':'Confirm'}</button>
+ <div class="journal"><button class="gold" ${S.dna<price||full?'disabled':''} onclick="if(this.closest('dialog')?.open&&S.shop.${kind}[${i}]===${id}){closeBox();purchase('${kind}',${i})}">${full?'Vesicles full':S.dna<price?'Need '+(price-S.dna)+' DNA':'Confirm'}</button>
  ${btn('Cancel','closeBox()')}</div>`)
 }
 function shopView(){
  const {genes,fluids,traits:stock=[],pruned,sale,open}=S.shop,fee=prunePrice()
  const buy=(kind,i)=>{
   const price=priceOf(kind,i),cut=kind==='genes'&&sale===i
-  return `<button onclick="purchase('${kind}',${i})" ${S.dna<price?'disabled':''}>${cut?'<s>'+priceOf(kind,i,true)+'</s> ':''}${price} DNA</button>`
+  return `<button onclick="inspectStock('${kind}',${i})" ${S.dna<price?'disabled':''}>${cut?'<s>'+priceOf(kind,i,true)+'</s> ':''}${price} DNA</button>`
  }
  const soon='<div class="classless" aria-label="Classless gene coming soon">'+crabArt+'<strong>Coming soon!</strong></div>'
  const sold=(i=-1)=>{
@@ -802,8 +831,8 @@ const discoveries=[
  ['Silica reef','A vesicle glints in a thicket of glass.'],
  ['Warm current','A drifting vesicle catches on your membrane.'],
  ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=dnaDrop(21);advance()'],
- ['Lipid spring','Build a larger, tougher membrane.','+7 max HP · Heal 7','S.max+=7;heal(7);advance()'],
- ['Symbiotic bloom','Copy a non-Basic gene from your genome.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
+ ['Lipid spring','Build a larger, tougher membrane.','+7 max HP','S.max+=7;heal(7);advance()'],
+ ['Symbiotic bloom','Copy a non-Basic gene for 18 DNA. Pay only when you confirm.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
  ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
  ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=dnaDrop(14);advance()'],
  ['Ancestral Pool','Choose a Basic gene to add and gain 7 max HP.','Explore pool','ancestralPool()'],
@@ -885,7 +914,7 @@ function bargainView(offer){
  }else if(offer.dna){
   reward='+'+dnaDrop(offer.dna)+' DNA';detail='Spend at any shop.'
  }else{
-  reward='+'+offer.hp+' max HP';detail='Heal '+offer.hp+' HP.'
+  reward='+'+offer.hp+' max HP';detail=''
  }
  const action=offer.upgrade?btn('Choose a gene','chooseBargainGene()','gold'):btn('Accept trade','acceptBargain()','gold')
  return `<section class="discovery bargain"><small>Event · ${zones[zone()]}</small>
@@ -1144,7 +1173,7 @@ function eventOption(index,event=S.event){
  if(restore)parts.push('Heal '+restore)
  if(fluid!=null){parts.push(fluidLabel(fluid)+' · '+vesicles[fluid][0]+' vesicle');detail=vesicles[fluid][1]}
  if(cleanse)parts.push('Remove first curse'+(blocked?'':' · '+curseOf(S.deck.find(removableCurse)).name))
- if(max)parts.push((max>0?'+':'')+max+' max HP'+(max>0?' and HP':''))
+ if(max)parts.push((max>0?'+':'')+max+' max HP')
  if(dna)parts.push((dna>0?'+':'')+dna+' DNA')
  if(hp)parts.push('Lose '+hp+' HP')
  if(curse){
@@ -1202,5 +1231,5 @@ function eventView(){
  let details=''
  if(S.event===9)details=`<p>HP after trade · ${Math.min(S.hp,S.max-membraneCost)} / ${S.max-membraneCost}</p>`
  return head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}</section>
- ${S.sample!=null?sampleReward():btn(action.replace(/Gain (\d+) DNA/,(_,n)=>'Gain '+dnaDrop(+n)+' DNA'),fn,'gold')}${btn('Leave event','advance()')}`
+ ${S.sample!=null?sampleReward():S.event===4&&S.dna<bloomPrice?'<button disabled>Need 18 DNA</button>':btn(action.replace(/Gain (\d+) DNA/,(_,n)=>'Gain '+dnaDrop(+n)+' DNA'),fn,'gold')}${btn('Leave event','advance()')}`
 }

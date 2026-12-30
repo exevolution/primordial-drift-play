@@ -12,11 +12,11 @@ const traits=[
  ['Mitochondria','Gain 1 more energy every turn.'],
  ['Serrated cilia','Every direct hit deals 2 more damage.'],
  ['Symbiosis','Heal 4 extra after feeding.'],
- ['Double helix','Gain another stack whenever a card adds stacks.'],
+ ['Double Helix','Whenever you play a gene that applies a buff, add 1 additional stack.'],
  ['Magnetite','Keep half your unused Guard.'],
  ['Chloroplast','Restore 1 energy every 10 cards played in combat. Progress carries across turns.'],
  ['Nucleus','Start combat with 12 extra Guard.'],
- ['Strong genome','Gain 18 maximum health and heal 18.'],
+ ['Strong genome','Gain 18 maximum health.'],
  ['Catalyst','Your first attack each turn strikes twice.'],
  ['Scavenger pores','Earn 5 extra DNA after combat.'],
  ['ATP reserve','Start each fight with 2 extra energy.'],
@@ -24,7 +24,7 @@ const traits=[
  ['Silica lattice','The third gene each turn grants 5 Guard.'],
  ['Stress response','Start each turn at half health or less with 6 extra Guard.'],
  ['Molting shell','Playing a Once card grants 5 Guard.'],
- ['Polyploidy','Gain 10 maximum health and heal 10.']
+ ['Polyploidy','Gain 10 maximum health.']
 ]
 // Keep the existing trait IDs stable for saved runs. Only Polyploidy can repeat.
 const polyploidy=traits.length-1
@@ -48,7 +48,9 @@ const bossTrait=name=>Number(S.bossTraits.includes(name))
 // one value per version. Reserve a separate ID range for enhancements.
 const tiers=[{name:'Common',symbol:'◇'},{name:'Uncommon',symbol:'⬡'},{name:'Rare',symbol:'✦'}]
 const upgradeOffset=1000
-const base=id=>id%upgradeOffset
+// Reserved combat-only encodings travel with this instance through every pile.
+const netDiscount=id=>[901,902,903].includes(id%1000)?id%1000-900:0
+const base=id=>netDiscount(id)?genes.find(g=>g.name==='Slime Net').id:id%upgradeOffset
 const upgraded=id=>id>=upgradeOffset
 // Reserved IDs keep the original Dead weight (999) compatible with old saves.
 const curseTier={name:'Curse',symbol:'✕'}
@@ -76,7 +78,7 @@ const removableCurse=id=>id!==corruption&&curseOf(id)
 const isInnate=id=>id===curse.ballast||!!card(id).innate
 const pollutants=[
  ['Foam','Unplayable. Exhaust at turn end.'],
- ['Silt','Unplayable. Stays in circulation.'],
+ ['Silt','Unplayable.'],
  ['Shards','Unplayable. Take 2 damage at turn end.'],
  ['Haze','3 Weak next turn'],['Breach','3 Expose this enemy turn'],
  ['Biofilm','33% less Guard next turn'],['Leech','Lose 5 DNA'],['Acid','Take 5 damage']
@@ -87,8 +89,8 @@ const pollutants=[
 })
 const rinse=978
 pollutants.push({...pollutants[7],id:rinse,name:'Rinse',pollution:9,model:2,
- text:'Clear all your Toxin. Exhaust. Expires this turn.',
- description:'Clear all your Toxin. Exhaust. Expires this turn.'})
+ text:'Clear Toxin and Venom Exposure. Exhaust. Expires this turn.',
+ description:'Clear Toxin and Venom Exposure. Exhaust. Expires this turn.'})
 const contaminant=id=>pollutants[id-970]
 const canUpgrade=id=>!curseOf(id)&&!contaminant(id)&&!upgraded(id)
 const geneOf=id=>contaminant(id)??curseOf(id)??genes[base(id)]
@@ -99,7 +101,7 @@ function pool(kind,rarity,type,rows){
   const id=genes.length
   if(name==='Spine')effects.generated=true
   if(effects.starter)effects.basic=true
-  if([0,1].some(u=>{
+  if(name!=='Spark'&&[0,1].some(u=>{
    const value=x=>Array.isArray(x)?x[u]:x||0
    return value(cost)<=value(effects.energy)&&value(effects.draw)>value(effects.discard)
   }))effects.once=true
@@ -122,7 +124,7 @@ pool(0, 0, "Attack", [
  ["Hooked Arm",1,{hit:[7,10],weak:2}],
  ["Razor Fold",0,{hit:[3,5],pierce:true,impulse:[1,2]}],
  ["Clasp",1,{hit:[7,9],block:[5,7]}],
- ["Gulp",1,{hit:[8,11],draw:1}],
+ ["Gulp",1,{hit:[10,11],draw:[1,2]}],
  ["Skewer",1,{hit:[8,11],pierce:true}],
  ["Rolling Pin",2,{hit:[16,22],strip:true}],
  ["Serrated Lip",1,{hit:[7,9],expose:2}]
@@ -131,8 +133,8 @@ pool(0, 0, "Skill", [
  ["Membrane",1,{block:[6,9],starter:"shield"}],
  ["Absorb",1,{block:[4,7],add:2,starter:"core"}],
  ["Cell Wall",2,{block:[18,24]}],
- ["Brace",1,{block:[9,12]}],
- ["Polymorph",1,{block:6,draw:[1,2]}],
+ ["Brace",1,{block:[11,14]}],
+ ["Polymorph",1,{block:[9,12],draw:1}],
  ["Stretch",0,{block:[4,6]}],
  ["Shed Skin",0,{life:2,block:[8,10]}],
  ["Wrap",1,{block:[6,8],weak:2}],
@@ -156,13 +158,13 @@ pool(0, 1, "Skill", [
  ["Roll Inward",0,{block:[12,18],innate:true,once:true}],
  ["Loose Strand",0,{spawn:[1,2],once:true}],
  ["Pocket",1,{recover:true,block:[4,7]}],
- ["Coil Up",2,{block:[12,15],nextDraw:2}],
+ ["Coil Up",2,{block:[11,13],coil:true}],
  ["Slough",1,{block:[13,17],draw:2,life:3}],
  ["Divide Again",1,{spawn:[3,4],add:2}],
  ["Restitch",1,{heal:[6,9],recover:true,once:true}],
  ["Engulf",1,{block:[4,6],add:[2,3]}],
  ["Thicken",1,{add:[4,6]}],
- ["Sacrificial Lobe",0,{life:3,energy:1,draw:[1,2],once:true}],
+ ["Sacrificial Lobe",0,{life:3,energy:2,draw:[3,4],once:true}],
  ["Spare Limbs",1,{spawn:[1,2],block:5}],
  ["Divide",0,{add:[3,5],spawn:1,once:true}],
  ["Fossilize",1,{block:[10,15],guardBy:"feast",spend:true}],
@@ -188,7 +190,7 @@ pool(0, 2, "Attack", [
  ["Colony Collapse",2,{hit:[12,17],area:true,by:"wound",finish:3,once:true}],
  ["Fang Torrent",2,{hit:[4,6],hits:4}],
  ["Voracity",2,{hit:[4,6],hits:3,add:3}],
- ["Chitin Hammer",2,{hit:[6,11],by:"chitin"}],
+ ["Chitin Hammer",2,{hit:[12,16],by:"chitin",perExhaust:[4,5]}],
  ["Double Take",1,{hit:[8,11],clone:true,once:true}]
 ])
 pool(0, 2, "Skill", [
@@ -210,12 +212,12 @@ pool(0, 2, "Power", [
 pool(1, 0, "Attack", [
  ["Sun Lance",1,{hit:[7,10],starter:"main"}],
  ["Solar Flare",1,{hit:[8,11],pay:1,plusWeak:2,starter:"special"}],
- ["Spark",0,{hit:[3,5],nextDraw:1,once:true}],
+ ["Spark",0,{hit:[5,7],draw:1},1],
  ["Sun Shower",1,{hit:[9,13],area:true}],
  ["Photon Bite",1,{hit:[7,9],add:[1,2]}],
  ["Ray Fan",1,{hit:[3,4],hits:3}],
  ["Daybreak Dart",1,{hit:[8,11],pay:1,plusHit:6}],
- ["Prism Cut",1,{hit:[8,10],draw:[1,2]}],
+ ["Prism Cut",1,{hit:[10,13],draw:1,discard:1}],
  ["Glimmer",0,{hit:[4,6],add:1,once:true}],
  ["Corona",2,{hit:[14,19],area:true,block:[5,7]}],
  ["Backscatter",1,{hit:[7,9],block:[6,8]}],
@@ -245,7 +247,7 @@ pool(1, 1, "Attack", [
  ["Dawn Spiral",3,{hit:[7,9],hits:3,add:[3,4]}],
  ["Afterglow",2,{hit:[14,18],pay:2,plusHit:[10,14],retain:true}],
  ["Luminous Echo",1,{hit:[8,11],recover:true}],
- ["Magnetic Storm",2,{hit:[4,5],hits:3,pay:2,plusHits:2}]
+ ["Magnetic Storm",2,{hit:[5,7],hits:3,pay:2,plusHits:2}]
 ])
 pool(1, 1, "Skill", [
  ["Dark Phase",1,{block:[10,14],pay:1,plusDraw:1,once:true}],
@@ -284,7 +286,7 @@ pool(1, 2, "Attack", [
  ["Time Lapse",4,{hit:[30,39],delay:[16,22],retain:true}],
  ["Whiteout",3,{hit:[16,22],area:true,weak:[4,5],strip:true}],
  ["Heliosphere",3,{hit:[10,13],hits:3,pay:2,plusHits:1,once:true}],
- ["Refraction",2,{hit:[4,5],hits:3,pay:2,plusHits:2}],
+ ["Refraction",1,{hit:[15,20],bend:[1,2]}],
  ["Binary Sun",3,{hit:[11,14],hits:2,delay:[10,14]}]
 ])
 pool(1, 2, "Skill", [
@@ -346,7 +348,7 @@ pool(2, 1, "Skill", [
  ["Hooked Spores",1,{add:[4,6],retain:true}],
  ["Venom Drip",1,{add:[4,6],nextDraw:1}],
  ["Shrivel",1,{weak:[4,6],retain:true}],
- ["Slime Net",1,{block:[5,8],guardBy:"weak"}],
+ ["Slime Net",3,{block:[22,26],net:true}],
  ["Shed Poison",1,{mist:[2,3],weak:2,area:true}],
  ["Turn Aside",0,{block:[12,18],innate:true,once:true}],
  ["Blight",1,{mist:[3,4]}],
@@ -578,7 +580,7 @@ const bonuses={
  blood:['10 at half HP or less',()=>S.hp*2<=S.max?10:0],
  bulk:['2 per Mass',()=>S.power*2],
  hide:['3 per Mass',()=>S.power*3],
- chitin:['1.5 per Guard',()=>S.guard*1.5],
+ chitin:['per exhausted gene',c=>(c.exhaustCount=pileIDs('banished').length+(S.expiredExhaust||0))*c.perExhaust],
  doubleWall:['twice current Guard',()=>S.guard*2],
  feast:['4 per Mass',()=>S.power*4],
  lit:['2 at 3+ Light',()=>S.power>=3?2:0],
@@ -603,7 +605,7 @@ const bonuses={
 function directDamage(c,foe){
  return outgoing(c.rawHit*(c.infectedDouble&&foe.toxin?2:1)+(foe.exposed||0)+(foe.weak?S.rules.huntWeak||0:0))
 }
-function card(id,live=false){
+function card(id,live=false,repeat=null){
  if(contaminant(id)||curseOf(id))return geneOf(id)
  const gene=genes[base(id)],k=gene.kind,u=Number(upgraded(id))
  const pick=v=>Array.isArray(v)?v[u]:v
@@ -613,16 +615,16 @@ function card(id,live=false){
  c.target=c.area||(c.mist&&!c.hit&&!c.double)||c.doubleAll?'all':
   c.seed||c.hit||c.pulse||c.strip||c.weak||c.expose||c.sap||c.spreadHost||k===2&&(c.add||c.double)?'enemy':'self'
  c.model=c.rule?[5,6,4][k]:c.hits>1||c.area?3:c.block?1:c.hit?[0,6,4][k]:c.add?[5,6,4][k]:2
+ if(c.net)c.cost-=netDiscount(id)
  const bonus=c.by||c.guardBy
  if(live){
   c.printed={...c}
   if(infuseCost(c))c.lightAvailable=S.power
-  if(c.add)c.stackValue=k===2?toxinAmount(c.add+has(6)):c.add+has(6)
-  if(c.mist)c.mistValue=toxinAmount(c.mist)
+  if(c.type==='Attack'&&S.freeAttack)c.cost=0
   if(c.repeatPoison&&target().toxin)c.hits++
   if(c.genome)c.hit+=c.genome*S.deck.filter(id=>{const e=geneOf(id).effects;return e.add||e.mist||e.onHit||e.clean||e.seed||e.double||e.doubleAll||e.spreadHost||['incubate','wall','mistTurn','cycleMist','deathMist','firstToxin'].includes(e.rule)}).length
   if(c.pay||c.upTo){
-   c.payment=c.upTo?Math.min(S.power,c.upTo):S.power>=c.pay?c.pay:0
+   c.payment=repeat?repeat.payment||0:c.upTo?Math.min(S.power,c.upTo):S.power>=c.pay?c.pay:0
    if(c.payment){
     c.hit+=c.plusHit||c.payment*(c.perLight||0)
     c.hits+=c.plusHits||0
@@ -633,6 +635,20 @@ function card(id,live=false){
    }
   }
   c.modifiers=[]
+  const buff=has(6),debuff=has(venomHelix)
+  if(buff){
+   if(c.impulse)c.impulse++
+   if(c.afterLight)c.afterLight++
+   if(c.rule==='strength'||c.rule==='dexterity')c.amount++
+  }
+  if(debuff)for(const key of ['weak','expose'])if(c[key])c[key]++
+  if(c.add)c.stackValue=k===2?toxinAmount(c.add+debuff):c.add+buff
+  if(c.clean&&debuff)c.clean++
+  if(c.mist)c.mistValue=toxinAmount(c.mist+debuff)
+  if(c.draw&&S.staticDraw){c.draw--;c.reducedDraw=true}
+  if(['used','usedPlus'].includes(c.by))c.previous=S.used
+  if(buff&&(c.kind!==2&&c.add||c.impulse||c.afterLight||['strength','dexterity'].includes(c.rule)))c.modifiers.push(acquisitionOrder().indexOf(6))
+  if(debuff&&(c.kind===2&&c.add||c.mist||c.weak||c.expose||c.clean&&!target().toxin))c.modifiers.push(acquisitionOrder().indexOf(venomHelix))
   if(c.hit||c.weak||c.delay){
    const change=fn=>onEffect(fn,!!c.hit)
    trigger({
@@ -650,7 +666,7 @@ function card(id,live=false){
   }
   if(c.hit&&k===0)c.hit+=S.power
   if(bonus){
-   const value=bonuses[bonus][1](c)
+   const value=c.bonusValue=bonuses[bonus][1](c)
    c.boosted=value>0
    if(c.by)c.hit+=value
    else c.block+=value
@@ -678,8 +694,8 @@ function infuseCost(c){return c.pay||c.auto||c.upTo||(c.rule==='midnight'?2:0)}
 function infuseText(c,markup,resolved){
  const base=c.printed||c,live=c.lightAvailable!=null
  const cost=infuseCost(base),parts=[]
- if(base.hit)parts.push('Deal '+base.hit+' damage'+(base.hits>1?' × '+base.hits:'')+(base.area?' to all':''))
  if(base.block)parts.push('Gain '+base.block+' Guard')
+ if(base.hit)parts.push('Deal '+base.hit+' damage'+(base.hits>1?' × '+base.hits:'')+(base.area?' to all':''))
  if(base.draw)parts.push('Draw '+base.draw)
  if(base.discardFirst)parts.push('Discard 1')
  const compact=live&&markup&&!resolved
@@ -735,6 +751,7 @@ function geneText(c,resolved=false,markup=false){
  if(c.redraw)text.push('Discard to draw '+c.redraw+' and Exhaust')
  if(c.life)text.push('Lose '+c.life+' HP')
  if(c.spend)text.push('Spend all '+stat)
+ if(c.block||c.printed?.block)text.push('Gain '+number('block')+' Guard')
  if(c.strip)text.push(c.strip===true?(c.area?'Remove all prey Guard':'Remove Guard and Reflect'):'Remove '+c.strip+' Guard')
  if(c.hit||c.rawHit){
   const hit=c.range?c.range.map(n=>number('hit',n)).join('–'):number('hit')
@@ -743,15 +760,19 @@ function geneText(c,resolved=false,markup=false){
  }
  if(c.impulse)text.push('Gain '+c.impulse+' Impulse')
  if(c.refundImpulse)text.push('Refund all Impulse')
- if(c.clean)text.push('Apply '+c.clean+' Toxin if clean')
- if(c.onHit)text.push('Apply '+c.onHit+' Toxin per unblocked hit')
+ if(c.bend)text.push(c.printed&&!resolved?'Bends right ×'+c.bend+' at half damage':'Half damage to the next prey'+(c.bend===2?', then half again to the third':''))
+ if(c.clean)text.push('If prey has no Toxin, apply '+c.clean+' Toxin')
+ if(c.perExhaust&&(!c.printed||resolved))text.push('+'+c.perExhaust+' per exhausted gene'+(c.printed?' ('+c.printed.hit+' + '+c.exhaustCount+' × '+c.perExhaust+')':''))
+ if(c.previous!=null&&resolved)text.push(c.previous+' previous plays')
+ if(c.onHit)text.push('Apply '+c.onHit+' Toxin per unblocked hit'+(c.printed&&has(venomHelix)?' (+1 once per prey)':''))
  if(!resolved&&c.genome)text.push('+'+c.genome+' per Toxin gene in genome')
  if(c.repeatPoison&&!resolved)text.push('Hit twice against poisoned prey')
  if(c.infectedDouble&&!resolved)text.push('Double against poisoned prey')
  if(c.pulse)text.push('Trigger '+(c.area?'all ':'')+'Toxin × '+c.pulse)
  if(c.spendAfter)text.push('Clear Toxin')
  if(c.finish)text.push('Heal '+c.finish+' per kill')
- if(c.block||c.printed?.block)text.push('Gain '+number('block')+' Guard')
+ if(c.coil)text.push('Next Attack costs 0 energy')
+ if(c.net)text.push('Costs 1 less each play this fight')
  if(c.add)text.push((k===2?'Apply ':'Gain ')+number('add',c.stackValue)+' '+stat)
  if(c.double)text.push('Double '+stat)
  if(c.doubleAll)text.push('Double all Toxin')
@@ -777,7 +798,7 @@ function geneText(c,resolved=false,markup=false){
  if(c.ethereal)text.push('Ethereal')
  if(c.retain)text.push('Retain')
  if(!resolved&&!c.boosted&&!c.scaled){
-  if(bonus)text.push('+'+bonuses[bonus][0])
+  if(bonus&&!c.perExhaust)text.push('+'+bonuses[bonus][0])
   if(c.scale)text.push('+'+c.scale+' per '+stat)
   if(c.rays)text.push('+1 hit per 3 Light')
  }
