@@ -383,7 +383,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.20</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.21</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -656,7 +656,7 @@ function gainStacks(n){
    for(const foe of alive())if(foe!==target())infect(foe,spores)
   }
  }else{
-  S.power+=n;emit(stack(),n)
+  S.power+=n;emit(stack(),n,null,S.kind===1?{lightAfter:S.power}:{})
   // Saved gel totals include Stiff Gel. Only its bonus scales with quantity.
   if(S.kind===0&&S.rules.gel)trigger({gel:(amount,mark)=>{mark();gainGuard(amount*(amount===1&&has(stiffGel)?n:1))}})
  }
@@ -686,7 +686,7 @@ function blastAll(n,source){
 }
 function spendLight(n){
  if(!n||S.power<n)return false
- S.power-=n;emit('Light',-n)
+ S.power-=n;emit('Light',-n,null,{lightAfter:S.power})
  const first=!S.lightSpent,large=n>=3&&!S.largeSpend
  S.lightSpent=true
  if(large)S.largeSpend=true
@@ -1090,7 +1090,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
  if(c.life)trigger({painGuard:onEffect(gainGuard)})
  const pain=S.guard-beforePain
  if(!repeat&&c.spend){
-  emit(stack(),-S.power,S.kind===2?host:null,S.kind===2?{stacks:0}:{})
+  emit(stack(),-S.power,S.kind===2?host:null,S.kind===2?{stacks:0}:S.kind===1?{lightAfter:0}:{})
   S.power=0
   if(S.kind===2)host.toxin=0
  }
@@ -1318,6 +1318,11 @@ function present(batch,done,log=true,enemyTurn=false){
   for(const ev of batch)if(ev.target<0&&ev.hpLoss)showWound(ev)
   return done()
  }
+ // Turn opening renders after drawing. Replay its committed Light changes from
+ // their actual starting value, without consulting a pending play or preview.
+ const swarm=S.kind===1?$('.light-swarm'):null
+ const firstLight=swarm&&batch.find(e=>e.lightAfter!=null)
+ if(firstLight&&!quietMotion())showLight(swarm,firstLight.lightAfter-firstLight.amount,false)
  const transition=enemyTurn&&S.hp>0&&alive().length?pace(280):0
  let i=0,last,delivered=false
  const grouped=new Set()
@@ -1328,6 +1333,7 @@ function present(batch,done,log=true,enemyTurn=false){
    show(ev)
  }
  function show(ev){
+   if(swarm?.isConnected&&ev.lightAfter!=null)showLight(swarm,ev.lightAfter,!quietMotion())
    if(ev.kind==='Refraction'){
     if(!quietMotion())bendRay(ev)
     return setTimeout(step,pace(150))
@@ -2591,6 +2597,72 @@ function scrollHand(dir){
  row.scrollBy({left:dir*row.clientWidth*.83,behavior:motion?'smooth':'instant'})
 }
 window.addEventListener('resize',fitHand)
+// Light is counted in units, groups of five and groups of twenty-five.
+function lightPoints(value){
+ const large=Math.floor(value/25),medium=Math.floor(value/5)%5,small=value%5
+ const points=[]
+ for(const [unit,count] of [[25,large],[5,medium],[1,small]]){
+  const copies=unit===25&&count>5?1:count
+  for(let i=0;i<copies;i++)points.push({unit,count:copies===1?count:1})
+ }
+ const gap=Math.min(23,87/Math.max(1,points.length-1))
+ return points.map((p,i)=>{
+  const x=(i-(points.length-1)/2)*gap
+  return {...p,x:50+x,y:34+Math.abs(x)*.67+(i%2?10:-4)}
+ })
+}
+function moteMarkup(points){
+ return points.map(({unit,count,x,y},i)=>
+  '<i class="light-mote" data-unit="'+unit+'" style="left:'+x+'%;top:'+y+'%;--orbit:'+(3.3+i%4*.72)+'s;--lag:-'+(i*1.83+.8)+'s">'+
+  (count>1?'<b>×'+count+'</b>':'')+'</i>').join('')
+}
+function showLight(host,value,animate){
+ const prior=Number(host.dataset.light)
+ if(prior===value)return
+ const old=lightPoints(prior),next=lightPoints(value)
+ host.dataset.light=value
+ host.innerHTML=moteMarkup(next)
+ if(!animate||!host.animate)return
+ const gain=value>prior,low=gain?old:next,high=gain?next:old
+ // A 24→25 carry cascades from the units into the fives first. Reverse
+ // the same paths for spending. Sparks never count as additional Light.
+ const steps=[5,25].filter(unit=>Math.floor(prior/unit)!==Math.floor(value/unit))
+ if(!gain)steps.reverse()
+ const ms=pace(268)/Math.max(1,steps.length)
+ function spark(unit,from,to,delay){
+  const dot=document.createElement('i')
+  dot.className='light-spark';dot.dataset.unit=unit;host.append(dot)
+  const at=(p,opacity)=>({left:p.x+'%',top:p.y+'%',opacity})
+  const path=[at(from,1),at(to,.12)]
+  dot.animate(gain?path:path.reverse(),{duration:ms,delay,easing:'ease-in-out',fill:'backwards'}).onfinish=()=>dot.remove()
+ }
+ const center={x:50,y:33}
+ steps.forEach((unit,step)=>{
+  const target=high.findLast(p=>p.unit===unit)||center
+  const source=low.filter(p=>p.unit===unit/5)
+  for(let i=0;i<5;i++){
+   const point=source[i]||(i===4&&steps.length===2?center:{x:16+i*17,y:74-i%2*46})
+   spark(unit/5,point,target,step*ms)
+  }
+  const pulse=document.createElement('i')
+  pulse.className='light-pulse';pulse.style.left=target.x+'%';pulse.style.top=target.y+'%'
+  host.append(pulse)
+  pulse.animate([{scale:.3,opacity:0},{scale:1,opacity:gain?1:.52,offset:.36},{scale:1.8,opacity:0}],
+   {delay:(step+(gain ? .48 : 0))*ms,duration:.75*ms,fill:'backwards'}).onfinish=()=>pulse.remove()
+ })
+ if(!steps.length&&!gain)for(const point of old.slice(next.length)){
+  const dot=document.createElement('i')
+  dot.className='light-spark';dot.dataset.unit=point.unit
+  dot.style.left=point.x+'%';dot.style.top=point.y+'%';host.append(dot)
+  dot.animate([{}, {translate:'-50% 12px',scale:0,opacity:0}],pace(190)).onfinish=()=>dot.remove()
+ }
+ for(const [i,dot] of [...host.querySelectorAll('.light-mote')].entries()){
+  const p=next[i],index=next.slice(0,i).filter(q=>q.unit===p.unit).length
+  const before=old.filter(q=>q.unit===p.unit)[index]
+  if(!before)dot.animate([{scale:0,opacity:0},{scale:1.35,opacity:1,offset:.68},{scale:1}],{duration:pace(160),delay:steps.length?pace(100):0,fill:'backwards'})
+  else dot.animate([{left:before.x+'%',top:before.y+'%'},{left:p.x+'%',top:p.y+'%'}],pace(180))
+ }
+}
 function battleView(){
  const energy=energyReadout()
  const [name,h]=unit()
@@ -2611,6 +2683,7 @@ function battleView(){
  const loss=plan.reduce((n,ev)=>n+(ev.target===-1?ev.hpLoss:0),0)
  const forecast=loss>=S.hp?'Lethal · −'+loss+' HP':loss?'−'+loss+' HP':total?'Fully guarded':'No HP loss'
  return `<div class="arena size${slots}"><div class="hero" style="--h:${h}">
+ ${S.kind===1?'<div aria-hidden="true" class="light-swarm" data-light="'+S.power+'">'+moteMarkup(lightPoints(S.power))+'</div>':''}
  ${dress.has(S.kind)?'<div class="dressed">'+cell(S.kind,h)+regalia(S.kind)+'</div>':cell(S.kind,h)}<h2>${name}</h2>${hpbar(S.hp,S.max,S.guard,plan,-1)}<div class="icons">${statuses()}</div></div>
  <div class="turn"><small>Turn ${S.turn}</small><div aria-live="polite"><strong class="incoming">${total} incoming${penalty.loss?' · Lose '+penalty.loss+' HP':''}</strong><div class="forecast ${loss?'danger':''}">${forecast}</div></div><div class="hint">${S.note||(S.group.length>1?'Select prey to aim.':'Play cards to feed and evolve.')}</div>${btn('Inspect prey','info()')}${btn('Log','combatLog()')}</div>
  <div class="lineup">${lineup}</div></div>

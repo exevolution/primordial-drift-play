@@ -684,10 +684,10 @@ function collectVesicle(){
  S.sample=null;sound('select')
  if(S.phase==='find')advance();else afterReward()
 }
-function sampleReward(){
+function sampleReward(event=false){
  if(S.sample==null)return ''
  const [name,text]=vesicles[S.sample]
- return '<div class="sample"><div>'+btn(bubble(S.sample)+name+' · '+fluidLabel(S.sample),'inspectSample()','reward-line')+'<p>'+text+'</p></div>'+btn('Take','collectVesicle()','gold')+'</div>'
+ return '<div class="sample"><div>'+btn(bubble(S.sample)+name+' · '+fluidLabel(S.sample),'inspectSample()','reward-line')+'<p>'+text+'</p></div>'+btn(event?'Choice: Take':'Take','collectVesicle()','gold')+'</div>'
 }
 function inspectSample(){
  if(S.sample==null)return
@@ -1008,6 +1008,12 @@ function acceptBargain(index){
  sound(offer.trait?'power':'reward')
  render()
 }
+// The same event frame holds illustrations, challengers and the live wheel.
+function eventFrame(art,body,actions,variant=''){
+ return `<article class="event-layout"><div class="event-visual">${art}</div>
+ <div class="event-body"><section class="discovery ${variant}">${body}</section>${actions}</div></article>`
+}
+function eventChoice(label,action){return btn('Choice: '+label,action,'gold')}
 function bargainView(offer){
  const result=S.bargain,price=curseOf(result?.curse??offer.cost)
  let reward,detail
@@ -1022,15 +1028,14 @@ function bargainView(offer){
  }else{
   reward='+'+offer.hp+' max HP';detail=''
  }
- const action=offer.upgrade?btn('Choose a gene','chooseBargainGene()','gold'):btn('Accept trade','acceptBargain()','gold')
- return `<section class="discovery bargain"><small>Event · ${zones[zone()]}</small>
- <h2 class="big">${offer.title}</h2>${artwork(offer.art,S.event)}
+ const action=offer.upgrade?eventChoice('Choose a gene','chooseBargainGene()'):eventChoice('Accept trade','acceptBargain()')
+ return eventFrame(artwork(offer.art,S.event),`<small>Event · ${zones[zone()]}</small>
+ <h2 class="big">${offer.title}</h2>
  <p role="status">${result?'Trade complete. The curse is now in your deck.':offer.story}</p>
  <div class="exchange">
  <div><small>${offer.trait?'Elite adaptation':result?'Received':'You gain'}</small><strong>${reward}</strong>${keywordText(detail)}</div>
  <div><small>${result?'Curse added':'Curse cost'}</small><strong>${price?price.name:'Random curse'}</strong>${price?price.text:btn('View all 10 · 10% each','curseLibrary()','inspect-curses')}</div>
- </div></section>`+
- (result?btn('Continue','advance()','gold'):action+btn('Leave event','advance()'))
+ </div>`,result?eventChoice('Continue','advance()'):action+btn('Leave event','advance()'),'bargain')
 }
 // Resolve before the first render. The saved result also locks the removal
 // choice until the player actually picks a gene.
@@ -1134,10 +1139,11 @@ function tideView(spinning=false){
  const pending=S.tideResult==='remove'&&S.deck.length>1
  const message=S.tideResult==='remove'&&!pending?'Your last gene holds fast.':messages[S.tideResult]
  const heading=spinning?'The current is turning…':tideLabels[undertow.outcomes.indexOf(S.tideResult)]
- return `<section class="discovery undertow"><small>${zones[zone()]} · Each outcome 1 in 6</small>
- <h2 class="big">Undertow</h2>${tideWheel(spinning)}
- <div class="tide-outcome" role="status"><strong>${heading}</strong><p>${spinning?'':message}</p></div></section>`+
- (spinning?'<button disabled class="tide-wait" aria-hidden="true">Continue</button>':!S.hp?btn('Continue','render()','gold'):pending?btn('Choose a gene',"refine('shed',0)",'gold'):btn('Continue','advance()','gold'))
+ return eventFrame(tideWheel(spinning),`<small>${zones[zone()]} · Each outcome 1 in 6</small>
+ <h2 class="big">Undertow</h2>
+ <div class="tide-outcome" role="status"><strong>${heading}</strong><p>${spinning?'':message}</p></div>`,
+ spinning?'<button disabled class="tide-wait" aria-hidden="true">Choice: Continue</button>':
+ pending&&S.hp?eventChoice('Choose a gene',"refine('shed',0)"):eventChoice('Continue',S.hp?'advance()':'render()'),'undertow')
 }
 // Legacy maps placed Pearl Archive separately. New maps roll the merchant independently.
 const sharedEvents=[2,3,15]
@@ -1320,10 +1326,10 @@ function chooseEvent(index){
 function encounterView({title,story,choices}){
  const actions=choices.map((_,i)=>{
   const {title,detail,blocked}=eventOption(i)
-  return '<button onclick="chooseEvent('+i+')" '+(blocked?'disabled':'')+'><strong>'+title+'</strong><span>'+keywordText(blocked||detail)+'</span></button>'
+  return '<button onclick="chooseEvent('+i+')" '+(blocked?'disabled':'')+'><strong>Choice: '+title+'</strong><span>'+keywordText(blocked||detail)+'</span></button>'
  }).join('')
- return '<section class="discovery"><small>Event · '+zones[zone()]+'</small><h2 class="big">'+title+'</h2>'+
-  artwork(S.event%7,S.event)+'<p>'+story+'</p></section><div class="event-actions">'+actions+'</div>'+btn('Leave event','advance()')
+ return eventFrame(artwork(S.event%7,S.event),'<small>Event · '+zones[zone()]+'</small><h2 class="big">'+title+'</h2><p>'+story+'</p>',
+  '<div class="event-actions">'+actions+'</div>'+btn('Leave event','advance()'))
 }
 
 function eventView(){
@@ -1332,10 +1338,11 @@ function eventView(){
  if(bargains[S.event])return bargainView(bargains[S.event])
  const [title,desc,action,fn]=discoveries[S.event]
  const art=S.challenger!=null?enemy(S.challenger):artwork([1,5,2,4,6,3,5,1,1,5,0,4,3,0,2,7][S.event],S.event)
- const head=`<section class="discovery"><small>Event · ${zones[zone()]}</small>
- <h2 class="big">${title}</h2>${art}`
+ const head=`<small>Event · ${zones[zone()]}</small>
+ <h2 class="big">${title}</h2>`
  let details=''
  if(S.event===9)details=`<p>HP after trade · ${Math.min(S.hp,S.max-membraneCost)} / ${S.max-membraneCost}</p>`
- return head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}</section>
- ${S.sample!=null?sampleReward():S.event===4&&S.dna<bloomPrice?'<button disabled>Need 18 DNA</button>':btn(action.replace(/Gain (\d+) DNA/,(_,n)=>'Gain '+dnaDrop(+n)+' DNA'),fn,'gold')}${btn('Leave event','advance()')}`
+ return eventFrame(art,head+`<p>${S.challenger!=null?foes[S.challenger][0]+' · ':''}${desc}</p>${details}`,
+ (S.sample!=null?sampleReward(true):S.event===4&&S.dna<bloomPrice?'<button disabled>Choice: Need 18 DNA</button>':
+ eventChoice(action.replace(/Gain (\d+) DNA/,(_,n)=>'Gain '+dnaDrop(+n)+' DNA'),fn))+btn('Leave event','advance()'))
 }

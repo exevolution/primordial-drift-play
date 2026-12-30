@@ -4,6 +4,11 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.21 Alpha · 2026-12-30
+
+- Event illustrations sit beside the story on wide screens and above it in portrait. Choices stack vertically with costs visible. Event outcomes and costs are unchanged.
+- Euglena’s Light glows above the organism. Small, medium and large motes represent 1, 5 and 25 Light. They merge as Light builds and split or fade when spent. Reduced motion keeps them still.
+
 ## v0.7.20 Alpha · 2026-12-30
 
 - The third shop slot now has a 50% chance to offer one of 20 shop exclusives, including Contractile Ring. All available exclusives have equal odds. Prices and discounts are unchanged.

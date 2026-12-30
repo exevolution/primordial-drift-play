@@ -148,13 +148,13 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .adaptation p{min-height:0;width:95%}
 .drawback{color:#ffa497;line-height:1.5}
 .discovery p,.services p,.slot p{line-height:1.5;color:#c1d9e1;margin:.5em 0 0}
-.discovery .art{width:min(34vw,47vh);margin:2vh auto}
+
 .exchange{display:grid;grid-template-columns:1fr 1fr;gap:.75em;width:min(94vw,36em);margin:.9em auto 0}
 .exchange>div{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.85em;background:#031522d9;border:1px solid #69efda66;border-radius:.7em;color:#c1d9e1;line-height:1.35;text-wrap:balance}
 .exchange strong{color:#fff4d9;font:1.25em Georgia,serif;margin:.35em 0}
 .exchange small{letter-spacing:.12em}
 .exchange>div+div{background:#260f1edb;border-color:#ff879c88;--h:#ff9caf}
-.bargain .art{width:min(56vw,32vh)}
+
 .bargain p{text-wrap:balance}
 .inspect-curses{padding:.55em .35em;color:#ffd2df;background:#491f31;border-color:#ff879c66}
 @media(max-height:520px) and (min-width:550px){
@@ -168,10 +168,10 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 }
 @media(max-width:549px) and (max-height:675px){
  #game:has(.bargain){gap:1.2vh}
- .bargain .art{width:22vh;margin:.5vh auto}
+
  .bargain p{font-size:12px}
  .bargain .exchange{margin-top:.5em}
- .bargain+button{padding:.7em 1em}
+
 }
 .card[data-tier=Curse]{border-color:#ff879c;background:linear-gradient(#36182a,#110e1e)}
 .card[data-tier=Curse] .rarity{color:#ffafbc}
@@ -179,20 +179,7 @@ main:has(.loot,.adaptation,.market,.services,.discovery){padding:12vh 2vw 7vh;ga
 .card[data-tier=Curse].dim b{color:#edb2bf;background:#472131}
 .card[data-tier=Curse] small{display:block;letter-spacing:.05em}
 .card[data-tier=Curse] span{line-height:1.2}
-@media(max-width:600px) and (min-height:650px){
- .discovery .art{width:min(65vw,32vh)}
-}
-@media(max-height:520px) and (min-width:550px){
- #game:has(.discovery){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr auto;justify-items:center}
- .discovery,main:has(.discovery) header{grid-column:1/-1}
- .discovery{display:grid;grid-template-columns:1fr 2fr;align-items:center;width:min(94vw,46em)}
- .discovery>:is(.art,.cell){grid-area:1/1/6/2;width:100%;margin:0}
- .discovery>:not(.art,.cell){grid-column:2}
- .discovery .big,.discovery p{margin-top:.2em}
- .discovery+button{justify-self:end;min-width:0;padding:.7em 1em}
- .discovery+button+button{justify-self:start}
- .discovery+button:last-child{grid-column:1/-1;justify-self:center}
-}
+
 .spring-emblem{color:var(--tone);font-size:11vh;background:radial-gradient(closest-side,#ffac5544,transparent);padding:.1em 0 .3em;filter:drop-shadow(0 0 .16em #ff914a88);animation:breathe 3s ease-in-out infinite}
 .camp small{color:var(--tone)}
 .services,.market,.slot,.sample{display:flex;align-items:center;justify-content:center;gap:1.2em}
@@ -288,7 +275,7 @@ dialog summary{cursor:pointer;color:var(--gold);padding:1em;border-bottom:1px so
 .catalog p{font-size:.95em;text-align:center;margin:0}
 .unknown{display:grid;place-content:center;color:#57979e}
 .unknown small{color:inherit}
-.discovery .cell{max-width:min(54vw,38vh);margin:auto}
+
 .combatlog p{border-bottom:1px solid #335360;padding:.6em 0;margin:.15em auto;font-variant-numeric:tabular-nums}
 .rare{--tone:#ffe2a0}
 .bossline{color:#ffc0b3;margin-top:.6em;font-family:Georgia,serif;font-size:1.13em}
@@ -609,12 +596,7 @@ dialog>.xp-summary{margin:1em auto}
 .lesson p{line-height:1.5;overflow-wrap:anywhere}
 .adaptation .trait-tier{letter-spacing:.07em;margin:0}
 
-.event-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em;width:min(46em,92vw)}
-.event-actions button{display:grid;place-content:center;gap:.4em;line-height:1.4;white-space:normal;padding:1em}
-.event-actions strong{color:#82f0d7}
-.event-actions span{color:#c9deea;font-size:.91em}
-.event-actions span:empty{display:none}
-@media(max-width:620px){.event-actions{grid-template-columns:1fr;gap:.5em}.event-actions button{padding:.65em}}
+
 
 
 @media(max-width:620px){
@@ -628,9 +610,9 @@ dialog>.xp-summary{margin:1em auto}
 }
 
 /* Undertow • the pointer and hub remain fixed above the spinning disc. */
-#game:has(.undertow){gap:1.6vh}
-.undertow{width:min(96vw,40em);text-align:center}
-.undertow h2.big{margin:.18em auto 0}
+
+
+
 .tide-odds{position:relative;margin:1.3vh auto;width:min(90vw,46vh,445px);aspect-ratio:1;overflow:clip;overflow-clip-margin:6px;container-type:inline-size;filter:drop-shadow(0 0 17px #30efce26)}
 .tide-disc,.tide-ring{position:absolute;inset:0;width:100%;height:100%}
 .tide-ring path{fill-opacity:.17}
@@ -646,13 +628,13 @@ dialog>.xp-summary{margin:1em auto}
 .tide-outcome p{margin:.24em auto 0;max-width:35em}
 .tide-wait{visibility:hidden}
 .landed .winner{animation:tide-flash .78s ease-out}
-.landed+.tide-outcome>strong{display:inline-block;animation:tide-glow .78s ease-out}
+.event-layout:has(.landed) .tide-outcome>strong{display:inline-block;animation:tide-glow .78s ease-out}
 @keyframes tide-flash{0%,100%{fill-opacity:.55}22%{fill:#fff8cb;fill-opacity:.95}60%{fill-opacity:.7}}
 @keyframes tide-glow{25%{color:white;text-shadow:0 0 14px #ffcf78;transform:scale(1.09)}}
 @media(max-height:520px) and (min-width:550px){
- #game:has(.undertow){gap:.4em}
- .undertow{width:min(94vw,54em);grid-template-columns:1fr 1.2fr}
- .undertow>.tide-odds{width:min(41vw,62vh);grid-area:1/1/5/2;margin:0 auto}
+
+
+
  .tide-label{font-size:4cqw}
 }
 
@@ -833,11 +815,7 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
  #game .rail~.hand:not(:has(.card:nth-child(6))) .rarity i{font-size:10px}
 }
 
-@media(max-height:520px) and (min-width:550px){
- #game:has(.event-actions){grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
- #game .event-actions{justify-self:end;width:min(100%,46em);grid-template-columns:repeat(2,minmax(0,1fr))}
- #game .event-actions+button{justify-self:start;margin-right:2vw}
-}
+
 
 /* Stable encounter slots, inspection and projected HP loss */
 .vacant{visibility:hidden;pointer-events:none}
@@ -1494,4 +1472,81 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
  .till:has(.sale-quip)>span{margin-left:auto}
  .sale-quip svg{width:43px}
  .sale-quip span{font-size:14px}
+}
+
+/* Event content stays in document flow so all costs and actions are reachable. */
+#game:has(.event-layout){display:flex;justify-content:flex-start;gap:0;padding:0 0 3svh}
+#game:has(.event-layout) .run-bar{position:relative;flex:none;margin-bottom:clamp(27px,5svh,48px)}
+.event-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:5vw;width:min(91vw,1200px);margin:auto;padding:2svh 0}
+.event-visual{display:grid;place-items:center;position:relative;isolation:isolate;min-width:0}
+.event-visual::before{content:"";position:absolute;inset:-10% 0;z-index:-1;background:radial-gradient(closest-side,#3ee5bc1a,#2a9caa10 58%,transparent)}
+.event-visual :is(.art,.cell){width:100%;max-height:56svh;object-fit:contain;filter:drop-shadow(0 12px 20px #00121e99)}
+.event-visual .tide-odds{width:min(100%,61svh,445px);margin:0}
+.event-body,.event-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(8px,1.45svh,17px);min-width:0}
+.event-body{text-align:left;overflow-wrap:anywhere;font-size:clamp(15px,1.23vw,20px)}
+.event-body .discovery{width:100%;margin:0 0 .5em;text-align:inherit}
+.event-body .big{margin:.22em 0 0;font:normal clamp(32px,3.75vw,58px)/1.04 Georgia,serif;color:#fff1ce;text-wrap:balance}
+.event-body .discovery p{width:auto;max-width:none;margin:.6em 0 0;line-height:1.45;color:#d5e9eb}
+.event-body .exchange{width:100%;text-align:center;font-size:.9em}
+.event-body>button,.event-actions button{min-width:0;width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;padding:.86em 1em;line-height:1.3}
+.event-body .gold,.event-actions button{font:inherit;text-transform:none;letter-spacing:normal;text-align:left;background:linear-gradient(105deg,#123c43ed,#071f31e6);border:1px solid #68dfc88a;color:#a5ffe6;box-shadow:inset 3px 0 #6edabe;border-radius:.65em}
+.event-actions button{display:grid;gap:.26em;grid-template-columns:minmax(0,1fr)}
+.event-actions span{color:#e0edf4;font-size:.91em}
+.event-actions span:empty{display:none}
+.event-body>button.gold,.event-actions strong{font-weight:650}
+.event-body button:enabled:is(:hover,:focus-visible){border-color:var(--gold);box-shadow:inset 3px 0 var(--gold),0 0 18px #ffe3a31f}
+.event-body button:disabled{opacity:.76}
+.event-actions button:disabled span{color:#ffbea6}
+.event-body .sample{display:grid;grid-template-columns:minmax(0,1fr)}
+.event-body .sample .gold{min-width:0}
+@media (orientation:portrait),(max-width:540px){
+ .event-layout{grid-template-columns:minmax(0,1fr);gap:2.8svh;width:min(90vw,620px)}
+ .event-visual :is(.art,.cell){width:min(85vw,46svh);max-height:24svh}
+ .event-visual .tide-odds{width:min(77vw,38svh)}
+ .event-body .discovery{text-align:center}
+ .event-layout:has(.event-actions button:nth-child(3)){gap:1.25svh;padding-block:0}
+ .event-layout:has(.event-actions button:nth-child(3)) .art{width:min(68vw,29svh)}
+ .event-actions:has(button:nth-child(3)){gap:8px}
+ .event-actions:has(button:nth-child(3)) button{padding:.65em .85em}
+ body:has(.event-layout) .modifications{inset:12svh 0 auto;height:22svh}
+}
+@media (max-height:540px) and (orientation:landscape){
+ #game:has(.event-layout){padding-bottom:6px}
+ #game:has(.event-layout) .run-bar{margin-bottom:23px}
+ .event-layout{width:95vw;grid-template-columns:minmax(0,.7fr) minmax(0,1fr);gap:3vw;padding:3px 0}
+ .event-body,.event-actions{font-size:13px;gap:6px}
+ .event-body .discovery{margin:0}
+ .event-body .big{font-size:clamp(23px,6.5svh,32px);margin-top:.1em}
+ .event-body .discovery p{margin-top:.25em;line-height:1.25}
+ .event-body>button,.event-actions button{min-height:34px;padding:.48em .8em}
+ .event-body .exchange{font-size:12px}
+ .event-body:has(.bargain,.event-actions button:nth-child(3)){gap:4px}
+ .event-actions:has(button:nth-child(3)) button{padding:.33em .7em;gap:2px}
+ .event-layout:has(.event-actions button:nth-child(3)){grid-template-columns:minmax(0,.58fr) minmax(0,1fr)}
+ .event-body .exchange{margin-top:.35em}
+ .event-body .exchange>div{padding:.32em;line-height:1.2}
+}
+
+@media(orientation:landscape) and (min-width:541px){
+ body:has(.event-layout) .modifications{right:55vw}
+}
+/* A narrow arc over Euglena, independent of the status row and aim surface. */
+.arena .hero:has(.light-swarm){position:relative}
+.light-swarm{position:absolute;inset:-4px 6% auto;height:clamp(24px,6svh,66px);z-index:2;--sun:clamp(5px,.86svh,9px)}
+@media(min-height:620px){.light-swarm{top:clamp(-23px,-2svh,-12px)}}
+.light-swarm,.light-swarm *{pointer-events:none}
+.light-swarm i{display:block;position:absolute;margin:0;translate:-50% -50%;border-radius:50%;width:var(--sun);aspect-ratio:1;background:radial-gradient(circle at 45% 42%,white 12%,#fffac4 38%,#ffd951 70%,#ffab2c);box-shadow:0 0 4px #fff7ac,0 0 10px #ffb22f,0 0 18px #ffaf2266}
+.light-swarm i[data-unit="5"]{width:calc(1.72 * var(--sun));outline:1px solid #fff7ad88;outline-offset:1px}
+.light-swarm i[data-unit="25"]{width:calc(2.7 * var(--sun));outline:1px solid #ffdb73;outline-offset:2px;box-shadow:0 0 9px #ffea74,0 0 19px #ffb927,0 0 36px #e486264d}
+.light-swarm i b{position:absolute;top:80%;left:50%;transform:translateX(-50%);color:#fff7ca;font:700 12px/1.2 system-ui;text-shadow:1px 1px 3px #031827,-1px -1px 3px #031827}
+.light-swarm i.light-pulse{width:calc(5 * var(--sun));background:radial-gradient(circle,#fffde3,#ffdf6499 42%,transparent 70%);box-shadow:none}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) .light-mote{animation:sun-orbit var(--orbit) ease-in-out var(--lag) infinite;--radius:clamp(2px,.45svh,6px)}
+ body:not(.still) .light-mote:nth-child(2n){animation-direction:reverse;--radius:clamp(3px,.8svh,9px)}
+}
+@keyframes sun-orbit{
+ 0%,100%{transform:translateX(calc(-1 * var(--radius)))}
+ 25%{transform:translateY(calc(-1 * var(--radius)));filter:brightness(1.28)}
+ 50%{transform:translateX(var(--radius))}
+ 75%{transform:translateY(var(--radius))}
 }
