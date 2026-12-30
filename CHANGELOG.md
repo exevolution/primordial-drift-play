@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.22 Alpha · 2026-12-30
+
+- Tap anywhere on a combat vesicle reward to collect it. Its effect appears below the name. If your slots are full, the reward stays available.
+- A red ribbon with a glowing yellow x2 marks whole-gene repeats in your hand, queue and play area. Ordinary multi-hit attacks still show their hit count in the text.
+- Adaptation icons are twice as tall and fill the available width before scroll arrows appear. The arrows slide the row smoothly unless motion is reduced or disabled.
+- Euglena’s largest Light motes orbit a shared center. A single largest mote stays in the center. Smaller motes circle farther out. When Infuse spends Light, larger motes split as needed and only the spent Light bursts into sparks.
+
 ## v0.7.21 Alpha · 2026-12-30
 
 - Event illustrations sit beside the story on wide screens and above it in portrait. Choices stack vertically with costs visible. Event outcomes and costs are unchanged.

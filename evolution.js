@@ -463,18 +463,23 @@ function adaptationBar(){
 function fitStrip(){
  const bar=$('.perk-strip')
  if(!bar?.firstElementChild)return
- const track=bar.firstElementChild,w=track.firstElementChild.offsetWidth
- if(!w)return
- const overflow=track.children.length*w>bar.clientWidth
- bar.lastElementChild.hidden=!overflow
- const slots=Math.max(1,Math.floor((bar.clientWidth-bar.lastElementChild.offsetWidth)/w))
- track.style.width=Math.min(track.children.length,slots)*w+'px'
- track.scrollLeft=stripOffset
- track.onscroll=()=>{stripOffset=track.scrollLeft}
+ const track=bar.firstElementChild,arrows=bar.lastElementChild
+ // Test the whole row first. Reserved arrow space must never cause overflow.
+ arrows.hidden=true
+ if(!track.clientWidth)return
+ arrows.hidden=track.scrollWidth<=track.clientWidth
+ track.scrollTo({left:stripOffset,behavior:'instant'})
+ stripOffset=track.scrollLeft
+ track.destination=null
+ track.onscroll=()=>{if(track.isConnected)stripOffset=track.scrollLeft}
+ track.onwheel=track.onpointerdown=()=>{track.destination=null}
 }
 function moveStrip(dir){
  const track=$('.perk-strip section')
- track.scrollLeft+=dir*track.clientWidth
+ const max=track.scrollWidth-track.clientWidth
+ const left=Math.max(0,Math.min(max,(track.destination??track.scrollLeft)+dir*track.clientWidth))
+ track.destination=left
+ track.scrollTo({left,behavior:quietMotion()?'instant':'smooth'})
  stripOffset=track.scrollLeft
 }
 // One-off rewards and arrivals render a new scene outside the combat journal.
@@ -485,8 +490,11 @@ function glowRule(name){
 function glowTrait(index,done){
  const icon=$('.perk-strip [data-slot="'+index+'"]')
  if(!icon?.animate||!motion||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return done()
- const track=icon.parentElement,x=index*icon.offsetWidth
- if(x<track.scrollLeft||x+icon.offsetWidth>track.scrollLeft+track.clientWidth)track.scrollLeft=x
+ const track=icon.parentElement,x=icon.getBoundingClientRect().left-track.getBoundingClientRect().left
+ if(x<0||x+icon.offsetWidth>track.clientWidth){
+  track.destination=null
+  track.scrollLeft+=x
+ }
  const duration=fast?115:230
  icon.animate([{filter:'brightness(1)'},{filter:'brightness(2) drop-shadow(0 0 6px #ffdd80)'},{filter:'brightness(1)'}],{duration})
  setTimeout(done,duration)
@@ -687,7 +695,9 @@ function collectVesicle(){
 function sampleReward(event=false){
  if(S.sample==null)return ''
  const [name,text]=vesicles[S.sample]
- return '<div class="sample"><div>'+btn(bubble(S.sample)+name+' · '+fluidLabel(S.sample),'inspectSample()','reward-line')+'<p>'+text+'</p></div>'+btn(event?'Choice: Take':'Take','collectVesicle()','gold')+'</div>'
+ const title=name+' · '+fluidLabel(S.sample)
+ if(!event)return btn(bubble(S.sample)+'<span>'+title+'<span>'+text+'</span></span>','collectVesicle()','reward-line vial-reward')
+ return '<div class="sample"><div>'+btn(bubble(S.sample)+title,'inspectSample()','reward-line')+'<p>'+text+'</p></div>'+btn('Choice: Take','collectVesicle()','gold')+'</div>'
 }
 function inspectSample(){
  if(S.sample==null)return

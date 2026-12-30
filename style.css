@@ -1049,16 +1049,16 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
 @media(max-height:355px){#game .stock .card span{display:none}}
 
 /* Acquisition order is independent of the visible slice. */
-#game header .perk-strip{position:absolute;left:1vw;top:100%;width:98vw;display:flex;align-items:center;pointer-events:none;--perk:clamp(26px,4.2vh,42px);z-index:4}
-.perk-strip section{display:flex;overflow-x:auto;scrollbar-width:none;pointer-events:auto;overscroll-behavior:contain}
-.perk-strip aside:not([hidden]){display:flex;pointer-events:auto}
+#game header .perk-strip{position:absolute;inset:100% 1% auto;display:flex;align-items:center;pointer-events:none;z-index:4}
+.perk-strip section{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior:contain}
+.perk-strip section button,.perk-strip section:has(+ aside:not([hidden])){pointer-events:auto}
+.perk-strip aside:not([hidden]){display:flex;flex:none;pointer-events:auto}
 #game header .perk-strip button{display:flex;align-items:center;justify-content:center;padding:2px;margin:0;position:relative;width:var(--perk);min-width:0;flex:none;height:var(--perk);min-height:0;background:transparent;border:0;color:var(--h);font-size:14px}
 #game header .perk-strip .apex{color:var(--gold)}
 #game header .perk-strip svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #02141e)}
-#game header .perk-strip .charge{font:700 11px/1.16 sans-serif;right:0;bottom:0}
-#game header .perk-strip aside button{font-size:22px;width:calc(var(--perk)*.8);color:var(--gold);background:#051b2be0}
+#game header .perk-strip .charge{font:700 clamp(12px,1.9vh,18px)/1.16 sans-serif;right:0;bottom:0}
+#game header .perk-strip aside button{font:normal calc(var(--perk)*.8)/1 Georgia;width:max(42px,var(--perk)*.8);color:var(--gold);background:#051b2be0}
 #game[data-scene=shop] header{position:relative}
-#game[data-scene=shop] .till{margin-top:clamp(24px,4.2vh,42px)}
 #game[data-scene=reward]{padding:calc(8vh + 48px) 0 56px;gap:0;justify-content:center}
 .rewards{width:clamp(295px,30vw,510px);max-width:96vw;padding:clamp(12px,1.4vw,28px);border:1px solid #82d7c780;border-radius:16px;background:linear-gradient(#0e3244f5,#041522f5);box-shadow:0 22px 72px #0009;display:grid;gap:8px}
 .rewards h2{color:var(--gold);margin-bottom:4px}
@@ -1086,7 +1086,6 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
  #modal .reward-picks .card span{font-size:10px}
 }
 @media(max-height:520px){
- #game header .perk-strip{--perk:21px}
  #game[data-scene=reward]{padding:4px 0 42px;gap:4px}
  .rewards{gap:2px;padding:6px 10px}
  .rewards h2{font-size:18px;margin:0}
@@ -1094,11 +1093,8 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
  .reward-line i:first-child,.reward-line i svg{width:24px;font-size:18px}
  .reward-line .bubble{width:20px}
  #modal .reward-picks .card{height:180px}
- #game[data-scene=shop] .till{margin-top:0}
- #game[data-scene=shop] header .perk-strip{width:30vw}
 }
 
-#game header .perk-strip{width:98%}
 #game[data-scene=reward] header{position:absolute;top:0}
 #game[data-scene=reward]{padding:128px 0 64px}
 #game[data-scene=reward] #tools{margin:0}
@@ -1113,10 +1109,6 @@ body:has(#game[data-scene=reward]) #tools{position:fixed;margin:0;bottom:5px;rig
  .rewards{gap:1px}
 }
 
-@media(orientation:landscape) and (max-height:520px){
- #game:has(.arena) header .perk-strip{width:48%}
- #game[data-scene=reward] .perk-strip{width:28%}
-}
 @media(orientation:portrait){
  #game[data-scene=reward]{padding:128px 0 80px}
 }
@@ -1431,7 +1423,13 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
 
 .rewards{grid-template-columns:minmax(0,1fr)}
 .sample,.sample>div,.sample button{min-width:0}
-.rewards .sample{max-width:100%;padding:0}
+.rewards .vial-reward{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.vial-reward>span{min-width:0;font:600 clamp(22px,1.7vw,28px)/1.1 Georgia;color:var(--gold)}
+.vial-reward>span>span{display:block;margin-top:3px;font:500 .5em/1.3 system-ui;color:#e0faff}
+.reward-line.vial-reward .bubble{color:var(--fluid);width:26px;margin-inline:4px}
+@media(max-height:520px){
+ .reward-line.vial-reward .bubble{width:20px;margin-inline:2px}
+}
 .sample .reward-line{white-space:normal;overflow-wrap:anywhere;gap:5px}
 .sample .gold{flex:none;padding:.55em}
 
@@ -1530,23 +1528,58 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
 @media(orientation:landscape) and (min-width:541px){
  body:has(.event-layout) .modifications{right:55vw}
 }
-/* A narrow arc over Euglena, independent of the status row and aim surface. */
+/* Concentric Light orbits above Euglena, independent of the aim surface. */
 .arena .hero:has(.light-swarm){position:relative}
-.light-swarm{position:absolute;inset:-4px 6% auto;height:clamp(24px,6svh,66px);z-index:2;--sun:clamp(5px,.86svh,9px)}
+.light-swarm{position:absolute;inset:0 6% auto;height:clamp(36px,6svh,66px);z-index:2;--sun:clamp(4px,.8svh,9px)}
 @media(min-height:620px){.light-swarm{top:clamp(-23px,-2svh,-12px)}}
+.light-swarm:has(.light-mote:nth-child(9)){--sun:clamp(3px,.66svh,7px)}
+.light-mote{left:50%;top:50%;--reach:calc(var(--sun)*var(--radius));transform:rotate(var(--angle)) translateX(var(--reach)) rotate(calc(-1 * var(--angle)))}
 .light-swarm,.light-swarm *{pointer-events:none}
 .light-swarm i{display:block;position:absolute;margin:0;translate:-50% -50%;border-radius:50%;width:var(--sun);aspect-ratio:1;background:radial-gradient(circle at 45% 42%,white 12%,#fffac4 38%,#ffd951 70%,#ffab2c);box-shadow:0 0 4px #fff7ac,0 0 10px #ffb22f,0 0 18px #ffaf2266}
 .light-swarm i[data-unit="5"]{width:calc(1.72 * var(--sun));outline:1px solid #fff7ad88;outline-offset:1px}
 .light-swarm i[data-unit="25"]{width:calc(2.7 * var(--sun));outline:1px solid #ffdb73;outline-offset:2px;box-shadow:0 0 9px #ffea74,0 0 19px #ffb927,0 0 36px #e486264d}
 .light-swarm i b{position:absolute;top:80%;left:50%;transform:translateX(-50%);color:#fff7ca;font:700 12px/1.2 system-ui;text-shadow:1px 1px 3px #031827,-1px -1px 3px #031827}
 .light-swarm i.light-pulse{width:calc(5 * var(--sun));background:radial-gradient(circle,#fffde3,#ffdf6499 42%,transparent 70%);box-shadow:none}
+.light-swarm i.light-pop{box-shadow:0 0 5px #fffec6,0 0 13px #ffcd31}
+.light-swarm i.light-fragment{width:calc(.5 * var(--sun));box-shadow:0 0 4px #ffda4d}
 @media(prefers-reduced-motion:no-preference){
- body:not(.still) .light-mote{animation:sun-orbit var(--orbit) ease-in-out var(--lag) infinite;--radius:clamp(2px,.45svh,6px)}
- body:not(.still) .light-mote:nth-child(2n){animation-direction:reverse;--radius:clamp(3px,.8svh,9px)}
+ body:not(.still) .light-mote{animation:sun-orbit var(--orbit) linear var(--lag) infinite}
 }
 @keyframes sun-orbit{
- 0%,100%{transform:translateX(calc(-1 * var(--radius)))}
- 25%{transform:translateY(calc(-1 * var(--radius)));filter:brightness(1.28)}
- 50%{transform:translateX(var(--radius))}
- 75%{transform:translateY(var(--radius))}
+ to{transform:rotate(calc(var(--angle) + 1turn)) translateX(var(--reach)) rotate(calc(-1turn - var(--angle)))}
+}
+
+/* Keep the adaptation row in the space between the header and the scene. */
+#game[data-scene] header.run-bar{--perk:clamp(52px,8.4vh,84px)}
+#game[data-scene] header.run-bar:has(.perk-strip){position:relative;flex:none;margin-bottom:var(--perk)}
+#game[data-scene=fight]:has(.arena){padding-top:0}
+#game[data-scene=reward]{padding-top:0;justify-content:flex-start}
+#game[data-scene=reward] .rewards{margin-block:auto}
+@media(min-height:541px) and (orientation:landscape){
+ #game[data-scene=map]:has(.travel-map){padding-block:0;gap:4px;justify-content:flex-start}
+ #game .travel-map{margin-block:auto;gap:1vh;padding-block:6px}
+ #game .travel-map .chart.organic{height:clamp(325px,49svh,540px)}
+ #game .travel-map .organic .node{width:clamp(31px,9.3cqh,46px)}
+ #game .travel-map .organic .boss{width:clamp(36px,11cqh,54px)}
+}
+@media(max-height:520px){
+ #game[data-scene] header.run-bar{--perk:42px}
+ #game:has(.travel-map .organic){gap:3px}
+ #game .travel-map .organic.chart{height:clamp(242px,calc(100svh - 105px),410px);min-height:0}
+}
+
+/* Whole plays have a corner ribbon. A hit multiplier stays in the effect text. */
+.card:has(.repeat-ribbon).combo:after{display:none}
+.repeat-ribbon{
+ position:absolute;z-index:2;top:-.38em;right:-.66em;rotate:40deg;
+ width:2.85em;line-height:1.18;pointer-events:none;
+ font:bold clamp(16px,1.65vw,25px)/1.18 system-ui;letter-spacing:-.04em;
+ background:linear-gradient(#ff7860 0,#cc202d 10%,#92051b 90%,#f04f38);
+ clip-path:polygon(0 100%,25% 0,75% 0,100% 100%);
+ color:#fff568;text-shadow:0 0 3px #ffb200,0 0 7px #ffd600,0 1px 2px #450000
+}
+.play-strip .repeat-ribbon{font-size:clamp(15px,2.1vw,19px)}
+.waiting:has(.repeat-ribbon)>i{left:-4px;right:auto}
+@media(max-width:600px),(max-height:520px){
+ .hand .repeat-ribbon{font-size:14px;top:-.72em;right:-.5em;rotate:32deg}
 }

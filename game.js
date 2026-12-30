@@ -383,7 +383,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.21</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.22</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -686,7 +686,7 @@ function blastAll(n,source){
 }
 function spendLight(n){
  if(!n||S.power<n)return false
- S.power-=n;emit('Light',-n,null,{lightAfter:S.power})
+ S.power-=n;emit('Light',-n,null,{lightAfter:S.power,infused:n})
  const first=!S.lightSpent,large=n>=3&&!S.largeSpend
  S.lightSpent=true
  if(large)S.largeSpend=true
@@ -1053,7 +1053,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
  const firstAttack=c.rawHit&&!S.struck,third=(S.used+1)%3===0
  const parent=playing
  playing={id,repeat,number:previewing?0:++serial,parent:parent?.number}
- emit('Play',1)
+ emit('Play',1,null,{repeat})
  for(const slot of new Set(c.modifiers))emit('Adaptation',1,null,{slot})
  if(!repeat)removeHand(i)
  S.used++
@@ -1209,11 +1209,22 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
   }
   if(c.afterLight)gainStacks(c.afterLight)
  }
- // Whole-gene repeats are distinct from Catalyst hits and copies added to hand.
+ // Capture one play's values before a repeat adds more Guard, draws or resources.
+ // The forecast still uses the final state of the complete sequence.
+ function onePlay(){
+  const view=c.printed?{...c,block:c.block+S.guard-guardBefore+pain,energy:S.energy-energyBefore,draw:drawn}:
+   c.pollution&&drawn?{...c,draw:drawn,text:c.text+' Draw '+drawn+'.'}:c
+  if(c.add&&!c.double&&!c.mist&&S.power>stackBefore)view.stackValue=S.power-stackBefore
+  return view
+ }
+ let single,plays=1
  if(!repeat&&r.repeatGene&&S.hp&&host.eh>0){
+  single=onePlay()
   let copies=0
   trigger({repeatGene:onEffect(n=>copies+=n)})
-  for(let j=0;j<Math.min(copies,8)&&host.eh>0;j++)yield* repeatPlay(id,c,depth)
+  for(let j=0;j<Math.min(copies,8)&&host.eh>0;j++){
+   if(yield* repeatPlay(id,c,depth))plays++
+  }
  }
  if(!repeat){
   const result=c.net?id-id%upgradeOffset+900+Math.min(3,netDiscount(id)+1):id
@@ -1223,11 +1234,7 @@ function* resolveSteps(i,c=card(S.hand[i],true),automatic=false,depth=0,repeatID
  else emit(c.rule?'Active power':c.once?'Exhaust':'Discard',1)
  if(!repeat&&c.once&&!c.rule)drawn+=onExhaust(id)
  playing=parent
- // Report grants separately from costs and reflected damage. The view is
- // ephemeral so reading a card can never change its effects on the next play.
- const view=c.printed?{...c,block:c.block+S.guard-guardBefore+pain,energy:S.energy-energyBefore,draw:drawn}:
-  c.pollution&&drawn?{...c,draw:drawn,text:c.text+' Draw '+drawn+'.'}:c
- if(c.add&&!c.double&&!c.mist&&S.power>stackBefore)view.stackValue=S.power-stackBefore
+ const view=plays>1?{...single,plays}:onePlay()
  return {c,hits,view}
 }
 const quietMotion=()=>!motion||typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1270,12 +1277,16 @@ function phaseBanner(name){
 function queueView(){
  if(!document.createElement)return
  refreshForecast()
+ const repeats=[]
  document.querySelectorAll('.hand .live-text').forEach((el,i)=>{
   if(S.hand[i]==null)return
   const {c,error}=queuedCheck(i)
   el.closest('.card').querySelector('b').textContent=c.cost
   el.closest('.card').classList.toggle('dim',!!error)
-  el.innerHTML=keywordText(handText(i,c))
+  const view=handView(i,c)
+  repeats[i]=view.plays
+  setRibbon(el.closest('.card'),view.plays)
+  el.innerHTML=keywordText(handText(i,c,view))
  })
  const label=$('#pending')
  if(label){
@@ -1283,7 +1294,7 @@ function queueView(){
   label.innerHTML=manual.map(({i,target},n)=>{
    const angle=Math.min(6,20/Math.max(1,manual.length-1))*(n-(manual.length-1)/2)
    const title=card(S.hand[i]).name+(target==null?'':' → '+foes[S.group[target].id][0])
-   return '<div class="waiting" style="left:'+gap*n+'%;rotate:'+angle+'deg;z-index:'+(manual.length-n)+'" aria-label="'+(n+1)+'. '+title+'">'+face(S.hand[i])+'<i>'+(n+1)+'</i></div>'
+   return '<div class="waiting" style="left:'+gap*n+'%;rotate:'+angle+'deg;z-index:'+(manual.length-n)+'" aria-label="'+(n+1)+'. '+title+'">'+face(S.hand[i],'',repeats[i])+'<i>'+(n+1)+'</i></div>'
   }).join('')
   paintCards()
  }
@@ -1311,6 +1322,11 @@ function bendRay(ev){
  document.body.append(ray)
  ray.animate([{scale:'0 1'},{scale:'1 1',opacity:1/ev.amount},{opacity:0}],pace(350)).finished.then(()=>ray.remove())
 }
+function resolutionFace(batch,ev){
+ const parent=ev.repeat?ev.parent:ev.play
+ const repeats=batch.filter(e=>e.repeat&&e.parent===parent).length
+ return face(ev.source,'',1+repeats)
+}
 function present(batch,done,log=true,enemyTurn=false){
  if(log)describe(batch)
  if(!document.createElement)return done()
@@ -1333,7 +1349,7 @@ function present(batch,done,log=true,enemyTurn=false){
    show(ev)
  }
  function show(ev){
-   if(swarm?.isConnected&&ev.lightAfter!=null)showLight(swarm,ev.lightAfter,!quietMotion())
+   if(swarm?.isConnected&&ev.lightAfter!=null)showLight(swarm,ev.lightAfter,!quietMotion(),ev.infused)
    if(ev.kind==='Refraction'){
     if(!quietMotion())bendRay(ev)
     return setTimeout(step,pace(150))
@@ -1349,7 +1365,7 @@ function present(batch,done,log=true,enemyTurn=false){
    const slot=ev.play?$('#resolving'):null,finish=['Discard','Exhaust','Active power'].includes(ev.kind)
    const ms=fast?145:290
    if(slot&&ev.play&&last!==ev.play){
-     slot.style.opacity='';slot.innerHTML=face(ev.source);last=ev.play;paintCards()
+     slot.style.opacity='';slot.innerHTML=resolutionFace(batch,ev);last=ev.play;paintCards()
      if(ev.parent)fromPile(slot,'.hand')
    }
    const el=$(ev.target<0?'.hero':'[data-foe="'+ev.target+'"]')
@@ -1562,7 +1578,7 @@ function drainPlays(){
      queueView()
      restoreAim()
      if(motion&&source){
-      const slot=$('#resolving');slot.innerHTML=face(batch[0].source);slot.inert=true
+      const slot=$('#resolving');slot.innerHTML=resolutionFace(batch,batch[0]);slot.inert=true
       const to=slot.getBoundingClientRect()
       const dx=source.x+source.width/2-to.x-to.width/2,dy=source.y+source.height/2-to.y-to.height/2
       fly(slot,[{translate:dx+'px '+dy+'px',scale:Math.min(1.8,source.width/to.width)},{}],{duration:fast?130:260,easing:'ease-out'})
@@ -2095,28 +2111,47 @@ const artwork=(model,id)=>`<canvas class="art" data-model="${model}" data-id="${
 function uncertainDiscard(i,c){
  return c.discardFirst&&S.hand.length>2&&S.hand.some((id,j)=>j!==i&&card(id).auto)
 }
-function handText(i,c){
- if(c.type==='Curse'||c.pollution&&!c.filtered)return c.description
+function handView(i,c){
+ if(c.type==='Curse'||c.pollution&&!c.filtered)return c
  // Use the same isolated resolution as targeting, including triggered Guard,
  // additional draws and energy refunds. Show potential grants even when short on energy.
- const view=afterQueue(i,(index,pending)=>{
+ const queued=manual.find(q=>q.i===i)
+ return afterQueue(i,(index,pending)=>{
+  if(queued?.target!=null){
+   if(!(S.group[queued.target]?.eh>0))return c
+   aim(queued.target)
+  }
   const live=card(S.hand[index],true)
   if(infuseCost(live))live.pendingLight=pending||uncertainDiscard(index,live)
   if(blocked(live,true)||live.discard&&!live.discardFirst||live.pendingLight)return live
-  return resolveGene(index,live).view
+  const playable=!pending&&!blocked(live)
+  const view=resolveGene(index,live).view
+  if(!playable&&view.plays)return {...view,plays:1}
+  return view
  })
+}
+function handText(i,c,view=handView(i,c)){
+ if(c.type==='Curse'||c.pollution&&!c.filtered)return c.description
  return geneText(view,false,true)
 }
-function face(id,fn='',locked=0,handIndex=-1){
+function ribbon(plays){
+ return plays>1?'<em class="repeat-ribbon" aria-label="Plays '+plays+' times">x'+plays+'</em>':''
+}
+function setRibbon(el,plays){
+ el.querySelector('.repeat-ribbon')?.remove()
+ if(plays>1)el.insertAdjacentHTML('afterbegin',ribbon(plays))
+}
+function face(id,fn='',plays=1,handIndex=-1){
  const live=fn.startsWith('selectGene(')
  let c=card(id,live||!!(contaminant(id)&&S?.phase==='fight')),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c',Contamination:'#adf483'})[c.type]
  if(live&&manual.length)c=queuedCheck(handIndex).c
  const dim=live&&(manual.length?queuedCheck(handIndex).error:blocked(c))
  const combo=live&&!dim&&(c.boosted||c.hits>1&&(S.rules.mouths||has(11)&&!S.struck)||c.hit&&(S.kind===0&&S.power||S.rules.chain&&target().toxin)||c.block&&bossTrait('tide')||c.pulse&&S.power||c.scale&&S.power)
- return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">
+ const view=live?handView(handIndex,c):null
+ return `<button data-gene="${id}" data-type="${c.type}" data-tier="${c.tier.name}" class="card ${dim?'dim':combo?'combo':''}" style="--h:${h}" onclick="${fn}">${ribbon(view?.plays??plays)}
  <b>${c.cost}</b><em class="rarity"><i aria-hidden="true">${c.tier.symbol}</i> ${c.tier.name}</em>
  <strong${upgraded(id)?' class="enhanced-name"':''}>${c.name}</strong>${artwork(c.model,id)}
- <small>${c.basic?'Basic · ':''}${c.type==='Curse'?(base(id)===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${keywordText(live?handText(handIndex,c):c.description??c.text)}</span></button>`
+ <small>${c.basic?'Basic · ':''}${c.type==='Curse'?(base(id)===curse.rupture?'Playable':'Unplayable'):c.type}${c.starter==='main'?' · Strike':c.starter==='shield'?' · Defend':c.once&&!c.rule?' · Once':''}</small><span${live?' class="live-text"':''}>${keywordText(live?handText(handIndex,c,view):c.description??c.text)}</span></button>`
 }
 function tierCounts(ids){
  const visible=ids.some(curseOf)?[...tiers,curseTier]:tiers
@@ -2452,7 +2487,7 @@ function cancelAim(){
  if(picked)root.querySelectorAll('.swept').forEach(el=>el.classList.remove('swept'))
  if(!picked)return
  const label=$('.raised .live-text')
- if(label)label.innerHTML=picked.original
+ if(label){label.innerHTML=picked.original;setRibbon(label.closest('.card'),picked.plays)}
  picked=null
  root.classList.remove('aiming','targeting')
  for(const el of root.querySelectorAll('.raised')){el.classList.remove('raised');el.setAttribute('aria-pressed','false')}
@@ -2500,7 +2535,10 @@ function suggestTarget(i){
  const note=$('#aim-note span')
  if(p.c.bend)for(const el of root.querySelectorAll('[data-foe]'))el.querySelector('.prediction').textContent=p.changes[+el.dataset.foe]||''
  const label=$('.raised .live-text')
- if(label)label.innerHTML=p.c.type==='Curse'?picked.original:keywordText(geneText(p.c,false,true))
+ if(label){
+  label.innerHTML=p.c.type==='Curse'?picked.original:keywordText(geneText(p.c,false,true))
+  setRibbon(label.closest('.card'),p.c.plays)
+ }
  if(p.pending){note.innerHTML=keywordText(geneText(p.c,true,true))+' · Light depends on the preceding choice.';return}
  if(p.invalid){note.textContent='Choose prey with Toxin';return}
  const c=p.c,by=c.by||c.guardBy
@@ -2521,7 +2559,7 @@ function selectGene(i,restored=false){
  const plans={}
  const count=c.target==='all'?alive().length:0
  const branches=count>=2?count:0
- picked={i,type:c.target,plans,branches,original:el.querySelector('.live-text').innerHTML}
+ picked={i,type:c.target,plans,branches,original:el.querySelector('.live-text').innerHTML,plays:Number(el.querySelector('.repeat-ribbon')?.textContent.slice(1))}
  root.classList.add('aiming')
  el.getAnimations().forEach(animation=>animation.cancel())
  el.classList.add('raised');el.setAttribute('aria-pressed','true')
@@ -2601,28 +2639,93 @@ window.addEventListener('resize',fitHand)
 function lightPoints(value){
  const large=Math.floor(value/25),medium=Math.floor(value/5)%5,small=value%5
  const points=[]
+ let radius=0,band=0
  for(const [unit,count] of [[25,large],[5,medium],[1,small]]){
+  if(!count)continue
   const copies=unit===25&&count>5?1:count
-  for(let i=0;i<copies;i++)points.push({unit,count:copies===1?count:1})
+  // Equal stars share one ring and velocity. A lone largest star stays central.
+  if(!band)radius=copies===1?0:unit===25?3:unit===5?2:1.65
+  else radius+=unit===5||points[0].unit===25&&band===1?3:2.25
+  for(let i=0;i<copies;i++)points.push({unit,count:copies===1?count:1,radius,angle:i/copies+band*.13,period:9+4*band})
+  band++
  }
- const gap=Math.min(23,87/Math.max(1,points.length-1))
- return points.map((p,i)=>{
-  const x=(i-(points.length-1)/2)*gap
-  return {...p,x:50+x,y:34+Math.abs(x)*.67+(i%2?10:-4)}
- })
+ return points
 }
 function moteMarkup(points){
- return points.map(({unit,count,x,y},i)=>
-  '<i class="light-mote" data-unit="'+unit+'" style="left:'+x+'%;top:'+y+'%;--orbit:'+(3.3+i%4*.72)+'s;--lag:-'+(i*1.83+.8)+'s">'+
+ // Keep the phase through HUD redraws without consulting the run's clock or RNG.
+ const time=document.timeline?.currentTime||0
+ return points.map(({unit,count,angle,radius,period})=>
+  '<i class="light-mote" data-unit="'+unit+'" style="--angle:'+angle+'turn;--radius:'+radius+';--orbit:'+period+'s;--lag:-'+time%(period*1000)+'ms">'+
   (count>1?'<b>×'+count+'</b>':'')+'</i>').join('')
 }
-function showLight(host,value,animate){
+// Spend singles first. Break only the denominations needed for this payment.
+// The temporary sparks never become part of the displayed balance.
+function infuseSparks(host,old,next,amount){
+ const box=host.getBoundingClientRect()
+ const radius=Math.min(17,box.height*.36)
+ const reserves=old.slice()
+ function burst(p,delay){
+  const dot=document.createElement('i')
+  dot.className='light-pop'
+  dot.style.left=p.x+'%';dot.style.top=p.y+'%'
+  host.append(dot)
+  dot.animate([{scale:1,opacity:delay?0:1},{scale:2,opacity:1,filter:'brightness(2)',offset:.49},{scale:0,opacity:0}],
+   {duration:pace(122),delay,fill:'backwards'}).onfinish=()=>dot.remove()
+  for(let i=0;i<6;i++){
+   const ray=document.createElement('i'),angle=i*Math.PI/3
+   ray.className='light-fragment';dot.after(ray)
+   ray.style.left=dot.style.left;ray.style.top=dot.style.top
+   ray.animate([{opacity:0},{opacity:1,offset:.15},{opacity:0,transform:'translate('+Math.cos(angle)*radius+'px,'+Math.sin(angle)*radius+'px)'}],
+    {duration:pace(97),delay:delay+pace(52),fill:'backwards'}).onfinish=()=>ray.remove()
+  }
+ }
+ while(amount>0&&reserves.length){
+  const point=reserves.pop(),delay=point.delay||0
+  if(point.unit===1){burst(point,delay);amount--;continue}
+  if(point.count>1)reserves.push({...point,count:point.count-1})
+  const pulse=document.createElement('i')
+  pulse.className='light-pulse';pulse.style.left=point.x+'%';pulse.style.top=point.y+'%'
+  host.append(pulse)
+  const ms=pace(62)
+  pulse.animate([{scale:.6,opacity:0},{opacity:.85,offset:.35},{scale:1.4,opacity:0}],{duration:ms,delay,fill:'backwards'}).onfinish=()=>pulse.remove()
+  for(let i=0;i<5;i++){
+   const a=2*Math.PI*i/5,r=point.unit===25?radius:radius*.7
+   const child={unit:point.unit/5,x:point.x+100*r*Math.cos(a)/box.width,y:point.y+100*r*Math.sin(a)/box.height,delay:delay+ms}
+   reserves.push(child)
+   const dot=document.createElement('i')
+   dot.className='light-spark';dot.dataset.unit=child.unit;host.append(dot)
+   dot.style.opacity=0
+   dot.animate([point,child].map(p=>({left:p.x+'%',top:p.y+'%',opacity:1})),{duration:ms,delay}).onfinish=()=>dot.remove()
+  }
+ }
+ // Keep each unspent star, including change from a split, on its new orbit.
+ host.querySelectorAll('.light-mote').forEach((dot,i)=>{
+  const p=next[i],from=reserves.find(q=>q.unit===p.unit)
+  if(!from)return
+  if(!(from.count>1))reserves.splice(reserves.indexOf(from),1)
+  dot.animate([{left:50+from.x-p.x+'%',top:50+from.y-p.y+'%',opacity:from.delay?0:1},{left:'50%',top:'50%',opacity:1}],
+   {duration:pace(150),delay:from.delay||0,easing:'ease-out',fill:'backwards'})
+ })
+}
+function showLight(host,value,animate,infused=0){
  const prior=Number(host.dataset.light)
  if(prior===value)return
  const old=lightPoints(prior),next=lightPoints(value)
+ // Merge and split from the stars' actual locations, including mid-orbit.
+ function positions(points){
+  const box=host.getBoundingClientRect()
+  host.querySelectorAll('.light-mote').forEach((dot,i)=>{
+   const r=dot.getBoundingClientRect()
+   points[i].x=100*(r.left+r.width/2-box.left)/box.width
+   points[i].y=100*(r.top+r.height/2-box.top)/box.height
+  })
+ }
+ if(animate&&host.animate)positions(old)
  host.dataset.light=value
  host.innerHTML=moteMarkup(next)
  if(!animate||!host.animate)return
+ positions(next)
+ if(infused)return infuseSparks(host,old,next,infused)
  const gain=value>prior,low=gain?old:next,high=gain?next:old
  // A 24→25 carry cascades from the units into the fives first. Reverse
  // the same paths for spending. Sparks never count as additional Light.
@@ -2636,12 +2739,12 @@ function showLight(host,value,animate){
   const path=[at(from,1),at(to,.12)]
   dot.animate(gain?path:path.reverse(),{duration:ms,delay,easing:'ease-in-out',fill:'backwards'}).onfinish=()=>dot.remove()
  }
- const center={x:50,y:33}
+ const center={x:50,y:50}
  steps.forEach((unit,step)=>{
   const target=high.findLast(p=>p.unit===unit)||center
   const source=low.filter(p=>p.unit===unit/5)
   for(let i=0;i<5;i++){
-   const point=source[i]||(i===4&&steps.length===2?center:{x:16+i*17,y:74-i%2*46})
+   const point=source[i]||(i===4&&steps.length===2?center:{x:32+i*9,y:74-i%2*46})
    spark(unit/5,point,target,step*ms)
   }
   const pulse=document.createElement('i')
@@ -2660,7 +2763,7 @@ function showLight(host,value,animate){
   const p=next[i],index=next.slice(0,i).filter(q=>q.unit===p.unit).length
   const before=old.filter(q=>q.unit===p.unit)[index]
   if(!before)dot.animate([{scale:0,opacity:0},{scale:1.35,opacity:1,offset:.68},{scale:1}],{duration:pace(160),delay:steps.length?pace(100):0,fill:'backwards'})
-  else dot.animate([{left:before.x+'%',top:before.y+'%'},{left:p.x+'%',top:p.y+'%'}],pace(180))
+  else dot.animate([{left:50+before.x-p.x+'%',top:50+before.y-p.y+'%'},{left:'50%',top:'50%'}],{duration:pace(210),easing:'ease-out'})
  }
 }
 function battleView(){
