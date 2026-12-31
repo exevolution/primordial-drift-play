@@ -209,6 +209,7 @@ function createMixer(ac){
    case 'enter':air(.51,.19,1500,260);tone(192,80,.55,.19);ripple([62,69,72],.095);break
    case 'buy':ripple([76,83,88],.12,.054);tone(560,1300,.13,.076,.065);break
    case 'turn':air(.33,.23,2400,340);tone(240,110,.32,.17);break
+   case 'fizzle':air(.24,.16,5600,690);tone(1080,240,.075,.045,.03);tone(720,120,.08,.04,.095);break
    case 'deal':air(.16,.109,870,3700);tone(182,392,.12,.063);break
    case 'error':tone(180,134,.18,.123);tone(194,137,.18,.083,.051);break
    case 'cast':air(.28,.21,350,3600);tone(param?140:202,param?62:570,.21,.094);break

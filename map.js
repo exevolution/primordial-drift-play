@@ -91,6 +91,9 @@ function legacyMap(run){
 }
 const mapWeights={hunt:53,find:22,camp:12,elite:8,shop:5}
 function eliteGroup(region,id){
+ return [id,...formations[id]||[]]
+}
+function legacyEliteGroup(region,id){
  const escort=({42:1,44:6,48:0,46:2,25:0,29:1})[id]
  return escort==null?[id]:[id,region.residents[escort]]
 }

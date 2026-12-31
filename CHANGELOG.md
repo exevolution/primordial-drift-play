@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.26 Alpha · 2026-12-31
+
+- Combat animations now pass clicks and taps through to the arena. Short landscape layouts leave room to inspect status icons.
+- All twelve elites have distinct openings, companions or solo cycles and visible escalation. Existing fights keep their saved patterns. On Depth 0, ordinary hard fights in Sunlit Shallows open at 21 raw damage or less.
+- Exhaust and discard automatically take the remaining eligible genes when there’s no choice. Empty-hand Exhaust effects still resolve. Exhausted genes burn away at center screen with a soft fizzle.
+- Shorter keyword and status descriptions explain the core effects and their timing.
+
 ## v0.7.25 Alpha · 2026-12-31
 
 - Prey in early normal fights can no longer drain Energy. This covers the first three normal wins on Floor 1 and the first two on later floors. Damage, draw penalties and other debuffs are unchanged.

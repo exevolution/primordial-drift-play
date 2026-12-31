@@ -272,7 +272,7 @@ function fly(el,frames,options){
   const r=el.getBoundingClientRect()
   for(const lag of [26,52,78]){
    const ghost=document.createElement('div')
-   ghost.className='gene-wake'
+   ghost.className='gene-wake';ghost.setAttribute('aria-hidden','true')
    Object.assign(ghost.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px',opacity:.2-lag*.0015})
    document.body.append(ghost)
    const path=frames.map(({opacity,...frame})=>frame)
@@ -303,9 +303,57 @@ function deal(){
   if(S.hand[i]!==rinse)fromPile(el,'.rail .pile',(fast?32:64)*i)
  })
 }
-function transferCard(id,mode,source){
+// Counts are presentation-only. The resolver has already committed the pile transfer.
+const burning=new Set()
+function visibleExhaust(){
+ let count=pileIDs('banished').length
+ for(const el of burning)if(el.encounter===S.group&&(el.gene!==rinse||S.banished.includes(rinse)))count--
+ return Math.max(0,count)
+}
+function smolder(id,source,remaining=0){
+ if(quietMotion())return
+ const el=document.createElement('div'),ms=pace(540)
+ el.encounter=S.group;el.gene=id
+ el.className='in-transit smolder'
+ el.setAttribute('aria-hidden','true')
+ el.innerHTML=face(id,null)
+ document.body.append(el);paintCards(el)
+ const center=el.getBoundingClientRect()
+ const start=source||$('.hand').getBoundingClientRect()
+ const stack=burning.size%5
+ burning.add(el)
+ const count=$('[data-count="banished"]')
+ if(count&&id!==rinse)count.textContent=Math.min(+count.textContent,visibleExhaust())
+ el.animate([{translate:vector(center,start),scale:Math.min(1,start.width/center.width)},{translate:'0 0',rotate:(stack%2?-1:1)*stack*5+'deg'}],{duration:ms*.34,easing:'ease-out',fill:'forwards'})
+ const card=el.firstElementChild
+ const rim=document.createElement('div')
+ rim.style.cssText='position:absolute;border-radius:.8em;box-shadow:inset 0 0 9px 2px #ffac38,0 0 9px #f54;border:1px solid #ffdb79'
+ el.append(rim)
+ rim.animate([{inset:'0%',opacity:0},{opacity:1,offset:.15},{inset:'50%',opacity:0}],{delay:ms*.34,duration:ms*.66,fill:'both',easing:'ease-in'})
+ card.animate([0,12,27,41,50].map((edge,i)=>({
+  clipPath:'inset('+edge+'% round '+i*6+'%)',
+  filter:'sepia('+i/4+') brightness('+(1+.26*i)+')',
+  boxShadow:'inset 0 0 '+(i*10)+'px '+i*3+'px #ff621d',
+  opacity:i===4?0:1
+ })),{delay:ms*.34,duration:ms*.66,fill:'forwards',easing:'ease-in'})
+ for(let i=0;i<16;i++){
+  const spark=document.createElement('i'),a=i*2.4
+  const dx=Math.cos(a)*center.width*.45,dy=Math.sin(a)*center.height*.43
+  el.append(spark)
+  spark.animate([{translate:dx+'px '+dy+'px',opacity:0},{opacity:1,offset:.2},{translate:(dx*1.3)+'px '+(dy-35)+'px',opacity:0,scale:.25}],
+   {delay:ms*(.31+i%4*.06),duration:ms*.49,fill:'both'})
+ }
+ setTimeout(()=>{if(el.isConnected)sound('fizzle')},ms*.33)
+ setTimeout(()=>{
+  el.remove();burning.delete(el)
+  const counter=$('[data-count="banished"]')
+  if(counter&&S?.group===el.encounter)counter.textContent=Math.max(0,visibleExhaust()-remaining)
+ },ms)
+}
+function transferCard(id,mode,source,remaining=0){
+ if(mode==='banished')return smolder(id,source,remaining)
  const el=document.createElement('div')
- el.className='in-transit';el.inert=true;el.innerHTML=face(id)
+ el.className='in-transit';el.setAttribute('aria-hidden','true');el.innerHTML=face(id,null)
  document.body.append(el)
  const b=source||$('.hand').getBoundingClientRect()
  paintCards(el)
@@ -315,9 +363,9 @@ function transferCard(id,mode,source){
 }
 function revealContaminations(deliveries,done){
  const grid=document.createElement('div'),moves=deliveries.flatMap(({id,qty,dest})=>Array.from({length:qty},()=>({id,dest})))
- grid.className='deliveries';grid.inert=true
+ grid.className='deliveries';grid.setAttribute('aria-hidden','true')
  grid.style.setProperty('--cols',Math.min(5,moves.length))
- grid.innerHTML=moves.map(m=>face(m.id)).join('')
+ grid.innerHTML=moves.map(m=>face(m.id,null)).join('')
  document.body.append(grid);paintCards(grid)
  const rinseCard=$('.hand [data-gene="'+rinse+'"]')
  if(rinseCard)rinseCard.style.visibility='hidden'

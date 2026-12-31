@@ -120,3 +120,51 @@ const signatures={
 for(const [id,[,name,text]] of Object.entries(signatures))foes[id][3]=name+' · '+text
 const transforms=new Set([54])
 const specialNote=id=>transforms.has(id)?' Below half HP, gains 3 strength and swaps to a new cycle.':''
+
+// Authored encounters use unit-local clocks. Moves are [name, damage, hits, action, value].
+// Keep historical profiles for saved, already-started encounters.
+const formations={42:[56,57],43:[58],44:[59],46:[60,61],29:[62,62],48:[63]}
+const scripts={}
+function pattern(id,hp,title,hint,cycle,loop=0){
+ const moves=cycle.map(([name,damage=0,hits=1,code='',v=0])=>[name,damage,hits,code,v])
+ scripts[id]={hp,title,hint,moves,loop}
+ foes[id][3]=title+' · '+hint
+}
+pattern(25,105,'Grinding Teeth','Each action that damages HP adds 1 Silt to discard. Rake grants 2 Strength.',[
+ ['Serrated Roll',16],['Grind',10,2],['Rake',12,1,'p',2]])
+pattern(26,115,'Tidal Shell','Seal once. Recoil grants Guard. Gain 2 Strength after every second Ram. Draw Tide drains up to 6 HP.',[
+ ['Seal',0,1,'s',12],['Ram',26],['Draw Tide',24,1,'l',6],['Recoil',14,1,'s',10],['Ram',26,1,'p',2]],1)
+pattern(42,65,'Reef Formation','Shields surviving Shelllings. Gain 1 Strength after every second Tidal Push.',[
+ ['Reef Shelter',0,1,'shelter',6],['Slam',14],['Tidal Push',12]])
+pattern(43,125,'Brood Command','Every third action, summon two mites (80% if none, 50% if one), or with 2+ mites, 50% to fortify all. Otherwise attack. Mites flee on leader death.',[
+ ['Signal',22],['Lash',12,2],['Command',16,1,'order']])
+pattern(44,100,'Mycelial Nursery','Stitch protects the Sprout or revives it once at 25% HP with 12 Guard. After its second death, protect self.',[
+ ['Lash',12],['Stitch',10,1,'stitch'],['Spore',7,3]])
+pattern(28,145,'Reflective Orbit','Reflect charges expire on the next action. Lunge grants 2 Strength.',[
+ ['Mirror Ray',22,1,'r',2],['Ray',9,3],['Gather',10,1,'r',3],['Lunge',40,1,'p',2]])
+pattern(27,180,'Heat Cycle','Singe weakens two Guard genes. Prepare during Vent Charge for three Eruption hits and 2 lasting Strength.',[
+ ['Ignite',32],['Singe',28,1,'scorch'],['Vent Charge',0,1,'s',15],['Eruption',18,3,'p',2]])
+pattern(45,165,'Corrosive Sequence','Etch weakens two Guard genes next turn. Shear grants 10 Guard and 2 Strength.',[
+ ['Etch',30,1,'corrode'],['Lunge',38],['Shear',20,1,'s',10]])
+pattern(46,130,'Vent Nursery','Buds detonate on actions 3 and 4. After Slag, repeat from Stoke. Eruption grants 2 Strength.',[
+ ['Slag',14],['Stoke',16,1,'s',10],['Spray',18],['Charge',0,1,'s',15],['Eruption',13,3,'p',2]],1)
+pattern(29,175,'Carrion Heads','Each slain larva adds 1 Teeth hit (max 2). After Devour, repeat from Bud. Each Bud grants 1 Strength.',[
+ ['Devour',27,1,'l',8],['Bud',12,1,'p',1],['Teeth',9,4],['Crush',32]],1)
+pattern(47,220,'Phase Slip','At half HP gain 3 Strength and Fold Into Darkness. Alternate Strobe and Dark Sail. Gain 2 Strength after every second Dark Sail.',[
+ ['Shroud',34,1,'d'],['Strobe',13,3],['Fold',22,1,'s',15]])
+const darkness=[['Fold Into Darkness',0,1,'s',18],['Strobe',10,4,'',0],['Dark Sail',40,1,'',0]]
+pattern(48,205,'Feeding Frenzy','On action 3 of each cycle, consume a Fry below 35% HP for 3 Strength and +12 Crushing Lunge. Kill it to interrupt Feed.',[
+ ['Dive',26],['Double Bite',13,2,'l',8],['Lunge',24,1,'hunt'],['Crushing Lunge',42]])
+// Append-only IDs. Dedicated art variants share existing creature silhouettes.
+foes.push(...[['Left Shellling',0],['Right Shellling',0],['Brood Mite',8],['Root Sprout',7],
+ ['Left Furnace Bud',3],['Right Furnace Bud',3],['Carrion Larva',5],['Lantern Fry',3]].map(([name,art])=>[name,art,1,'','']))
+const reinforce=['Reinforce',0,1,'reinforce',6]
+pattern(56,22,'Left flank','Reinforce the leader every third action. Nip for 6 if alone.',[['Nip',8],['Nip',6],reinforce])
+pattern(57,22,'Right flank','Reinforce the leader on the second action of each cycle. Nip for 6 if alone.',[['Nip',8],reinforce,['Nip',6]])
+pattern(58,22,'Brood bond','Flees when Medusa dies. Newly summoned mites attack next turn.',[['Clip',5],['Rally',3],['Clip',5]])
+pattern(59,50,'Root growth','Gain 2 Strength after every Double Tap.',[['Claw',16],['Thorn',12],['Double Tap',8,2,'p',2]])
+const bud=[['Spark',8],['Flare',10]],burst=['Detonate',18,1,'explode']
+pattern(60,30,'Early fuse','Detonates on action 3. Defeat it to cancel.',[...bud,burst])
+pattern(61,30,'Late fuse','Detonates on action 4. Defeat it to cancel.',[...bud,['Spark',6],burst])
+pattern(62,38,'Carrion bond','Reinforce the Hydra or Bite for 8 if alone. On death add one Teeth hit.',[['Bite',8],['Frenzy',12],reinforce])
+pattern(63,55,'Lure','Shields the Leviathan every third action. Flees if its leader dies.',[['Pulse',14],['Flicker',8],['Illuminate',0,1,'reinforce',8]])
