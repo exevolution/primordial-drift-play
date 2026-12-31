@@ -447,27 +447,58 @@ function adaptationLibrary(){
  list()
 }
 let stripOffset=0
-function adaptationBar(){
- const keys=acquisitionOrder()
+const stripOrder=keys=>[S.kind,S.origin,...keys].join(',')
+const traitCounter=key=>S.phase!=='fight'?null:key===8?S.chloroplast||0:key===15||traitInfo[key]?.rules.lateDraw?S.used%3:null
+function adaptationBar(keys=acquisitionOrder()){
  if(!keys.length)return ''
  const icons=keys.map((key,i)=>{
   const boss=typeof key==='string'&&key!=='origin'
   const origin=origins[S.kind]
   const text=key==='origin'?origin[0]+(S.origin===2?'+':'')+' · '+origin[S.origin]:
    (boss?'Boss':traitLabel(key))+' · '+(boss?bossAdaptations[key]:adaptationDetails(key)).join(' · ')
-  const count=S.phase!=='fight'?null:key===8?S.chloroplast||0:key===15||traitInfo[key]?.rules.lateDraw?S.used%3:null
+  const count=traitCounter(key)
   return `<button class="adaptations ${boss?'apex':''}" data-slot="${i}" data-detail="${text}" aria-label="${text}" onclick="popup('Adaptations',passives())">${key==='origin'?originArt(S.kind):traitIcon(key)}${count!=null?'<b class="charge">'+count+'</b>':''}</button>`
  }).join('')
- return `<nav class="perk-strip" aria-label="Adaptations"><section>${icons}</section><aside><button aria-label="Earlier adaptations" onclick="moveStrip(-1)">‹</button><button aria-label="Later adaptations" onclick="moveStrip(1)">›</button></aside></nav>`
+ return `<nav class="perk-strip" data-order="${stripOrder(keys)}" aria-label="Adaptations"><section>${icons}</section><aside><button aria-label="Earlier adaptations" onclick="moveStrip(-1)">‹</button><button aria-label="Later adaptations" onclick="moveStrip(1)">›</button></aside></nav>`
 }
+function updateStrip(header){
+ const bar=header.querySelector('.perk-strip'),keys=acquisitionOrder()
+ if(!bar&&!keys.length)return false
+ if(bar?.dataset.order!==stripOrder(keys)){
+  bar?.remove()
+  header.insertAdjacentHTML('beforeend',adaptationBar(keys))
+  return true
+ }
+ for(const [i,key] of keys.entries()){
+  const count=traitCounter(key)
+  if(count==null)continue
+  const icon=bar.firstElementChild.children[i],label=icon.lastElementChild
+  if(label.textContent===String(count))continue
+  label.textContent=count
+  if(key===8){
+   icon.dataset.detail=traitLabel(key)+' · '+adaptationDetails(key).join(' · ')
+   icon.setAttribute('aria-label',icon.dataset.detail)
+  }
+ }
+ return false
+}
+const stripObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>fitStrip()):null
+let watchedStrip
 function fitStrip(){
  const bar=$('.perk-strip')
+ if(watchedStrip!==bar){
+  stripObserver?.disconnect()
+  watchedStrip=bar
+  if(bar)stripObserver?.observe(bar)
+ }
  if(!bar?.firstElementChild)return
  const track=bar.firstElementChild,arrows=bar.lastElementChild
- // Test the whole row first. Reserved arrow space must never cause overflow.
- arrows.hidden=true
- if(!track.clientWidth)return
- arrows.hidden=track.scrollWidth<=track.clientWidth
+ // The bar and icon sizes are independent of arrow visibility. Measure once,
+ // before changing the track, even when the strip has fractional-width icons.
+ const width=bar.clientWidth,size=track.firstElementChild.getBoundingClientRect().width
+ if(!width||!size||bar.lastWidth===width&&bar.lastSize===size)return
+ bar.lastWidth=width;bar.lastSize=size
+ arrows.hidden=track.children.length*size<=width+.5
  track.scrollTo({left:stripOffset,behavior:'instant'})
  stripOffset=track.scrollLeft
  track.destination=null
@@ -499,7 +530,7 @@ function glowTrait(index,done){
  icon.animate([{filter:'brightness(1)'},{filter:'brightness(2) drop-shadow(0 0 6px #ffdd80)'},{filter:'brightness(1)'}],{duration})
  setTimeout(done,duration)
 }
-window.addEventListener('resize',fitStrip)
+if(!stripObserver)window.addEventListener('resize',fitStrip)
 
 // Single-use vesicles are carried between encounters. The player decides
 // whether to use or discard an existing vesicle before taking another.

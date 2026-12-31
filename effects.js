@@ -45,10 +45,11 @@ function model(c,m,x,y,size,col,roll,yaw,angle){
    c.beginPath();c.moveTo(A[3],A[4]);c.lineTo(B[3],B[4]);c.lineTo(C[3],C[4]);c.closePath();c.fill();c.stroke()
  }
 }
-function paintCards(){
- document.querySelectorAll('canvas.art').forEach(el=>{
-  const m=+el.dataset.model,id=+el.dataset.id,h=getComputedStyle(el).getPropertyValue('--h').trim()||'#52eaff'
-  const tier=el.closest('[data-tier]')?.dataset.tier
+function paintCards(scope=document){
+ scope.querySelectorAll('canvas.art').forEach(el=>{
+  const card=el.closest('[data-tier]')
+  const m=+el.dataset.model,id=+el.dataset.id,h=card?.style.getPropertyValue('--h').trim()||getComputedStyle(el).getPropertyValue('--h').trim()||'#52eaff'
+  const tier=card?.dataset.tier
   paintCached(el,cardImages,32,[m,id,h,tier].join(':'),360,200,c=>drawCardArt(c,m,id,h,tier))
  })
 }
@@ -195,6 +196,7 @@ function drawEmblem(c,gene,m,h,angle){
  orb(c,163,83,15,'#ffffffde')
 }
 function clearEffects(){
+ clearClouds()
  if(!ticker&&!animations.length)return
  cancelAnimationFrame(ticker);ticker=0;animations.length=0
  ctx.clearRect(0,0,fx.width,fx.height)
@@ -292,7 +294,7 @@ function sendCard(el,to,ms,done){
 }
 function fromPile(el,pile,delay=0){
  const start=$(pile)?.getBoundingClientRect()
- if(start)fly(el,[{translate:vector(el.getBoundingClientRect(),start),scale:.25,rotate:'-12deg',opacity:.3},{}],{duration:fast?235:470,delay,fill:'backwards',easing:'ease-out'})
+ if(start)el.arrival=fly(el,[{translate:vector(el.getBoundingClientRect(),start),scale:.25,rotate:'-12deg',opacity:.3},{}],{duration:fast?235:470,delay,fill:'backwards',easing:'ease-out'})
 }
 function deal(){
  sound('deal')
@@ -306,7 +308,7 @@ function transferCard(id,mode,source){
  el.className='in-transit';el.inert=true;el.innerHTML=face(id)
  document.body.append(el)
  const b=source||$('.hand').getBoundingClientRect()
- paintCards()
+ paintCards(el)
  el.style.left=(b.x+b.width/2-el.offsetWidth/2)+'px'
  el.style.top=(b.y+b.height/2-el.offsetHeight/2)+'px'
  sendCard(el,$('.rail .'+mode),fast?175:350,()=>el.remove())
@@ -316,7 +318,7 @@ function revealContaminations(deliveries,done){
  grid.className='deliveries';grid.inert=true
  grid.style.setProperty('--cols',Math.min(5,moves.length))
  grid.innerHTML=moves.map(m=>face(m.id)).join('')
- document.body.append(grid);paintCards()
+ document.body.append(grid);paintCards(grid)
  const rinseCard=$('.hand [data-gene="'+rinse+'"]')
  if(rinseCard)rinseCard.style.visibility='hidden'
  grid.animate([{opacity:0,scale:.85},{}],fast?110:220)
@@ -338,12 +340,49 @@ function revealContaminations(deliveries,done){
   })
  },fast?365:730)
 }
-function cloud(el,ev,ms){
- const fog=document.createElement('div'),r=(el.querySelector('.cell')||el).getBoundingClientRect()
+// Independent lifetimes, with one opacity ceiling per organism. No timers
+// or completion callbacks on the combat queue.
+const clouds=new Map()
+function clearClouds(target){
+ for(const [i,layer] of clouds){
+  if(target!=null&&target!==i)continue
+  layer.remove();clouds.delete(i)
+ }
+}
+function positionCloud(layer){
+ const r=layer.portrait.getBoundingClientRect()
+ Object.assign(layer.style,{left:r.left+scrollX+'px',top:r.top+scrollY+'px',width:r.width+'px',height:r.height+'px'})
+}
+function refreshClouds(resized=false){
+ for(const [i,layer] of clouds){
+  if(!layer.portrait.isConnected||quietMotion()||!S?.hp||S.phase!=='fight'||i>=0&&!(S.group[i]?.eh>0))clearClouds(i)
+  else if(resized)positionCloud(layer)
+ }
+}
+window.addEventListener('resize',()=>refreshClouds(true))
+function cloud(el,ev){
+ if(quietMotion()||ev.amount<=0)return
+ const i=ev.target,portrait=el.querySelector('.cell')||el
+ let layer=clouds.get(i)
+ if(!layer||layer.portrait!==portrait){
+  clearClouds(i)
+  layer=document.createElement('div')
+  layer.className='toxic-haze';layer.setAttribute('aria-hidden','true')
+  layer.portrait=portrait
+  positionCloud(layer);document.body.append(layer);clouds.set(i,layer)
+ }
+ const fog=document.createElement('div'),strength=Math.min(1,ev.amount/12)
+ const size=.48+.59*strength,opacity=.37+.58*strength
  fog.className='toxic-cloud'
- Object.assign(fog.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})
- document.body.append(fog)
- fog.animate([{scale:.45,opacity:0},{scale:1.12,opacity:.85,offset:.32},{scale:1.5,opacity:0,translate:'0 -14px'}],ms*2).onfinish=()=>fog.remove()
+ fog.style.rotate=(layer.childElementCount*65%180)+'deg'
+ fog.style.setProperty('--density',strength)
+ layer.append(fog)
+ const animation=fog.animate([{scale:size*.58,opacity:0},{scale:size,opacity,offset:.07},
+  {scale:size*1.05,opacity,offset:2000/2400},{scale:size*1.14,opacity:0,translate:'0 -8px'}],2400)
+ animation.onfinish=()=>{
+  fog.remove()
+  if(!layer.childElementCount&&clouds.get(i)===layer)clearClouds(i)
+ }
 }
 function toxinBadge(el,n){
  const row=el.querySelector('.icons')

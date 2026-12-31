@@ -773,6 +773,10 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 .gene-browser label,.gene-browser h3{display:flex;align-items:center;gap:.4em;padding:.5em;border-radius:10px;cursor:pointer}
 .gene-browser label:has(:checked){color:#a2ffe7;background:#64f1cc24;box-shadow:inset 0 0 0 1px #82ffdb77}
 .gene-browser input{accent-color:#7df2d4;width:1em}
+.gene-browser .sort-genes{flex-wrap:wrap;padding:.5em 0;color:#a2ffe7}
+.gene-browser .sort-genes select{flex:1 1 6em;min-width:0;margin:0}
+.gene-browser aside button{padding-inline:.25em;overflow-wrap:anywhere}
+.contamination-list .card small{letter-spacing:.05em}
 .gene-browser hr,.gene-browser h3{border:0;border-bottom:1px solid #9fe9d947}
 .gene-browser .cell{height:30px;width:30px}
 .gene-browser #catalog-cards .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:12px}
@@ -845,6 +849,8 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
 .rail #energy:before{content:'ϟ ';color:#ffd05d}
 .combat-dock .rail .end-turn{font-size:clamp(12px,1.05vw,17px);padding:.75em .1em}
 #game .combat-dock .hand{width:calc(100% - 2 * var(--side));min-width:0}
+/* Keep hover motion without animating hand geometry on draw or discard. */
+.arena .lineup .foe,.combat-dock .hand .card{transition-property:transform,translate,scale,box-shadow,filter,opacity,border-color,background-color}
 @media(min-width:601px){
  #game .combat-dock .hand{flex-wrap:nowrap;justify-content:safe center;gap:8px;padding-inline:6px}
  #game .combat-dock .hand .card{width:min(calc((100% + 8px) / var(--count) - 8px),20.5vh);min-width:0}
@@ -866,9 +872,12 @@ dialog:has(.upgrade-preview) h2{font-size:clamp(20px,4vw,30px)}
  .arena:is(.size4,.size5) .foe .bar{font-size:10px}
 }
 
-.gene-wake,.in-transit,.deliveries,.toxic-cloud{position:fixed;pointer-events:none!important;z-index:83}
+.gene-wake,.in-transit,.deliveries{position:fixed;pointer-events:none!important;z-index:83}
 .gene-wake{border:3px solid #b1fff6;border-radius:10%;background:#82e7eb;filter:blur(6px)}
-.toxic-cloud{background:radial-gradient(ellipse at 60% 65%,#d4ff9d,#74ed4c 20%,transparent 52%),radial-gradient(circle at 28% 50%,#67ce5a 15%,transparent 40%),radial-gradient(ellipse at 55% 30%,#97ff82,transparent 40%);filter:blur(4px)}
+.toxic-haze{position:absolute;opacity:.64;pointer-events:none;z-index:4;overflow:clip}
+.toxic-cloud,.toxic-cloud:after{position:absolute;inset:0;pointer-events:none}
+.toxic-cloud{background:radial-gradient(ellipse at 60% 65%,#ccff94,#76fa51aa 20%,transparent 52%),radial-gradient(circle at 32% 47%,#6adf5e,transparent 39%)}
+.toxic-cloud:after{content:'';opacity:var(--density);background:radial-gradient(ellipse at 55% 30%,#c4ff83,#80f741aa 20%,transparent 46%),radial-gradient(ellipse at 70% 40%,#52ff40,transparent 35%),radial-gradient(ellipse at 24% 67%,#81fa64,transparent 33%)}
 .deliveries{left:50%;top:46%;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(var(--cols),auto);gap:.6vw;z-index:96}
 .in-transit .card,.deliveries .card{width:min(18.6vw,22vh,150px);height:min(31vw,34vh,235px);font-size:clamp(9px,min(1.9vw,1.8vh),12px);padding:.4em .2em;overflow-wrap:anywhere;box-shadow:0 3px 10px #000c;pointer-events:none}
 .deliveries .card .art,.in-transit .card .art{min-height:0;flex:1}
@@ -1057,7 +1066,7 @@ body:has(#game[data-scene=shop]) #tools{position:fixed;bottom:4px;top:auto;right
 #game header .perk-strip .apex{color:var(--gold)}
 #game header .perk-strip svg{width:100%;height:100%;filter:drop-shadow(0 1px 2px #02141e)}
 #game header .perk-strip .charge{font:700 clamp(12px,1.9vh,18px)/1.16 sans-serif;right:0;bottom:0}
-#game header .perk-strip aside button{font:normal calc(var(--perk)*.8)/1 Georgia;width:max(42px,var(--perk)*.8);color:var(--gold);background:#051b2be0}
+#game header .perk-strip aside button{font:normal calc(var(--perk)*.8)/1 Georgia;width:max(36px,var(--perk)*.8);color:var(--gold);background:#051b2be0}
 #game[data-scene=shop] header{position:relative}
 #game[data-scene=reward]{padding:calc(8vh + 48px) 0 56px;gap:0;justify-content:center}
 .rewards{width:clamp(295px,30vw,510px);max-width:96vw;padding:clamp(12px,1.4vw,28px);border:1px solid #82d7c780;border-radius:16px;background:linear-gradient(#0e3244f5,#041522f5);box-shadow:0 22px 72px #0009;display:grid;gap:8px}
@@ -1424,10 +1433,11 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
 .rewards{grid-template-columns:minmax(0,1fr)}
 .sample,.sample>div,.sample button{min-width:0}
 .rewards .vial-reward{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
-.vial-reward>span{min-width:0;font:600 clamp(22px,1.7vw,28px)/1.1 Georgia;color:var(--gold)}
-.vial-reward>span>span{display:block;margin-top:3px;font:500 .5em/1.3 system-ui;color:#e0faff}
+.vial-reward>span{min-width:0;font-weight:600;color:var(--gold)}
+.vial-reward>span>span{display:block;margin-top:3px;font:500 .75em/1.3 system-ui;color:#e0faff}
 .reward-line.vial-reward .bubble{color:var(--fluid);width:26px;margin-inline:4px}
 @media(max-height:520px){
+ .rewards .reward-line{font-size:14px}
  .reward-line.vial-reward .bubble{width:20px;margin-inline:2px}
 }
 .sample .reward-line{white-space:normal;overflow-wrap:anywhere;gap:5px}
@@ -1550,7 +1560,7 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
 }
 
 /* Keep the adaptation row in the space between the header and the scene. */
-#game[data-scene] header.run-bar{--perk:clamp(52px,8.4vh,84px)}
+#game[data-scene] header.run-bar{--perk:clamp(39px,6.3vh,63px)}
 #game[data-scene] header.run-bar:has(.perk-strip){position:relative;flex:none;margin-bottom:var(--perk)}
 #game[data-scene=fight]:has(.arena){padding-top:0}
 #game[data-scene=reward]{padding-top:0;justify-content:flex-start}
@@ -1563,7 +1573,7 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
  #game .travel-map .organic .boss{width:clamp(36px,11cqh,54px)}
 }
 @media(max-height:520px){
- #game[data-scene] header.run-bar{--perk:42px}
+ #game[data-scene] header.run-bar{--perk:31.5px}
  #game:has(.travel-map .organic){gap:3px}
  #game .travel-map .organic.chart{height:clamp(242px,calc(100svh - 105px),410px);min-height:0}
 }

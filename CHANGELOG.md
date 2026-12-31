@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.23 Alpha · 2026-12-30
+
+- Combat now reuses the header, adaptation strip, portraits and unchanged genes to speed up redraws in long runs.
+- Adaptation icons and the strip are 25% smaller. Combat vesicle rewards have larger, easier-to-read descriptions.
+- Genome shows your genes and tier counts. Find organism details in the run menu and browse combat-only Contaminations in the Gene Library.
+- Green Toxin clouds reflect the stacks just applied and linger for two seconds while play continues.
+
 ## v0.7.22 Alpha · 2026-12-30
 
 - Tap anywhere on a combat vesicle reward to collect it. Its effect appears below the name. If your slots are full, the reward stays available.

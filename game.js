@@ -124,8 +124,8 @@ function library(kind){
  popup('Gene library','<div class="gene-browser"><aside><input type="hidden" id="species" value="'+kind+'">'+
  filters('organism',cells.map(([name,h],i)=>cell(i,h)+name))+
  '<hr>'+filters('rarity',tiers.map(t=>t.symbol+' '+t.name))+'<hr>'+filters('role',['Attack','Skill','Power'])+
- '<hr><label><input id="enhanced" type="checkbox">Upgraded</label><select aria-label="Sort" id="order"><option>Rarity</option><option>Name</option><option>Energy</option></select>'+
- btn('Starting deck','starterView()','starter-preview')+btn('Curses','curseLibrary()')+'</aside><section id="catalog-cards"></section></div>')
+ '<hr><label><input id="enhanced" type="checkbox">Upgraded</label><label class="sort-genes" for="order">Sort<select id="order"><option>Rarity</option><option>Name</option><option>Energy</option></select></label>'+
+ btn('Starting deck','starterView()','starter-preview')+btn('Contaminations','contaminationLibrary()','contamination-link')+btn('Curses','curseLibrary()')+'</aside><section id="catalog-cards"></section></div>')
  $('.gene-browser').onchange=showGenes
  showGenes()
 }
@@ -142,8 +142,21 @@ function starterView(){
 function curseLibrary(){
  const species=$('#species')
  const back=species?btn('Back to genes','library('+Number(species.value)+')'):btn('Back to trade','closeBox()')
- popup('Curses','<p>Damage hits Guard first. Losing HP bypasses Guard. Exhausted cards return next fight.</p>'+
+ popup('Curses','<p>Curses stay in your genome between fights. Damage hits Guard first. Losing HP bypasses Guard. Exhausted cards return next fight.</p>'+
   back+'<div class="grid">'+curses.map(c=>face(c.id)).join('')+'</div>')
+}
+function contaminationLibrary(){
+ const libraryView=$('.gene-browser'),sidebar=libraryView.querySelector('aside'),list=$('#catalog-cards')
+ const offsets=[sidebar.scrollTop,list.scrollTop]
+ popup('Contaminations','<p>These temporary genes disappear after combat. Rinse helps you clear Toxin and Venom Exposure.</p>'+
+  '<button class="back-genes">Back to genes</button><div class="grid contamination-list">'+
+  pollutants.map(g=>face(g.id,'',1,-1,true)).join('')+'</div>')
+ $('.back-genes').onclick=()=>{
+  popup('Gene library','')
+  $('#modal').append(libraryView)
+  sidebar.scrollTop=offsets[0];list.scrollTop=offsets[1]
+  $('.contamination-link').focus({preventScroll:true})
+ }
 }
 function showGenes(){
  const checked=name=>Array.from(document.querySelectorAll('.gene-browser [name="'+name+'"]:checked'),el=>+el.value)
@@ -246,21 +259,76 @@ let waterFrame=0
 window.addEventListener('resize',()=>{
  if(!waterFrame)waterFrame=requestAnimationFrame(()=>{waterFrame=0;background()})
 })
-const panel=html=>{
+// Reconcile only the live combat surface. The resolver still produces the
+// same view; canvas backing stores, focus, scroll and animations stay in place.
+function patchCombat(node,next){
+ if(node.isEqualNode(next))return
+ if(node.nodeName!==next.nodeName){node.replaceWith(next);return}
+ if(node.nodeType===3){node.data=next.data;return}
+ if(node.localName==='canvas'){
+  if(node.dataset.id!==next.dataset.id||node.dataset.model!==next.dataset.model||node.dataset.color!==next.dataset.color)node.replaceWith(next)
+  return
+ }
+ if(node.classList.contains('hand-scroll')||node.classList.contains('vial-menu'))return
+ if(node.classList.contains('light-swarm')&&node.dataset.light===next.dataset.light)return
+ if(node.classList.contains('hand')){
+  if(node.dataset.turn!==next.dataset.turn)node.scrollLeft=0
+  if(node.dataset.turn!==next.dataset.turn)node.dataset.turn=next.dataset.turn
+  patchHand(node,next)
+  return
+ }
+ for(const key of node.getAttributeNames())if(!next.hasAttribute(key))node.removeAttribute(key)
+ for(const key of next.getAttributeNames()){
+  const value=next.getAttribute(key)
+  if(node.getAttribute(key)!==value)node.setAttribute(key,value)
+ }
+ const children=Array.from(next.childNodes)
+ while(node.childNodes.length>children.length)node.lastChild.remove()
+ children.forEach((child,i)=>{
+  const old=node.childNodes[i]
+  if(old)patchCombat(old,child)
+  else node.append(child)
+ })
+}
+function patchHand(row,next){
+ // Preserve the actual remaining cards when an earlier hand slot disappears.
+ const pool=Array.from(row.children)
+ const cards=Array.from(next.children).map(card=>{
+  const match=pool.findIndex(el=>el.dataset.gene===card.dataset.gene&&el.querySelector('.live-text'))
+  return {card,old:match<0?null:pool.splice(match,1)[0]}
+ })
+ for(const el of pool)el.remove()
+ for(const [i,{card,old}] of cards.entries()){
+  if(old)patchCombat(old,card)
+  if(!old||old!==row.children[i])row.insertBefore(old||card,row.children[i]||null)
+ }
+}
+function updateBattle(bar,html){
+ const temp=document.createElement('template')
+ temp.innerHTML=html
+ const [next,arena,dock]=temp.content.children
+ // The strip owns its own scrolling viewport and active glows.
+ for(const [i,part] of Array.from(next.children).entries())patchCombat(bar.children[i],part)
+ const resized=updateStrip(bar)
+ const field=root.querySelector('.arena')
+ field.querySelector('.play-strip')?.remove()
+ patchCombat(field,arena)
+ patchCombat(root.querySelector('.combat-dock'),dock)
+ if(resized)fitStrip()
+}
+const panel=(html,bar=null)=>{
  const previous=root.dataset.scene
  const scene=html.includes('class="title"')?'menu':S?.phase==='shop'&&S.shop?.drafts?'reward':S?.phase
- root.dataset.scene=scene
+ if(previous!==scene)root.dataset.scene=scene
  soundtrack.visit(scene,S,S?zone():0)
  syncInjury(scene)
  background()
- const oldHand=root.querySelector('.combat-dock .hand')
- const scroll=oldHand?.scrollLeft
- cancelAim();root.innerHTML=html;fitStrip();paint();centerMap(root)
- if(scene==='fight'){
-  const row=$('.combat-dock .hand')
-  if(oldHand&&row&&oldHand.dataset.turn===row.dataset.turn)row.scrollLeft=scroll
-  fitHand()
- }
+ cancelAim()
+ if(bar)updateBattle(bar,html)
+ else{root.innerHTML=html;fitStrip();centerMap(root)}
+ paint(root)
+ if(typeof refreshClouds==='function')refreshClouds()
+ if(scene==='fight')fitHand()
  if(scene!==previous)window.scrollTo(0,0)
 }
 const cell=(i,h)=>`<canvas class="cell" data-id="${i}" data-color="${h}"></canvas>`
@@ -383,7 +451,7 @@ function choose(i=0){
  clearEffects();selected=i;let run=cache()
  const open=(icon,label,action,cls='')=>btn(menuIcon(icon)+label,action,cls)
  const resumeLabel=compatible(run)?'Resume · '+cells[run.kind][0]+' · '+run.n+'/'+runLength(run):'Resume'
- panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.22</span>
+ panel(`<div class="menu-top"><span>${menuIcon('gene')} Alpha · v0.7.23</span>
  ${open('guide','Guide','guide()')}${open('settings','Settings','soundSettings()','audio-settings')}</div>
  <section class="title"><h1>Primordial <em>Drift</em></h1>
  ${lockedDepth>profile.depth?'<p class="depth-notice" role="status">Depth '+lockedDepth+' is locked. A new drift will start at Depth '+depthChoice+'.</p>':''}
@@ -1274,19 +1342,25 @@ function phaseBanner(name){
  document.body.append(el)
  el.animate([{opacity:0},{opacity:1,offset:.22},{opacity:1,offset:.65},{opacity:0}],pace(1180)).onfinish=()=>el.remove()
 }
-function queueView(){
+function queueView(freshHand=false){
  if(!document.createElement)return
  refreshForecast()
  const repeats=[]
  document.querySelectorAll('.hand .live-text').forEach((el,i)=>{
   if(S.hand[i]==null)return
-  const {c,error}=queuedCheck(i)
-  el.closest('.card').querySelector('b').textContent=c.cost
-  el.closest('.card').classList.toggle('dim',!!error)
-  const view=handView(i,c)
-  repeats[i]=view.plays
-  setRibbon(el.closest('.card'),view.plays)
-  el.innerHTML=keywordText(handText(i,c,view))
+  const button=el.closest('.card')
+  if(freshHand)repeats[i]=Number(button.querySelector('.repeat-ribbon')?.textContent.slice(1))
+  else{
+   const {c,error}=queuedCheck(i)
+   const cost=button.querySelector('b')
+   if(cost.textContent!==String(c.cost))cost.textContent=c.cost
+   button.classList.toggle('dim',!!error)
+   const view=handView(i,c)
+   repeats[i]=view.plays
+   setRibbon(button,view.plays)
+   const text=keywordText(handText(i,c,view))
+   if(el.innerHTML!==text)el.innerHTML=text
+  }
  })
  const label=$('#pending')
  if(label){
@@ -1296,7 +1370,7 @@ function queueView(){
    const title=card(S.hand[i]).name+(target==null?'':' → '+foes[S.group[target].id][0])
    return '<div class="waiting" style="left:'+gap*n+'%;rotate:'+angle+'deg;z-index:'+(manual.length-n)+'" aria-label="'+(n+1)+'. '+title+'">'+face(S.hand[i],'',repeats[i])+'<i>'+(n+1)+'</i></div>'
   }).join('')
-  paintCards()
+  paintCards(label)
  }
  document.querySelectorAll('.hand .card').forEach((el,i)=>el.classList.toggle('queued',manual.some(q=>q.i===i)))
 }
@@ -1355,6 +1429,7 @@ function present(batch,done,log=true,enemyTurn=false){
     return setTimeout(step,pace(150))
    }
    const hold=ev.target<0&&ev.hpLoss?showWound(ev):0
+   if(ev.hpLoss&&ev.hpLoss>=ev.hpBefore&&typeof clearClouds==='function')clearClouds(ev.target)
    if(ev.kind==='Adaptation')return glowTrait(ev.slot,step)
    if(ev.delivery){
      if(delivered)return step()
@@ -1365,7 +1440,7 @@ function present(batch,done,log=true,enemyTurn=false){
    const slot=ev.play?$('#resolving'):null,finish=['Discard','Exhaust','Active power'].includes(ev.kind)
    const ms=fast?145:290
    if(slot&&ev.play&&last!==ev.play){
-     slot.style.opacity='';slot.innerHTML=resolutionFace(batch,ev);last=ev.play;paintCards()
+     slot.style.opacity='';slot.innerHTML=resolutionFace(batch,ev);last=ev.play;paintCards(slot)
      if(ev.parent)fromPile(slot,'.hand')
    }
    const el=$(ev.target<0?'.hero':'[data-foe="'+ev.target+'"]')
@@ -1418,7 +1493,7 @@ function present(batch,done,log=true,enemyTurn=false){
       bar.querySelector('strong').textContent=bar.querySelector('strong').textContent.split(' ⬡')[0]+(ev.guardAfter?' ⬡'+ev.guardAfter:'')
      }
      if(ev.stacks!=null)toxinBadge(el,ev.stacks)
-     if(ev.kind==='Toxin'&&ev.amount>0){cloud(el,ev,ms);node.textContent='+'+ev.amount+' Toxin'}
+     if(ev.kind==='Toxin'&&ev.amount>0){cloud(el,ev);node.textContent='+'+ev.amount+' Toxin'}
      if(ev.kind==='Purge'||ev.kind==='Cleansed'||ev.kind==='Toxin cleared'||ev.kind==='Resurrection')toxinBadge(el,0)
      if(/Resurrection|Enrage|Metamorphosis|Tun ·/.test(ev.kind)){
        node.classList.add('transformation')
@@ -1572,10 +1647,13 @@ function drainPlays(){
    if(document.createElement){
      root.classList.add('resolving')
      const row=$('.hand')
-     row.innerHTML=S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')
-     fitHand()
+     const next=document.createElement('template')
+     next.innerHTML=handMarkup()
+     patchHand(row,next.content)
+     paintCards(row)
      $('.arena').insertAdjacentHTML('beforeend','<section class="play-strip" inert><div id="resolving"></div><div id="pending"></div></section>')
-     queueView()
+     queueView(true)
+     fitHand()
      restoreAim()
      if(motion&&source){
       const slot=$('#resolving');slot.innerHTML=resolutionFace(batch,batch[0]);slot.inert=true
@@ -1901,6 +1979,7 @@ function check(){
  if(S.phase!=='fight')return
  settle()
  if(!S.hp||!alive().length){
+  if(typeof clearClouds==='function')clearClouds()
   soundtrack.leave()
   S.exposure=false;S.playerToxin=0
   for(const pile of ['hand','pile','spent','banished','incomingCards'])S[pile]=(S[pile]||[]).filter(id=>!contaminant(id))
@@ -2138,12 +2217,14 @@ function ribbon(plays){
  return plays>1?'<em class="repeat-ribbon" aria-label="Plays '+plays+' times">x'+plays+'</em>':''
 }
 function setRibbon(el,plays){
- el.querySelector('.repeat-ribbon')?.remove()
+ const current=el.querySelector('.repeat-ribbon')
+ if(current?.textContent==='x'+plays)return
+ current?.remove()
  if(plays>1)el.insertAdjacentHTML('afterbegin',ribbon(plays))
 }
-function face(id,fn='',plays=1,handIndex=-1){
+function face(id,fn='',plays=1,handIndex=-1,catalog=false){
  const live=fn.startsWith('selectGene(')
- let c=card(id,live||!!(contaminant(id)&&S?.phase==='fight')),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c',Contamination:'#adf483'})[c.type]
+ let c=card(id,live||!!(!catalog&&contaminant(id)&&S?.phase==='fight')),h=({Attack:'#ffab8a',Skill:cells[c.kind]?.[1],Power:'#c7afff',Curse:'#ff879c',Contamination:'#adf483'})[c.type]
  if(live&&manual.length)c=queuedCheck(handIndex).c
  const dim=live&&(manual.length?queuedCheck(handIndex).error:blocked(c))
  const combo=live&&!dim&&(c.boosted||c.hits>1&&(S.rules.mouths||has(11)&&!S.struck)||c.hit&&(S.kind===0&&S.power||S.rules.chain&&target().toxin)||c.block&&bossTrait('tide')||c.pulse&&S.power||c.scale&&S.power)
@@ -2309,20 +2390,26 @@ function refreshForecast(){
  const energy=$('#energy')
  if(!energy)return
  const {value,tip}=energyReadout()
- energy.textContent=value;energy.dataset.detail=tip
+ if(energy.textContent!==value)energy.textContent=value
+ if(energy.dataset.detail!==tip)energy.dataset.detail=tip
  const plan=projection(),loss=plan.reduce((sum,ev)=>sum+(ev.target===-1?ev.hpLoss:0),0)
  if(!manual.length&&!resolving)soundtrack.forecast(S,plan)
  const forecast=$('.forecast')
- forecast.textContent=(loss>=S.hp?'Lethal · ':'')+(loss?'−'+loss+' HP':'No HP loss')
+ const message=(loss>=S.hp?'Lethal · ':'')+(loss?'−'+loss+' HP':'No HP loss')
+ if(forecast.textContent!==message)forecast.textContent=message
  forecast.classList.toggle('danger',loss>0)
+ const temp=document.createElement('template')
  for(const el of root.querySelectorAll('.arena .hero,.arena [data-foe]')){
   const i=el.dataset.foe==null?-1:+el.dataset.foe,e=S.group[i]
-  el.querySelector('.bar').outerHTML=e?hpbar(e.eh,e.em,e.guard,plan,i):hpbar(S.hp,S.max,S.guard,plan,-1)
+  temp.innerHTML=e?hpbar(e.eh,e.em,e.guard,plan,i):hpbar(S.hp,S.max,S.guard,plan,-1)
+  patchCombat(el.querySelector('.bar'),temp.content.firstElementChild)
   const icons=el.querySelector('.icons')
-  const toxin=icons.querySelector('[data-detail^="Toxin ·"]')?.outerHTML||''
-  icons.innerHTML=statuses(e)
-  icons.querySelector('[data-detail^="Toxin ·"]')?.remove()
-  icons.insertAdjacentHTML('afterbegin',toxin)
+  const toxin=icons.querySelector('[data-detail^="Toxin ·"]')
+  const next=document.createElement('div')
+  next.className='icons';next.innerHTML=statuses(e)
+  next.querySelector('[data-detail^="Toxin ·"]')?.remove()
+  if(toxin)next.prepend(toxin.cloneNode(true))
+  patchCombat(icons,next)
  }
 }
 
@@ -2390,6 +2477,7 @@ function sessionMenu(){
    ${option('gene',progressLabel(S.kind),'progression(S.kind)')}
   </nav>
   <details><summary>Seed ${S.seed} · Run details</summary>
+   <p>${name} · ${unit()[4]}</p>
    <p>Boss · ${foes[floorBoss()][0]}</p><p>${depthSummary(S.depth)}</p>
    ${option('seed','Copy seed link','shareSeed(S)')}
   </details>
@@ -2401,7 +2489,7 @@ function sessionMenu(){
  </section>`)
  $('#modal .close').setAttribute('aria-label','Return to game')
 }
-function header(){
+function header(includeStrip=true){
  const hp=Math.max(0,S.hp)
  return `<header class="run-bar">
   <button class="session" aria-label="Menu" onclick="sessionMenu()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Menu</span></button>
@@ -2413,7 +2501,7 @@ function header(){
    <svg aria-hidden="true" viewBox="0 0 40 36" fill="none" stroke-linejoin="round"><path d="M2 7L14 3L26 7L38 3V29L26 33L14 29L2 33Z" fill="#f0d89f" stroke="#ffedc6"/><path d="M14 3L26 7V33L14 29Z" fill="#c4a370"/><path d="M6 26Q10 16 17 21T31 12" stroke="#125257" stroke-width="2" stroke-dasharray="3 2"/><path d="M28 9l6 6m0-6-6 6" stroke="#a53428" stroke-width="2.5"/><circle cx="6" cy="26" r="2" fill="#125257"/></svg>
   </button>
   <button class="genome-icon" aria-label="Genome · ${S.deck.length} genes" data-detail="Genome · Inspect your genes" onclick="deck()">${pileArt('pile')}<span>${S.deck.length}</span></button>
-  ${adaptationBar()}
+  ${includeStrip?adaptationBar():''}
  </header>`
 }
 function closeBox(){cancelMemory();hideTip();if(soundtrack.preview()!==null)soundtrack.audition(null);$('#modal').close()}
@@ -2427,7 +2515,7 @@ function popup(title,body){
 function deck(mode='deck'){
  const ids=mode==='pile'?S.pile.slice().sort((a,b)=>a-b):pileIDs(mode)
  popup(({deck:'Your genome',pile:'Draw pile · unordered',spent:'Discard pile',banished:'Exhaust pile'})[mode],
- `<p>${unit()[0]}　·　${unit()[4]}</p>${tierCounts(ids)}${mode==='deck'?passives():''}<div class="grid">${ids.map(id=>face(id)).join('')||'Empty'}</div>`)
+ `${mode==='deck'?'':'<p>'+unit()[0]+'　·　'+unit()[4]+'</p>'}${tierCounts(ids)}<div class="grid">${ids.map(id=>face(id)).join('')||'Empty'}</div>`)
 }
 // Selection is UI state only. Never spend energy or advance the RNG on hover.
 let picked=null,pointer=null,arrowFrame=0
@@ -2487,7 +2575,10 @@ function cancelAim(){
  if(picked)root.querySelectorAll('.swept').forEach(el=>el.classList.remove('swept'))
  if(!picked)return
  const label=$('.raised .live-text')
- if(label){label.innerHTML=picked.original;setRibbon(label.closest('.card'),picked.plays)}
+ if(label){
+  if(label.innerHTML!==picked.original)label.innerHTML=picked.original
+  setRibbon(label.closest('.card'),picked.plays)
+ }
  picked=null
  root.classList.remove('aiming','targeting')
  for(const el of root.querySelectorAll('.raised')){el.classList.remove('raised');el.setAttribute('aria-pressed','false')}
@@ -2517,6 +2608,11 @@ function drawArrow(){
  arrowFrame=0
  const el=$('.raised'),path=$('#trace path')
  if(!el||!path)return
+ if(picked?.scrollTarget){
+  picked.scrollTarget=false
+  const bounds=$('.lineup').getBoundingClientRect()
+  if(bounds.top<75||bounds.bottom>innerHeight)window.scrollBy(0,bounds.top-80)
+ }
  const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+5
  if(picked?.branches)return drawBranches(path,x,y)
  const hero=picked?.type==='self'?$('.hero .cell').getBoundingClientRect():null
@@ -2532,11 +2628,14 @@ function moveArrow(){
 function suggestTarget(i){
  if(!picked||!S.group[i]?.eh||S.group[i].eh<0)return
  const p=picked.plans[i]||picked.plans[S.target]
+ if(picked.currentPlan===p)return
+ picked.currentPlan=p
  const note=$('#aim-note span')
  if(p.c.bend)for(const el of root.querySelectorAll('[data-foe]'))el.querySelector('.prediction').textContent=p.changes[+el.dataset.foe]||''
  const label=$('.raised .live-text')
  if(label){
-  label.innerHTML=p.c.type==='Curse'?picked.original:keywordText(geneText(p.c,false,true))
+  const text=p.c.type==='Curse'?picked.original:keywordText(geneText(p.c,false,true))
+  if(label.innerHTML!==text)label.innerHTML=text
   setRibbon(label.closest('.card'),p.c.plays)
  }
  if(p.pending){note.innerHTML=keywordText(geneText(p.c,true,true))+' · Light depends on the preceding choice.';return}
@@ -2561,7 +2660,7 @@ function selectGene(i,restored=false){
  const branches=count>=2?count:0
  picked={i,type:c.target,plans,branches,original:el.querySelector('.live-text').innerHTML,plays:Number(el.querySelector('.repeat-ribbon')?.textContent.slice(1))}
  root.classList.add('aiming')
- el.getAnimations().forEach(animation=>animation.cancel())
+ el.arrival?.cancel()
  el.classList.add('raised');el.setAttribute('aria-pressed','true')
  root.insertAdjacentHTML('beforeend','<div id="aim-note" role="status"><span></span>'+btn('Cancel','cancelAim()')+'</div>')
  if(targeted)root.classList.add('targeting')
@@ -2579,10 +2678,7 @@ function selectGene(i,restored=false){
   foe.querySelector('.prediction').textContent=(plans[j]||plans[S.target]).changes[j]||(targeted?'Target':'')
  }
  suggestTarget(S.target)
- if(!restored&&targeted&&matchMedia('(pointer: coarse), (max-height: 520px)').matches){
-  const bounds=$('.lineup').getBoundingClientRect()
-  if(bounds.top<75||bounds.bottom>innerHeight)window.scrollBy(0,bounds.top-80)
- }
+ picked.scrollTarget=!restored&&targeted&&matchMedia('(pointer: coarse), (max-height: 520px)').matches
 }
 function clickFoe(index){
  if(S.group[index]?.eh<=0)return
@@ -2621,13 +2717,16 @@ function fitHand(){
  const row=$('.combat-dock .hand')
  if(!row)return
  const nav=$('.hand-scroll')
- row.style.setProperty('--count',Math.max(5,row.children.length))
+ const count=Math.max(5,row.children.length)
+ if(+row.style.getPropertyValue('--count')!==count)row.style.setProperty('--count',count)
  const max=row.scrollWidth-row.clientWidth
- nav.hidden=max<=1
+ const x=row.scrollLeft
+ if(nav.hidden!==(max<=1))nav.hidden=max<=1
  if(!nav.hidden){
-  nav.firstElementChild.disabled=row.scrollLeft<=1
-  nav.lastElementChild.disabled=row.scrollLeft>=max-1
-  nav.querySelector('span').textContent='Swipe · '+row.children.length
+  if(nav.firstElementChild.disabled!==(x<=1))nav.firstElementChild.disabled=x<=1
+  if(nav.lastElementChild.disabled!==(x>=max-1))nav.lastElementChild.disabled=x>=max-1
+  const label=nav.querySelector('span'),text='Swipe · '+row.children.length
+  if(label.textContent!==text)label.textContent=text
  }
 }
 function scrollHand(dir){
@@ -2766,6 +2865,7 @@ function showLight(host,value,animate,infused=0){
   else dot.animate([{left:50+before.x-p.x+'%',top:50+before.y-p.y+'%'},{left:'50%',top:'50%'}],{duration:pace(210),easing:'ease-out'})
  }
 }
+const handMarkup=()=>S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')
 function battleView(){
  const energy=energyReadout()
  const [name,h]=unit()
@@ -2794,7 +2894,7 @@ function battleView(){
  <aside class="draw-side"><button id="energy" data-detail="${energy.tip}">${energy.value}</button>${pileButton('pile','Draw')}</aside>
  <aside class="discard-side">${pileButton('banished','Exhaust')}${pileButton('spent','Discard')}<button class="gold end-turn" aria-live="polite" onclick="end()" ${endPending?'disabled':''}>${endPending?'End pending':'End turn'}</button></aside>
  <nav class="hand-scroll" aria-label="Scroll genes" hidden><button aria-label="Previous genes" onclick="scrollHand(-1)">‹</button><span></span><button aria-label="Next genes" onclick="scrollHand(1)">›</button></nav></div>
- <div class="hand" onscroll="fitHand()" data-turn="${S.runID}-${S.n}-${S.turn}" style="--count:${Math.max(5,S.hand.length)}">${S.hand.map((id,i)=>face(id,'selectGene('+i+')',0,i)).join('')}</div></div>`
+ <div class="hand" onscroll="fitHand()" data-turn="${S.runID}-${S.n}-${S.turn}" style="--count:${Math.max(5,S.hand.length)}">${handMarkup()}</div></div>`
 }
 function info(){
  const f=foes[target().id]
@@ -2867,7 +2967,8 @@ function render(){
  }
  if(S.phase==='reward')prepareRewards()
  if(S.phase!=='fight')save()
- let ui=header()
+ const bar=S.phase==='fight'&&document.createElement&&root.dataset.scene==='fight'&&root.querySelector('.run-bar')
+ let ui=header(!bar)
  if(S.phase==='fight'){ui+=battleView();save()}
  if(S.phase==='map')ui+=mapView()
  if(S.phase==='find')ui+=eventView()
@@ -2877,7 +2978,7 @@ function render(){
  if(S.phase==='ancestral')ui+=`<small>Rare discovery　·　Ancestral Pool</small><h2 class="big">Add a Basic · +7 max HP</h2><div class="hand">${S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')}</div>`+btn('Leave the pool','reclaim(-1)')
  if(S.phase==='archive')ui+='<small>Rare discovery</small><h2 class="big">Choose a rare gene</h2><div class="hand loot">'+S.choices.map((id,i)=>face(id,'reclaim('+i+')')).join('')+'</div>'+btn('Leave','reclaim(-1)')
  if(S.phase==='evolve')ui+=adaptationView()
- panel(ui);showChanges()
+ panel(ui,bar);showChanges()
  if(S.phase==='shop'){
   welcomeMember()
   if(S.shop.memory)memoryPicker()
@@ -2995,6 +3096,7 @@ window.addEventListener('pageshow',soundtrack.resume)
 function tools(persist=true){
  if(persist){Object.assign(profile,{muted,fast,motion});saveProfile()}
  document.body.classList.toggle('still',!motion)
+ if(typeof refreshClouds==='function')refreshClouds()
  for(const animation of $('.tide-disc')?.getAnimations({subtree:true})||[]){
   if(!motion)animation.finish()
   else animation.updatePlaybackRate((fast?2:1)*animation.effect.getTiming().duration/2900)
@@ -3067,7 +3169,7 @@ function showTip(el,tapped=false){
  hideTip()
  const label=buttonHint(el)
  const keyword=el.dataset.detail||el.dataset.keyword,id=+el.dataset.gene
- const c=keyword||!el.hasAttribute('data-gene')?{}:card(id,!!(contaminant(id)&&S?.phase==='fight'))
+ const c=keyword||!el.hasAttribute('data-gene')?{}:card(id,!!(contaminant(id)&&S?.phase==='fight'&&!el.closest('.contamination-list')))
  let words=keyword||(c.text||'')+(c.once?' Once':'')
  if(c.hits>1)words+=' Flurries'
  if(c.hit&&c.kind===0)words+=' Mass'

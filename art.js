@@ -44,6 +44,7 @@ function portrait(c,id,col){
 // Keep static artwork across battle renders without retaining old DOM nodes.
 const portraits=new Map(),cardImages=new Map()
 function paintCached(el,cache,limit,key,w,h,draw){
+ if(el.paintedKey===key)return
  let image=cache.get(key)
  if(!image){
   image=document.createElement('canvas')
@@ -54,13 +55,14 @@ function paintCached(el,cache,limit,key,w,h,draw){
  cache.set(key,image)
  el.width=w;el.height=h
  el.getContext('2d').drawImage(image,0,0)
+ el.paintedKey=key
 }
-function paint(){
- document.querySelectorAll('.cell').forEach(el=>{
+function paint(scope=document){
+ scope.querySelectorAll('.cell').forEach(el=>{
   const {id,color}=el.dataset
   paintCached(el,portraits,8,id+':'+color,600,450,c=>portrait(c,+id,color))
  })
- paintCards()
+ paintCards(scope)
 }
 function surface(c,w,H){
  const R=rng(419)
