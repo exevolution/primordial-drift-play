@@ -18,8 +18,9 @@ function checkSave(data){
  const int=(v,min=0,max=4294967295)=>Number.isSafeInteger(v)&&v>=min&&v<=max
  const list=(a,fn,min=0,max=512)=>Array.isArray(a)&&a.length>=min&&a.length<=max&&a.every(x=>fn(x))
  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
- const combatGene=id=>int(id,0,3999)&&!!geneOf(id)&&(!remembered(id)||memoryEligible(netDiscount(id)?base(id):id-memoryOffset))
- const gene=id=>!netDiscount(id)&&combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
+ const combatGene=id=>int(id)&&(!retainedTurns(id)||base(id)===voracityId&&retainedTurns(id)<=r.turn)&&
+  !!geneOf(id)&&(!remembered(id)||memoryEligible(netDiscount(id)?base(id):id%memoryOffset))
+ const gene=id=>!retainedTurns(id)&&!netDiscount(id)&&combatGene(id)&&!contaminant(id)&&!geneOf(id).effects.generated
  const trait=id=>int(id,0,traits.length-1)
  const boss=k=>typeof k==='string'&&Object.hasOwn(bossAdaptations,k)
  const bossOption=k=>boss(k)||k==='replace'&&r.origin===1&&r.n===floorEnd(0,r)&&r.rank==='Boss'
@@ -78,6 +79,8 @@ function checkSave(data){
   for(const flag of ['budUsed','latticeUsed','cystUsed'])check(r[flag]==null||typeof r[flag]==='boolean')
   check(r.lensTypes==null||int(r.lensTypes,0,7))
   check(r.impulse==null||int(r.impulse))
+  for(const k of ['spines','swift','loose','quills'])check(r[k]==null||int(r[k],0,k==='quills'?3:120))
+  for(const k of ['playerHurt','enemyPhase','engulf','trap'])check(r[k]==null||typeof r[k]==='boolean')
   check(r.attacksPlayed==null||int(r.attacksPlayed))
   check(obj(r.rules)&&Object.values(r.rules).every(Number.isSafeInteger))
   check(list(r.group,e=>obj(e)&&prey(e.id)&&Number.isSafeInteger(e.eh)&&int(e.em,1)&&

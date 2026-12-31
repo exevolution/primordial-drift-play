@@ -4,6 +4,15 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.24 Alpha · 2026-12-31
+
+- Catalyst replays your first Attack each turn in full. Both plays resolve damage, Guard, draws and other effects. You pay Energy once.
+- Amoeba has 76 draftable genes. Double Take remains playable in existing decks. Liquid Armor moves to Uncommon.
+- Build around Spines with Swift Bud, Loose Strand, Quill Trap, Barbed Harvest and four new Powers. Forked Spine and Catalyst together play the first eligible Spine three times.
+- Chitin Shrapnel is a Rare Amoeba adaptation. Exhausting a gene deals 3 damage to a random living prey.
+- Skewer spends your available Energy on an attack against all prey. Each Voracity grows separately when Retained. Wet Whip strikes one prey and exposes the group.
+- Engulf carries Mass through one turn change. Predation rewards losing HP on your turn. Scavenge heals only for HP removed, and a killing blow with Abyssal Maw increases Max HP.
+
 ## v0.7.23 Alpha · 2026-12-30
 
 - Combat now reuses the header, adaptation strip, portraits and unchanged genes to speed up redraws in long runs.

@@ -17,7 +17,7 @@ const traits=[
  ['Chloroplast','Restore 1 energy every 10 cards played in combat. Progress carries across turns.'],
  ['Nucleus','Start combat with 12 extra Guard.'],
  ['Strong genome','Gain 18 maximum health.'],
- ['Catalyst','Your first attack each turn strikes twice.'],
+ ['Catalyst','Play your first Attack each turn twice.'],
  ['Scavenger pores','Earn 5 extra DNA after combat.'],
  ['ATP reserve','Start each fight with 2 extra energy.'],
  ['Sensory fringe','Draw 2 extra cards on the first turn.'],
@@ -53,7 +53,10 @@ const netDiscount=id=>[901,902,903].includes(id%1000)?id%1000-900:0
 const base=id=>netDiscount(id)?genes.find(g=>g.name==='Slime Net').id:id%upgradeOffset
 // The upper tag travels with a single instance through all piles and copies.
 const memoryOffset=2*upgradeOffset
-const remembered=id=>id>=memoryOffset
+// Each Voracity instance carries its own Retain count above the existing ID flags.
+const retainStep=2*memoryOffset
+const retainedTurns=id=>Math.floor(id/retainStep)
+const remembered=id=>id%retainStep>=memoryOffset
 const upgraded=id=>id%memoryOffset>=upgradeOffset
 // Reserved IDs keep the original Dead weight (999) compatible with old saves.
 const curseTier={name:'Curse',symbol:'✕'}
@@ -110,7 +113,7 @@ function pool(kind,rarity,type,rows){
    const value=x=>Array.isArray(x)?x[u]:x||0
    return value(cost)<=value(effects.energy)&&value(effects.draw)>value(effects.discard)
   }))effects.once=true
-  const gene={id,kind,name,cost,type,tier:tiers[tier],effects}
+  const gene={id,kind,name,cost,type:effects.rule?'Power':type,tier:tiers[tier],effects}
   genes.push(gene)
   if(!effects.legacy)libraries[kind].push(gene)
   if(effects.starter)starters[kind][effects.starter]=id
@@ -119,18 +122,18 @@ function pool(kind,rarity,type,rows){
 
 pool(0, 0, "Attack", [
  ["Pseudopod",1,{hit:[7,10],starter:"main"}],
- ["Spine",0,{hit:[4,6]}],
+ ["Spine",0,{hit:[4,6],once:true}],
  ["Split Fang",1,{hit:[3,4],hits:2,starter:"special"}],
  ["Tidal Slap",1,{hit:[9,13],area:true}],
- ["Digest",1,{hit:[7,10],add:1}],
+ ["Digest",1,{hit:[8,10],add:[2,4]}],
  ["Bite",1,{hit:[13,17]}],
- ["Wet Whip",2,{hit:5,hits:[3,4],retain:true}],
- ["Plunge",2,{hit:[26,34]}],
- ["Hooked Arm",1,{hit:[7,10],weak:2}],
- ["Razor Fold",0,{hit:[3,5],pierce:true,impulse:[1,2]}],
+ ["Wet Whip",2,{hit:[12,14],expose:[3,5],exposeAll:true}],
+ ["Plunge",3,{hit:[26,34],killEnergy:3},1],
+ ["Hooked Arm",1,{hit:[9,11],weak:[2,3]}],
+ ["Razor Fold",0,{hit:[6,9],pierce:true}],
  ["Clasp",1,{hit:[7,9],block:[5,7]}],
  ["Gulp",1,{hit:[10,11],draw:[1,2]}],
- ["Skewer",1,{hit:[8,11],pierce:true}],
+ ["Skewer",0,{hit:[6,9],area:true,xCost:true},2],
  ["Rolling Pin",2,{hit:[16,22],strip:true}],
  ["Serrated Lip",1,{hit:[7,9],expose:2}]
 ])
@@ -147,30 +150,30 @@ pool(0, 0, "Skill", [
  ["Calcium Sink",1,{block:[5,8],strip:true}]
 ])
 pool(0, 1, "Attack", [
- ["Hard Knuckle",1,{hit:[4,7],by:"guard"}],
- ["Hollow Tooth",1,{hit:[7,10],finish:5,once:true}],
+ ["Barbed Harvest",1,{hit:[8,11],perSpine:[3,4]}],
+ ["Hollow Tooth",1,{hit:[8,10],heal:[2,3],once:true}],
  ["Brine Lash",0,{hit:[10,15],area:true,innate:true,once:true}],
  ["Squeeze",1,{hit:[4,7],hits:2,life:2,refundImpulse:true}],
- ["Scavenge",1,{hit:[7,10],heal:[3,4],once:true}],
+ ["Scavenge",1,{hit:[5,6],drainHP:true,once:true},2],
  ["Gnash",1,{hit:[5,8],by:"wound"}],
- ["Lobe Toss",1,{hit:[6,8],spawn:1}],
- ["Abyssal Maw",2,{hit:[21,28],finish:9,once:true}],
- ["Predation",1,{hit:[7,10],by:"blood"}]
+ ["Lobe Toss",1,{hit:[4,7],spawn:2},0],
+ ["Abyssal Maw",1,{hit:[11,14],killMax:[3,4],once:true},2],
+ ["Predation",1,{hit:[7,10],predation:true}]
 ])
 pool(0, 1, "Skill", [
  ["Reserve Fat",1,{add:[3,5],retain:true}],
- ["Swift Bud",1,{spawn:[2,3]}],
+ ["Swift Bud",1,{spawn:[1,2],swift:1}],
  ["Roll Inward",0,{block:[12,18],innate:true,once:true}],
- ["Loose Strand",0,{spawn:[1,2],once:true}],
+ ["Loose Strand",0,{spawn:1,loose:[1,2],once:true}],
  ["Pocket",1,{recover:true,block:[4,7]}],
  ["Coil Up",2,{block:[11,13],coil:true}],
  ["Slough",1,{block:[13,17],draw:2,life:3}],
- ["Divide Again",1,{spawn:[3,4],add:2}],
- ["Restitch",1,{heal:[6,9],recover:true,once:true}],
- ["Engulf",1,{block:[4,6],add:[2,3]}],
- ["Thicken",1,{add:[4,6]}],
+ ["Quill Trap",1,{block:[7,10],trap:true}],
+ ["Barbed Mantle",1,{rule:"mantle",amount:[3,4]}],
+ ["Engulf",2,{block:[14,18],add:[3,4],engulf:true}],
+ ["Forked Spine",[1,0],{rule:"fork",amount:1}],
  ["Sacrificial Lobe",0,{life:3,energy:2,draw:[3,4],once:true}],
- ["Spare Limbs",1,{spawn:[1,2],block:5}],
+ ["Spare Limbs",1,{block:7,spawn:[1,2]},0],
  ["Divide",0,{add:[3,5],spawn:1,once:true}],
  ["Fossilize",1,{block:[10,15],guardBy:"feast",spend:true}],
  ["Reabsorb",1,{purgeHand:1,spawn:[2,3]}],
@@ -186,17 +189,17 @@ pool(0, 1, "Power", [
  ["Stored Pressure",1,{rule:"keepMass",amount:[2,4]}],
  ["Graft",1,{rule:"regen",amount:[1,2]}],
  ["Jaw Hinge",1,{rule:"impulseTurn",amount:[2,3]}],
- ["Slime Trail",1,{rule:"zeroGuard",amount:[2,3]}]
+ ["Calcified Spines",1,{rule:"calcified",amount:[4,6]}]
 ])
 pool(0, 2, "Attack", [
  ["Cell Fusion",2,{hit:[7,12],by:"doubleWall"}],
  ["Rupture",2,{hit:1,area:true,spend:true,scale:[5,7]}],
  ["Hundred Teeth",3,{hit:[3,4],hits:6,pierce:true}],
  ["Colony Collapse",2,{hit:[12,17],area:true,by:"wound",finish:3,once:true}],
- ["Fang Torrent",2,{hit:[4,6],hits:4}],
- ["Voracity",2,{hit:[4,6],hits:3,add:3}],
+ ["Fang Torrent",2,{hit:5,hits:[3,4],retain:true},1],
+ ["Voracity",2,{hit:[4,5],hits:2,retain:true,voracity:true},1],
  ["Chitin Hammer",2,{hit:[12,16],by:"chitin",perExhaust:[4,5]}],
- ["Double Take",1,{hit:[8,11],clone:true,once:true}]
+ ["Double Take",1,{hit:[8,11],clone:true,once:true,legacy:true}]
 ])
 pool(0, 2, "Skill", [
  ["Metabolic Rush",0,{energy:[1,2],draw:1,once:true}],
@@ -204,8 +207,8 @@ pool(0, 2, "Skill", [
  ["Red Harvest",0,{life:6,add:[9,12],draw:2,once:true}],
  ["Brood Chamber",1,{spawn:4,add:[4,6],once:true}],
  ["Mitosis",[1,0],{add:1,double:true,once:true}],
- ["Fission",[1,0],{clone:true,spawn:1,once:true}],
- ["Liquid Armor",1,{block:[6,9],guardBy:"wall",once:true}]
+ ["Barbed Bloom",[2,1],{rule:"bloom",amount:1}],
+ ["Liquid Armor",1,{block:[6,9],guardBy:"wall",once:true},1]
 ])
 pool(0, 2, "Power", [
  ["Reactive Gel",1,{rule:"gel",amount:[2,3]}],
@@ -411,6 +414,7 @@ pool(0,2,"Power",[
  ["Feeding Frenzy",2,{rule:"frenzy",amount:[1,2]}]
 ])
 const spineId=genes.find(g=>g.name==='Spine').id
+const voracityId=genes.find(g=>g.effects.voracity).id
 const startingCounts=[[4,4],[5,4],[5,5]]
 function starterDeck(kind){
  const {main,shield,core,special}=starters[kind]
@@ -430,13 +434,13 @@ const lessons=[
   ['Retain','Save a gene for the turn when you need it.',['Reserve Fat','Roll Inward','Brine Lash']],
   ['Flurries','Make every point of Mass count across multiple hits.',['Fang Torrent','Voracity','Many Mouths']],
   ['HP costs','Trade health for a stronger turn.',['Scar Tissue','Sacrificial Lobe','Slough']],
-  ['Spine generation','Build a steady supply of free attacks.',['Rapid Budding','Divide Again','Brood Chamber']],
+  ['Spine generation','Build a steady supply of free attacks.',['Rapid Budding','Quill Trap','Brood Chamber']],
   ['Mass storage','Double or preserve Mass to set up a bigger attack.',['Mitosis','Stored Pressure','Reassembly']],
   ['Attack engines','Gain Guard when paying HP, make Spines and gain Mass from attacks.',['Scab','Barbed skin','Colony mind']],
-  ['Discard recovery','Retrieve discarded genes to repeat a combo.',['Pocket','Restitch','Double Take']],
-  ['Wounded','Use low health for damage or prepare next turn with Coil Up.',['Gnash','Coil Up','Predation']],
+  ['Spine defenses','Exhaust genes for Guard and repeat your first Spine each turn.',['Barbed Harvest','Barbed Mantle','Forked Spine']],
+  ['Wounded','Capitalize on HP loss or prepare a free Attack with Coil Up.',['Gnash','Coil Up','Predation']],
   ['Strength and kills','Raise attack damage and heal from kills.',['Colony Collapse','Ravenous Heart','Bone Deposits']],
-  ['Fission','Copy discarded genes or repeat your first reusable attack.',['Body Double','Fission','Endless Fission']]
+  ['Replication','Copy genes and spread Spine attacks across the formation.',['Body Double','Barbed Bloom','Endless Fission']]
  ],
  [ // Euglena
   ['Light','Every 3 stored Light grants 1 energy each turn.',[]],
@@ -532,6 +536,10 @@ const powerTexts={
  firstMass:n=>'First attack each turn grants '+n+' Mass.',
  killGuard:n=>'Gain '+n+' Guard per kill.',
  thirdMass:n=>'Every third card each turn grants '+n+' Mass.',
+ fork:n=>'Play the first Spine each turn '+(n===1?'twice':(n+1)+' times')+'.',
+ mantle:n=>'Whenever you Exhaust a gene, gain '+n+' Guard.',
+ calcified:n=>'Spines deal +'+n+' damage.',
+ bloom:()=>'Spines hit all prey.',
  zeroGuard:n=>'Zero-cost genes grant '+n+' Guard.',
  reshuffleMass:n=>'Gain '+n+' Mass on reshuffle.',
  keepMass:n=>'Keep up to '+n+' Mass each turn.',
@@ -628,6 +636,7 @@ function card(id,live=false,repeat=null){
  c.target=c.area||(c.mist&&!c.hit&&!c.double)||c.doubleAll?'all':
   c.seed||c.hit||c.pulse||c.strip||c.weak||c.expose||c.sap||c.spreadHost||k===2&&(c.add||c.double)?'enemy':'self'
  c.model=c.rule?[5,6,4][k]:c.hits>1||c.area?3:c.block?1:c.hit?[0,6,4][k]:c.add?[5,6,4][k]:2
+ if(c.voracity)c.hits+=retainedTurns(id)
  if(remembered(id))c.innate=c.retain=c.memory=true
  if(c.net)c.cost-=netDiscount(id)
  const bonus=c.by||c.guardBy
@@ -635,7 +644,14 @@ function card(id,live=false,repeat=null){
   c.printed={...c}
   if(infuseCost(c))c.lightAvailable=S.power
   if(c.type==='Power'&&S.rules.bud&&!S.budUsed)c.cost=0
+  if(c.xCost){
+   c.x=repeat?.x??S.energy
+   c.cost=repeat?0:c.x
+   c.hits=c.x
+  }
   if(c.type==='Attack'&&S.freeAttack)c.cost=0
+  if(c.id===spineId&&S.rules.bloom){c.area=true;c.target='all'}
+  if(c.perSpine)c.hit+=c.perSpine*(c.spines=S.spines||0)
   if(c.repeatPoison&&target().toxin)c.hits++
   if(c.genome)c.hit+=c.genome*S.deck.filter(id=>{const e=geneOf(id).effects;return e.add||e.mist||e.onHit||e.clean||e.seed||e.double||e.doubleAll||e.spreadHost||['incubate','wall','mistTurn','cycleMist','deathMist','firstToxin'].includes(e.rule)}).length
   if(c.pay||c.upTo){
@@ -672,25 +688,28 @@ function card(id,live=false,repeat=null){
     firstHit:onEffect(n=>c.hit+=n,c.hit&&!S.struck),
     heavyHit:onEffect(n=>c.hit+=n,c.hit&&c.cost>=2),
     rayBoost:onEffect(n=>c.hit+=n,c.hit&&k===1&&S.power>=6),
-    mouths:(n,mark)=>{if(c.hits>1){mark();c.hits+=n}},
-    repeatFirst:onEffect(n=>c.hits*=n,c.hit&&!S.struck),
+    calcified:onEffect(n=>c.hit+=n,c.id===spineId),
+    mouths:(n,mark)=>{if(c.hits>1&&!c.xCost){mark();c.hits+=n}},
     weakBonus:onEffect(n=>c.weak+=n,!!c.weak),
     delayBoost:onEffect(n=>c.delay+=n,!!c.delay),
     strength:onEffect(n=>c.hit+=n,c.type==='Attack')
    },c.modifiers)
   }
-  if(c.hit&&k===0)c.hit+=S.power
+  // A repeat reuses the original Mass payment without consuming it again.
+  const stacks=repeat?.spentStacks??S.power
+  if(c.hit&&k===0)c.hit+=stacks
   if(bonus){
    const value=c.bonusValue=bonuses[bonus][1](c)
    c.boosted=value>0
    if(c.by)c.hit+=value
    else c.block+=value
   }
-  c.scaled=!!(c.scale&&S.power||c.rays&&S.power>=3)
-  if(c.scale)c.hit+=c.scale*S.power
+  c.scaled=!!(c.scale&&stacks||c.rays&&S.power>=3)
+  if(c.scale)c.hit+=c.scale*stacks
   if(c.rays)c.hits+=Math.floor(S.power/3)
   if(c.hit){
    if(c.type==='Attack')c.hit+=2*(S.impulse||0)
+   if(c.predation&&S.playerHurt){c.hit*=2;c.doubled=true}
    c.rawHit=c.hit
    c.hit=directDamage(c,target())
    if(c.area){
@@ -771,9 +790,16 @@ function geneText(c,resolved=false,markup=false){
  if(c.strip)text.push(c.strip===true?(c.area?'Remove all prey Guard':'Remove Guard and Reflect'):'Remove '+c.strip+' Guard')
  if(c.hit||c.rawHit){
   const hit=c.range?c.range.map(n=>number('hit',n)).join('–'):number('hit')
-  const amount=hit+(c.hits>1?' × '+number('hits'):'')
+  const amount=hit+(c.xCost?' × '+(c.x??'X'):c.hits>1?' × '+number('hits'):'')
   text.push(c.pierce?'Pierce · Deal '+amount:(c.area?'Hit all ':'Deal ')+amount)
  }
+ if(c.xCost&&!resolved)text.push('X = available Energy')
+ if(c.perSpine)text.push(c.spines!=null?'Includes '+c.spines+' × '+c.perSpine+' from Spines this turn':'+'+c.perSpine+' per Spine played this turn')
+ if(c.predation)text.push(c.doubled?'Doubled by HP loss this turn':'Double if you lost HP this turn')
+ if(c.voracity)text.push('+1 hit this combat each time Retained')
+ if(c.killEnergy)text.push('On kill, gain 3 Energy')
+ if(c.killMax)text.push('On kill, gain '+c.killMax+' Max HP')
+ if(c.drainHP)text.push('Heal HP equal to HP damage dealt')
  if(c.impulse)text.push('Gain '+c.impulse+' Impulse')
  if(c.refundImpulse)text.push('Refund all Impulse')
  if(c.bend)text.push(c.printed&&!resolved?'Bends right ×'+c.bend+' at half damage':'Half damage to the next prey'+(c.bend===2?', then half again to the third':''))
@@ -790,6 +816,8 @@ function geneText(c,resolved=false,markup=false){
  if(c.coil)text.push('Next Attack costs 0 energy')
  if(c.net)text.push('Costs 1 less each play this fight')
  if(c.add)text.push((k===2?'Apply ':'Gain ')+number('add',c.stackValue)+' '+stat)
+ if(c.engulf)text.push('Keep all Mass into next turn')
+ if(c.trap)text.push('Next turn create 1 Spine per attack fully blocked this turn (max 3)')
  if(c.double)text.push('Double '+stat)
  if(c.doubleAll)text.push('Double all Toxin')
  if(c.mist)text.push('All prey gain '+number('mist',c.mistValue)+' Toxin')
@@ -800,10 +828,12 @@ function geneText(c,resolved=false,markup=false){
  if(c.energy)text.push('+'+number('energy')+' energy')
  if(c.harvest)text.push('Heal '+c.harvest+' per poisoned prey')
  if(c.heal)text.push('Heal '+c.heal)
- if(c.spawn)text.push('Create '+c.spawn+' Spine')
+ if(c.spawn)text.push('Create '+c.spawn+' Spine'+(c.spawn>1?'s':''))
+ if(c.swift)text.push('Gain 1 Mass after each Spine played this turn')
+ if(c.loose)text.push('Next Spine this turn draws '+c.loose)
  if(c.clone||c.recover)text.push((c.clone?'Copy':'Return')+' last discard to hand')
  const status=[c.weak?'Weak '+number('weak'):'',c.expose?'Expose '+c.expose:'',c.sap?'Sap '+c.sap:''].filter(Boolean)
- if(status.length)text.push((c.area?'All prey · ':'')+status.join(', '))
+ if(status.length)text.push((c.area||c.exposeAll?'All prey · ':'')+status.join(', '))
  const later=[c.nextGuard?'+'+c.nextGuard+' Guard':'',c.nextDraw?'draw '+c.nextDraw:'',c.nextEnergy?'+'+c.nextEnergy+' energy':'',c.delay?'hit all for '+number('delay'):''].filter(Boolean)
  if(later.length)text.push('Next turn · '+later.join(', '))
  if(c.rule)text.push(powerTexts[c.rule](c.amount,stat).slice(0,-1))

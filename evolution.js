@@ -166,6 +166,7 @@ addTraits(null,3,[
  ['Spore Furnace','The first time you Exhaust a Contamination each turn, apply 3 Toxin to all prey.',{sporeFurnace:3}],
  ['Bounty Marker','Start every Elite fight with 2 Strength. Earn 20 extra DNA for each Elite victory.',{bounty:1}]
 ])
+addTraits(0,2,[['Chitin Shrapnel','Whenever you Exhaust a gene, deal 3 damage to a random living prey.',{shrapnel:3}]])
 const memoryPearl=traitInfo.findIndex(t=>t.rules.memoryPearl)
 const traitGrade=t=>t===3?'Shop exclusive':tiers[t].name
 const origins=[
@@ -204,7 +205,7 @@ function traitRules(){
 const intrinsic={
  0:{startStacks:2},1:{armor:3},2:{fullDraw:1},3:{extraEnergy:1},4:{attackBonus:2},
  7:{halveGuard:1},8:{chloroplast:1},9:{startGuard:12},
- 11:{repeatFirst:2},13:{openingEnergy:2},14:{openDraw:2},15:{thirdGuard:5},
+ 11:{repeatFirstAttack:1},13:{openingEnergy:2},14:{openDraw:2},15:{thirdGuard:5},
  16:{lowGuard:6},17:{onceGuard:5},furnace:{extraEnergy:2},glass:{attackBonus:5,incoming:3},
  tide:{doubleGuard:1,fullDraw:-1},fusion:{regen:4,energyTax:1},echo:{fullDraw:1,extraEnergy:1},
  amber:{startGuard:18,carryGuard:10},hunger:{attackBonus:3,extraEnergy:1}
@@ -369,10 +370,12 @@ function adaptationView(){
 const stiffGel=traitInfo.findIndex(t=>t.rules.gel)
 function adaptationDetails(i){
  const [name,text]=traits[i]
+ if(i===11&&S.phase==='fight')return [name,text+(S.struck?' Used this turn.':' Ready.')]
  return i===8&&S.phase==='fight'?[name,text+' Progress '+(S.chloroplast||0)+'/10.']:traits[i]
 }
 // Same silhouettes in the store, Guide and combat strip.
 const shopMarks={
+ shrapnel:'M4 23 9 10 12 20ZM13 16 15 3 19 12ZM17 20 26 11 24 21Z',
  salvage:'M14 3v14m-5-5 5 5 5-5M4 15v8h20v-8M4 15h4m12 0h4',
  sieve:'M3 6h22l-5 12H8ZM9 6l2 12m8-12-2 12M6 11h16M14 21v4',
  microfilter:'M3 4h22L17 14v8l-6 3V14ZM7 8h14M11 12h6',
@@ -448,7 +451,7 @@ function adaptationLibrary(){
 }
 let stripOffset=0
 const stripOrder=keys=>[S.kind,S.origin,...keys].join(',')
-const traitCounter=key=>S.phase!=='fight'?null:key===8?S.chloroplast||0:key===15||traitInfo[key]?.rules.lateDraw?S.used%3:null
+const traitCounter=key=>S.phase!=='fight'?null:key===11?Number(!S.struck):key===8?S.chloroplast||0:key===15||traitInfo[key]?.rules.lateDraw?S.used%3:null
 function adaptationBar(keys=acquisitionOrder()){
  if(!keys.length)return ''
  const icons=keys.map((key,i)=>{
@@ -475,7 +478,7 @@ function updateStrip(header){
   const icon=bar.firstElementChild.children[i],label=icon.lastElementChild
   if(label.textContent===String(count))continue
   label.textContent=count
-  if(key===8){
+  if(key===8||key===11){
    icon.dataset.detail=traitLabel(key)+' · '+adaptationDetails(key).join(' · ')
    icon.setAttribute('aria-label',icon.dataset.detail)
   }
