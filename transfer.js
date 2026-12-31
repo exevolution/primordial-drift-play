@@ -44,6 +44,7 @@ function checkSave(data){
  const total=runLength(r)
  check(r.paidPrunes==null||int(r.paidPrunes,0,r.n))
  check(r.vesicleChance==null||int(r.vesicleChance,0,100))
+ if(r.easyPool!=null)check(typeof r.easyPool==='boolean')
  if(r.version>=9)check(int(r.floorWins,0,13)&&int(r.streak,0,13))
  check(!p.groups||list(p.groups,key=>typeof key==='string'&&/^[0-3]_/.test(key)&&groupCatalog(+key[0],true).has(key)))
  check(int(r.runID,1,Number.MAX_SAFE_INTEGER)&&int(r.seed)&&int(r.randomState)&&int(r.kind,0,2))

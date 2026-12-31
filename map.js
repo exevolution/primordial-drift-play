@@ -14,7 +14,7 @@ const huntForms=[
 ]
 // Deliberate exceptions only. Guests never enter the random resident pool.
 const alliances=[
- {name:'Nursery tide',ids:[36,35,37]}, // Foam Ray guards the kelp mite
+ {name:'Nursery tide',ids:[36,37]}, // Foam Ray guards the kelp mite
  {name:'Glass garden',ids:[38,0,7]},   // nurse behind a shell
  {name:'Furnace choir',ids:[16,38,40]}, // shell and group healing
  {name:'Last embers',ids:[24,40,23]}   // revivals feed Black Sun
@@ -271,7 +271,7 @@ function openingFight(run,z,wins){
 function isOpening(){return S.version>=9&&S.floorWins<(zone()===0?3:2)}
 // Only entry into a hunt consumes a ticket. Legacy routes retain their recipes.
 const schools=[
- [[[35],[1],[35,2],[1,2]],[[0,3],[4,5],[36,1],[5],[0,4],[35,1,2],[1,1],[2,3,35],[36,5]]],
+ [[[35],[1],[35,2],[1,2]],[[0,3],[4,5],[36,1],[5],[0,4],[35,1,2],[1,1],[2,3],[36,5]]],
  [[[10],[37,8],[37,10],[8,10]],[[7,38],[9,7],[39,37,38],[6,10,8],[7],[7,7],[38,6,37],[9,10],[39,8]]],
  [[[40],[15],[15,12],[40,15]],[[16,13],[14,13],[11,17],[11,14],[16,17],[12,15,17],[40,16],[13],[12,11,16]]],
  [[[22],[41,18],[41,22],[18,22]],[[23],[23,24],[23,23],[19,20],[19,21],[18,21,24],[22,18,20],[41,18,21],[21,20]]]

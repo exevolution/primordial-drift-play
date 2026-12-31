@@ -4,6 +4,14 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.25 Alpha · 2026-12-31
+
+- Prey in early normal fights can no longer drain Energy. This covers the first three normal wins on Floor 1 and the first two on later floors. Damage, draw penalties and other debuffs are unchanged.
+- In the Sunlit Shallows, hard fights ease up while Elites hit harder. Nursery Tide and the Red Spirillum / Bloom Spore encounter now fight as pairs.
+- All twelve bosses have revised attack patterns and HP. Defensive bosses have longer fights, while offensive bosses ramp up faster. On Floor 1, Tide Mother protects her brood, Bell Keeper builds to Crash, and Opal Wheel accelerates with Gather.
+- Bell Keeper and Sunken Eye give you a preparation turn between Energy drain and their heaviest blow. Kiln Urchin’s Melt strips at most 10 Guard. Mossback Tardigrade gains less Strength on Rest. Watch for Strength gains on Bell Keeper, Kiln Urchin and Sunken Eye purges.
+- Inspect prey now shows scheduled boss purges. Existing fights keep their saved move lists.
+
 ## v0.7.24 Alpha · 2026-12-31
 
 - Catalyst replays your first Attack each turn in full. Both plays resolve damage, Guard, draws and other effects. You pay Energy once.
