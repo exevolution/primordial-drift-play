@@ -4,6 +4,13 @@
 
 Browser releases are listed newest first. Dates use Pacific time.
 
+## v0.7.27 Alpha · 2026-12-31
+
+- Combat now treats Weak and Expose as durations. Weak cuts outgoing attack damage by 33%. Expose increases incoming attack damage by 50%. Dampen subtracts a flat amount per hit for one phase. These effects leave Toxin and direct HP loss alone.
+- Updated 27 genes across the three organisms. Crushing Current replaces Pocket and Neurotoxin replaces Neural Collapse. Existing deck slots and upgrades carry over.
+- Each floor cycles through all three elites before repeating. Hunter’s Wager holds its challenger until you accept or encounter that elite on the map.
+- Event choices show benefits first and mark costs in red. Older active fights keep their remaining flat penalties for one phase.
+
 ## v0.7.26 Alpha · 2026-12-31
 
 - Combat animations now pass clicks and taps through to the arena. Short landscape layouts leave room to inspect status icons.

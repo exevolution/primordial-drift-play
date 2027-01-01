@@ -103,6 +103,21 @@ function checkSave(data){
   for(const e of r.group)check(int(e.guard??e.shell??0))
   if(r.phase==='fight')check(r.group[r.target].eh>0&&int(r.energy)&&int(r.guard)&&int(r.power))
  }
+ if(r.statusRevision!=null){
+  check(r.statusRevision===1)
+  for(const key of ['playerDampen','sunder','nextSunder','flatExposure'])check(int(r[key]??0))
+  for(const foe of r.group||[])for(const key of ['dampen','weak','exposed','tracer'])check(int(foe[key]??0))
+ }
+ if(r.eliteBags!=null){
+  check(obj(r.eliteBags))
+  for(const [z,b] of Object.entries(r.eliteBags)){
+   check(/^[0-3]$/.test(z)&&obj(b)&&int(b.round,1))
+   const pool=regions[z].elites
+   check((b.last===null||pool.includes(b.last))&&list(b.left,id=>pool.includes(id)&&id!==b.last,0,pool.length))
+   check(new Set(b.left).size===b.left.length)
+   if(r.phase==='find'&&r.event===10&&regionOf(r.n,r)===+z)check(b.left[0]===r.challenger)
+  }
+ }
  if(r.schools!=null){
   check(obj(r.schools))
   for(const [k,b] of Object.entries(r.schools)){

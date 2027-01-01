@@ -85,8 +85,8 @@ const signatures={
  42:[[11,21,0],'Shield Relay','First surviving ally damaged each turn gains 6 Guard.'],
  37:[[10,7],'Rally','Gain 2 Strength every second action.'],
  8:[[9,16,10],'Frayed','Fray halves direct Guard from genes next turn.'],
- 10:[[10,22,13],'Sunder','Adds 2 Expose per hit during the following enemy phase.'],
- 6:[[10,8,13],'Undertow','Whirl applies 3 Weak next turn.'],
+ 10:[[10,22,13],'Sunder','Applies 1 Expose for the following enemy phase.'],
+ 6:[[10,8,13],'Undertow','Whirl applies 1 Weak next turn.'],
  9:[[0,5,9],'Spore Fever','From turn 2 (Depth 8+ turn 1), non-Attacks shuffle 1 Foam while this colony lives.'],
  38:[[0,11,7],'Triage','Once, give another surviving ally 10 Guard when it drops below half HP.'],
  7:[[13,10,7],'Regrowing Heads','Bud adds a permanent hit to Snap.'],
@@ -114,7 +114,7 @@ const signatures={
  23:[[0,6,29],'Solar Ascension','Rise grants 4 Strength every third action.'],
  24:[[12,14,7],'Last Rite','Fold revives one ally at 25% HP once.'],
  29:[[23,12,7,0],'Carrion Heads','Each slain ally adds one Teeth hit.'],
- 47:[[27,12,19],'Dusk Form','Transform at half HP for 3 Strength. Unblocked Strobe then applies 2 Weak next turn.'],
+ 47:[[27,12,19],'Dusk Form','Transform at half HP for 3 Strength. Unblocked Strobe then applies 1 Weak next turn.'],
  48:[[15,22,32],'Feeding Frenzy','Feed consumes an ally under 35% HP for 3 Strength and +20 next Lunge.']
 }
 for(const [id,[,name,text]] of Object.entries(signatures))foes[id][3]=name+' · '+text

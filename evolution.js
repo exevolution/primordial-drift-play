@@ -37,7 +37,7 @@ addTraits(null,1,[
  ['Calcium knots','Gain 5 extra Guard on every reshuffle and 5 on turn two.',{cycle:5,secondGuard:5}],
  ['Pore channels','The first Skill you play each turn draws a gene.',{skillDraw:1}],
  ['Hooked teeth','Direct attacks costing 2 or more deal +4 per hit.',{heavyHit:4}],
- ['Acid mantle','Applying Weak, Sap or Expose grants 4 Guard per card.',{debuffGuard:4}],
+ ['Acid mantle','Genes that apply Weak, Dampen, Sap or Expose grant 4 Guard once per play.',{debuffGuard:4}],
  ['Dawn spore','On turn three, gain 2 extra stacks and draw a gene.',{thirdStacks:2,thirdDraw:1}]
 ])
 addTraits(null,2,[
@@ -74,7 +74,7 @@ addTraits(1,2,[['Heliostat','Deal 1 damage per Light to all prey each turn.',{li
 addTraits(2,0,[
  ['Bitter coat','Gain 3 Guard when applying Toxin with a gene.',{toxinGuard:3}],
  ['Foul wake','Each reshuffle gives all prey 1 Toxin.',{cycleMist:1}],
- ['Numbing fringe','Weak effects apply 1 more Weak.',{weakBonus:1}]
+ ['Numbing fringe','Genes that apply Weak add 1 extra Weak.',{weakBonus:1}]
 ])
 addTraits(2,1,[
  ['Spore sac','Give each survivor 4 Toxin when prey dies.',{deathMist:4}],
@@ -113,7 +113,7 @@ bossPool(51,'tide',
 bossPool(52,
  ['harmony','Choral harmony','The first Skill each turn draws 2 genes. Gain 1 stack every turn.',{skillDraw:2,regen:1}],
  ['chorus','Rising chorus','Each third card in a turn grants 2 stacks. The third also draws 2 genes.',{thirdMass:2,lateDraw:2}],
- ['hush','Dissonance','Apply 3 more Weak. Each hit on weakened prey deals +5 damage.',{weakBonus:3,huntWeak:5}])
+ ['hush','Dissonance','Genes that apply Weak add 1 extra Weak. Each hit on weakened prey deals +5 damage.',{weakBonus:1,huntWeak:5}])
 bossPool(32,'glass',
  ['spire','Crystal spire','Gain 5 extra Guard per direct Guard grant and 12 Guard on reshuffle.',{blockBonus:5,cycle:12,openDraw:-2},'Draw 2 fewer genes on turn one.'],
  ['vault','Salt vault','Start elite and boss fights with 40 Guard. Heal 4 HP per kill.',{apexGuard:40,killHeal:4}])
@@ -157,12 +157,12 @@ addTraits(null,3,[
  ['Emergency Cyst','The first enemy attack each combat with at least 15 damage past Guard deals 8 less. Counts all hits together.',{cyst:8}],
  ['Dormant Egg','At the start of turn 5, gain 2 energy and draw 2.',{egg:2}],
  ['Reef Compass','Heal 6 HP when arriving at a Thermal Spring.',{compass:6}],
- ['Fracture Cilia','When an Attack breaks prey Guard, apply 3 Expose to that prey.',{fracture:3}],
+ ['Fracture Cilia','When an Attack breaks prey Guard, apply 1 Expose to that prey.',{fracture:1}],
  ['Memory Pearl','Choose one gene in your genome. It permanently gains Innate and Retain.',{memoryPearl:1}],
  ['Vacant Shell','Before the opening draw, Exhaust one random Basic Strike or Defend for this combat.',{vacant:1}],
  ['Prism Lattice','Draw 2 extra genes on the first reshuffle each combat.',{lattice:2}],
  ['Deep Archive','Boss gene rewards offer four distinct Rare genes.',{deepArchive:1}],
- ['Reactive Membrane','The first time a prey debuffs you each turn, apply 2 Weak to it.',{reactive:2}],
+ ['Reactive Membrane','The first time a prey debuffs you each turn, apply 1 Weak to it.',{reactive:1}],
  ['Spore Furnace','The first time you Exhaust a Contamination each turn, apply 3 Toxin to all prey.',{sporeFurnace:3}],
  ['Bounty Marker','Start every Elite fight with 2 Strength. Earn 20 extra DNA for each Elite victory.',{bounty:1}]
 ])
@@ -540,8 +540,8 @@ if(!stripObserver)window.addEventListener('resize',fitStrip)
 const capacity=(run=S)=>run.depth>=4?2:3
 // Keep the first six IDs stable for bags, event rewards and portable saves.
 // Each row gives name, description, tint, effect art, action, tier, optional organism.
-function weaken(foe,n){foe.weak=(foe.weak||0)+n}
-function expose(foe,n){foe.exposed=(foe.exposed||0)+n}
+function dampen(foe,n){foe.dampen=(foe.dampen||0)+n;emit('Dampen',n,foe)}
+function markPrey(foe,n){foe.tracer=(foe.tracer||0)+n;emit('Marked',n,foe)}
 function fluidHit(foe,n){
  applyLoss(foe,n,'Lose HP',{source:'vesicle'})
 }
@@ -561,8 +561,8 @@ const vesicles=[
  ['Bile','Prey loses 13 HP.','#d4e673',0,()=>{fluidHit(target(),13)},0],
  ['Salt spray','All prey lose 6 HP.','#a4f0f8',0,()=>splash(6),0],
  ['Solvent','Remove all Guard and Reflect from every prey.','#bcf5cf',4,()=>{for(const f of alive())f.guard=f.reflect=0},0],
- ['Sedative','Selected prey deals 5 less damage per hit this turn.','#bcacff',4,()=>weaken(target(),5),0],
- ['Tracer','Each card hit on selected prey deals 3 extra damage this turn.','#ffad71',0,()=>expose(target(),3),0],
+ ['Sedative','Apply 5 Dampen to one prey.','#bcacff',4,()=>dampen(target(),5),0],
+ ['Tracer','Each card hit on selected prey deals 3 extra damage this turn.','#ffad71',0,()=>markPrey(target(),3),0],
  ['Reserve','Gain 2 extra energy next turn.','#f2c950',2,()=>{S.nextEnergy+=2},0],
  ['Sediment','Gain 15 Guard next turn.','#c5a5ff',1,()=>{S.nextGuard+=15},0],
  ['Relay','Draw 1 card now and 2 extra next turn.','#e1bbfd',6,()=>{take(1);S.nextDraw+=2},0],
@@ -576,7 +576,7 @@ const vesicles=[
  // Uncommon
  ['Riptide','All prey lose 14 HP. Gain 6 Guard.','#7cc2fc',0,()=>{splash(14);gainGuard(6)},1],
  ['Synapse','Gain 1 energy and draw 2 cards.','#ae98ff',6,()=>{S.energy++;take(2)},1],
- ['Stillwater','All prey deal 6 less damage per hit this turn.','#a9dada',1,()=>alive().forEach(f=>weaken(f,6)),1],
+ ['Stillwater','Apply 6 Dampen to all prey.','#a9dada',1,()=>alive().forEach(f=>dampen(f,6)),1],
  ['Dense core','Gain 4 Mass, then gain Guard equal to your Mass.','#56f5d3',1,()=>{gainStacks(4);gainGuard(S.power)},1,0],
  ['Solar lens','Gain 3 Light. Prey loses HP equal to twice your Light.','#ffd273',2,()=>{gainStacks(3);fluidHit(target(),2*S.power)},1,1],
  ['Toxic film','Apply 4 Toxin to selected prey, then gain Guard equal to its Toxin.','#ed92fc',4,()=>{gainStacks(4);gainGuard(target().toxin)},1,2],
@@ -586,7 +586,7 @@ const vesicles=[
  ['Ion cascade','Gain 2 energy and draw 3 cards.','#fff277',2,()=>{S.energy+=2;take(3)},2],
  ['Abyssal shock','All prey lose 32 HP.','#ff907c',0,()=>splash(32),2],
  ['Pearl dust','Gain 4 additional Guard each turn starting next turn this combat.','#f9d6ff',1,()=>{S.rules.armor=(S.rules.armor||0)+4},2],
- ['Fault line','All prey lose Guard and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.guard=f.reflect=0;expose(f,5)}},2],
+ ['Fault line','All prey lose Guard and Reflect and take 5 extra damage per card hit this turn.','#ffa373',0,()=>{for(const f of alive()){f.guard=f.reflect=0;markPrey(f,5)}},2],
  ['Colony burst','Gain 8 Mass and 1 energy. Draw 2 cards.','#56f5d3',4,()=>{gainStacks(8);S.energy++;take(2)},2,0],
  ['Helios','Gain 6 Light. All prey lose HP equal to your Light.','#ffd273',2,()=>{gainStacks(6);splash(S.power)},2,1],
  ['Black tide','Apply 6 Toxin to all prey. Trigger each prey’s Toxin once.','#ed92fc',4,()=>{mist(6);for(const f of alive())triggerToxin(f)},2,2]
@@ -977,26 +977,29 @@ function eventForRun(id){
  if(id===11&&S.deck.filter(canUpgrade).length<2)return 3
  return id
 }
+const eventCost=text=>'<em class="event-cost">'+text+'</em>'
 const discoveries=[
  ['Silica reef','A vesicle glints in a thicket of glass.'],
  ['Warm current','A drifting vesicle catches on your membrane.'],
  ['Plasmid cache','Bind free strands of genetic material.','Gain 21 DNA','S.dna+=dnaDrop(21);advance()'],
  ['Lipid spring','Build a larger, tougher membrane.','+7 max HP','S.max+=7;heal(7);advance()'],
- ['Symbiotic bloom','Copy a non-Basic gene for 18 DNA. Pay only when you confirm.',`Duplicate · ${bloomPrice} DNA`,'refine(&quot;copy&quot;,bloomPrice)'],
+ ['Symbiotic bloom','Copy a non-Basic gene for 18 DNA. Pay only when you confirm.',`Duplicate a gene · ${eventCost('Pay '+bloomPrice+' DNA')}`,'refine(&quot;copy&quot;,bloomPrice)'],
  ['Salt filter','Dissolve an unwanted gene. Keep at least six.','Prune a card','refine(&quot;cut&quot;,0)'],
  ['Pollen raft','Harvest drifting grains from the surface.','Gain 14 DNA','S.dna+=dnaDrop(14);advance()'],
- ['Ancestral Pool','Choose a Basic gene to add and gain 7 max HP.','Explore pool','ancestralPool()'],
+ ['Ancestral Pool','Gain 7 max HP and choose a Basic gene to add.','Gain 7 max HP · '+eventCost('Add a Basic'),'ancestralPool()'],
  ['Pearl archive','Choose a rare gene for free.','Open archive','rareDiscovery()'],
- ['Thin membrane','Choose one of three rare genes.',`Trade ${membraneCost} max HP`,'rareDiscovery(membraneCost)'],
+ ['Thin membrane','Choose one of three rare genes.',`Choose a Rare gene · ${eventCost('Lose '+membraneCost+' max HP')}`,'rareDiscovery(membraneCost)'],
  ['Hunter’s wager','Fight an elite for its normal rewards and a guaranteed vesicle.','Accept challenge','challenge()'],
- ['Molting season','Remove a gene and enhance two random unenhanced genes. Keep at least six cards.','Sacrifice a gene','refine(&quot;sacrifice&quot;,0)'],
- ['Borrowed heart','Gain a permanent elite adaptation. Start every battle with 1 less energy on turn one.','Accept mutation','mutation()'],
+ ['Molting season','Enhance two random unenhanced genes in exchange for one gene. Keep at least six cards.','Enhance two · '+eventCost('Remove one gene'),'refine(&quot;sacrifice&quot;,0)'],
+ ['Borrowed heart','Gain a permanent elite adaptation. Start every battle with 1 less energy on turn one.','Gain adaptation · '+eventCost('−1 Energy on turn one of every fight'),'mutation()'],
  ['Echo of the Shallows','Face a Shallows boss at elite strength. Earn an elite gene offer and one elite adaptation.','Fight the echo','challenge()'],
  ['Wandering merchant','A trader surfaces between two currents.','Enter shop','eventShop()'],
  ['Undertow']
 ]
 function challenge(){
- if(S.phase==='find'&&[10,13].includes(S.event))fight([S.challenger],{rank:'Elite'})
+ if(busy||S.phase!=='find'||![10,13].includes(S.event))return
+ const id=S.event===10?nextElite(S,zone(),true,S.challenger):S.challenger
+ fight([id],{rank:'Elite'})
 }
 function eventShop(){
  if(S.phase!=='find'||S.event!==14||S.dna<minimumDNA[14])return
@@ -1078,7 +1081,7 @@ function bargainView(offer){
  <p role="status">${result?'Trade complete. The curse is now in your deck.':offer.story}</p>
  <div class="exchange">
  <div><small>${offer.trait?'Elite adaptation':result?'Received':'You gain'}</small><strong>${reward}</strong>${keywordText(detail)}</div>
- <div><small>${result?'Curse added':'Curse cost'}</small><strong>${price?price.name:'Random curse'}</strong>${price?price.text:btn('View all 10 · 10% each','curseLibrary()','inspect-curses')}</div>
+ <div class="event-cost"><small>${result?'Curse added':'Curse cost'}</small><strong>${price?price.name:'Random curse'}</strong>${price?price.text:btn('View all 10 · 10% each','curseLibrary()','inspect-curses')}</div>
  </div>`,result?eventChoice('Continue','advance()'):action+btn('Leave event','advance()'),'bargain')
 }
 // Resolve before the first render. The saved result also locks the removal
@@ -1285,7 +1288,7 @@ function eventOption(index,event=S.event){
  const dna=dnaDrop(choice.dna||0)
  const {max=0,hp=0,heal:restore,fluid,cleanse,trait,gene,tier,enhanced,guard,energy,draw,curse}=choice
  const random=rng(Math.imul(S.seed^S.n,2654435761)^Math.imul(event,9173)^index)
- const parts=[]
+ const parts=[],costs=[]
  let blocked='',detail='',id
  if(dna<0&&S.dna<-dna)blocked='Need '+(-dna)+' DNA'
  if(S.max+max<=0||S.hp<=hp)blocked='Not enough HP'
@@ -1293,7 +1296,7 @@ function eventOption(index,event=S.event){
  if(choice.tradeVesicle!=null){
   const offered=S.bag[choice.tradeVesicle]
   if(offered==null)blocked='No vesicle to trade'
-  else parts.push('Trade '+vesicles[offered][0])
+  else costs.push('Trade '+vesicles[offered][0])
  }
  if(fluid!=null&&choice.tradeVesicle==null&&S.bag.length>=capacity())blocked='Vesicles full'
  if(cleanse&&!S.deck.some(removableCurse))blocked='No curse'
@@ -1310,11 +1313,12 @@ function eventOption(index,event=S.event){
   const strand=candidates[Math.floor(random()*candidates.length)]
   if(op!=='Add'&&(strand==null||op==='Remove'&&S.deck.length<=1))blocked='No eligible Basic'
   id=op==='Add'?adaptedGene(Object.values(starters[S.kind])[Math.floor(random()*4)]):strand
-  parts.push(op==='Add'?'Add 1 random Basic '+card(id).type+(upgraded(id)?' +':''):op+' Basic'+(id!=null?' · '+card(id).name:''))
+  const labels=op==='Add'||op==='Trade'?costs:parts
+  labels.push(op==='Add'?'Add 1 random Basic '+card(id).type+(upgraded(id)?' +':''):op+' Basic'+(id!=null?' · '+card(id).name:''))
   if(op==='Trade'){
    const pool=libraries[S.kind].filter(g=>g.level<=runLevel()&&g.tier===tiers[1])
    const result=adaptedGene(pool[Math.floor(random()*pool.length)].id)
-   return {choice,blocked,id,result,title:parts.join(''),detail:'Receive 1 random Uncommon '+card(result).type+(upgraded(result)?' +':'')}
+   return {choice,blocked,id,result,title:'Receive 1 random Uncommon '+card(result).type+(upgraded(result)?' +':'')+' · '+eventCost(costs[0]),detail:''}
   }
  }
  if(gene){
@@ -1329,15 +1333,17 @@ function eventOption(index,event=S.event){
  if(restore)parts.push('Heal '+restore)
  if(fluid!=null){parts.push(fluidLabel(fluid)+' · '+vesicles[fluid][0]+' vesicle');detail=vesicles[fluid][1]}
  if(cleanse)parts.push('Remove first curse'+(blocked?'':' · '+curseOf(S.deck.find(removableCurse)).name))
- if(max)parts.push((max>0?'+':'')+max+' max HP')
- if(dna)parts.push((dna>0?'+':'')+dna+' DNA')
- if(hp)parts.push('Lose '+hp+' HP')
+ if(max>0)parts.push('+'+max+' max HP')
+ if(dna>0)parts.push('Gain '+dna+' DNA')
+ if(max<0)costs.push('Lose '+(-max)+' max HP')
+ if(dna<0)costs.push('Pay '+(-dna)+' DNA')
+ if(hp)costs.push('Lose '+hp+' HP')
  if(curse){
   const affliction=curseOf(curse)
-  parts.push('Take '+affliction.name)
+  costs.push('Add curse · '+affliction.name)
   detail+=(detail?'<br>':'')+'Curse · '+affliction.description
  }
- return {choice,blocked,id,title:parts.join(' · '),detail}
+ return {choice,blocked,id,title:[...parts,...costs.map(eventCost)].join(' · '),detail}
 }
 function chooseEvent(index){
  if(S.phase!=='find'||busy)return

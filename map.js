@@ -383,6 +383,23 @@ function selectEvent(z,step,preferred,visits=S.visits||[]){
  const random=rng(Math.imul(S.seed^z,2654435761)^Math.imul(step,104729)^visits.length)
  return candidates[Math.floor(random()*candidates.length)]
 }
+// A separate stream makes a floor's order independent of map size and combat RNG.
+// The bag head doubles as the reservation for an unaccepted Hunter's Wager.
+function nextElite(run,z,take=false,revealed=null){
+ const pool=regions[z].elites
+ run.eliteBags??={}
+ const bag=run.eliteBags[z]??={left:[],round:0,last:null}
+ if(!bag.left.length){
+  const seed=Math.imul(run.seed^Math.imul(z+1,32533)^Math.imul(++bag.round,65537),2246822519)
+  bag.left=sample(seed,pool)
+  if(bag.left.length>1&&bag.left[0]===bag.last)bag.left.push(bag.left.shift())
+ }
+ if(!take)return bag.left[0]
+ // Honor a challenger already shown in a pre-bag save.
+ const i=bag.left.indexOf(revealed)
+ bag.last=bag.left.splice(Math.max(0,i),1)[0]
+ return bag.last
+}
 function enterEvent(node){
  S.visits??=[]
  const floor=zone()
@@ -392,7 +409,10 @@ function enterEvent(node){
  S.visits.push({floor,id,n:S.n})
  S.event=id
  if(id===13&&S.version>=9)S.challenger=regions[0].bosses[Math.floor(rollRun()*3)]
- if(id===10)S.challenger=regions[floor].elites[Math.floor(rollRun()*3)]
+ if(id===10){
+  rollRun() // Keep the original event stream aligned.
+  S.challenger=nextElite(S,floor)
+ }
  if(id===undertow.id)return resolveUndertow()
  if(id===0||id===1)S.sample=randomVesicle()
  sound('enter');render()
@@ -426,7 +446,8 @@ function arrive(node){
  const room=S.version>=9&&node.type==='find'
  const type=room?roomOutcome(S.streak,rollRun()):node.type
  if(type==='hunt')return hunt(node)
- if(type==='boss'||type==='elite')return fight(node.ids,node)
+ if(type==='elite')return fight([nextElite(S,zone(),true)],node)
+ if(type==='boss')return fight(node.ids,node)
  if(type==='treasure')return treasure()
  S.challenger=node.challenger
  S.phase=type

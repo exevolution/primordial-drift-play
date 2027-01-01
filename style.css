@@ -1600,3 +1600,9 @@ body:has(.discard-tray) #game .combat-dock .hand .card{opacity:1;cursor:pointer;
 @media(max-width:600px),(max-height:520px){
  .hand .repeat-ribbon{font-size:14px;top:-.72em;right:-.5em;rotate:32deg}
 }
+
+.event-cost,.event-cost :is(small,strong){
+ color:#ffb4b4!important;background:#40131d;border-radius:.25em;
+ padding:0 .18em;font-style:normal;font-weight:700;text-shadow:none;
+ box-decoration-break:clone;-webkit-box-decoration-break:clone;
+}
